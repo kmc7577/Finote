@@ -1,0 +1,10 @@
+# Local configuration and private exports
+.env
+.env.*
+!.env.example
+Finote-*.json
+*.pem
+*.key
+.claude/settings.local.json
+node_modules/
+.DS_Store
