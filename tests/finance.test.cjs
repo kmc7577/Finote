@@ -77,3 +77,19 @@ test('F05 non-positive net income blocks sales method, direct positive EPS remai
     assert.equal(projection(loss, { ...base, mode: 'direct', direct: 500, pe: 12 }).p, 6000);
   }
 });
+
+test('F07 rejects unread units and metrics, reads decrease words, keeps natural phrasing', () => {
+  const co = { id: 'fixture', eps: 1000, rows: [[2024, 90, 9, 8], [2025, 100, 10, 10]] };
+  const src = { ...newEstimate(co), pe: 12 };
+  const price = (text) => projection(co, readAssumptions(text, src)).p;
+  for (const text of ['예상 EPS 8천원, PER 12배', 'PER 12배 EPS 8천원', '영업이익 20% 성장', '세전이익 20% 성장', '목표주가 10만원']) {
+    assert.throws(() => readAssumptions(text, src), /해석하지 못했어요/, text);
+  }
+  for (const text of ['EPS 10% 축소', 'EPS 10% 둔화', 'EPS 10% 후퇴', '순이익 10% 감소', '매출 10% 축소, 순이익률 10%']) {
+    assert.equal(price(text), 10800, text);
+  }
+  for (const text of ['EPS 20% 성장, PER 12배', 'EPS가 20% 늘고 PER이 12배라면?', 'EPS 20% 늘어나면', '이익 20% 성장']) {
+    assert.equal(price(text), 14400, text);
+  }
+  assert.equal(price('예상 EPS 8,000원, PER 12배'), 96000);
+});

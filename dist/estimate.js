@@ -71,7 +71,8 @@ function readAssumptions(text,source){
   touched.add(k);s[k]=v;seq.push(k);
  }
  function take(re,fn){line=line.replace(re,(_,num,dir)=>{fn(Number(num),dir);return ' '})}
- const signedBy=(n,dir)=>['하락','감소','하향','줄면','줄어','내리면','줄고','떨어','줄었'].includes(dir)?-Math.abs(n):n;
+ const down=['하락','감소','하향','줄면','줄어','내리면','줄고','떨어','줄었','축소','둔화','후퇴'];
+ const signedBy=(n,dir)=>down.includes(dir)?-Math.abs(n):n;
  const ref=getRef(s);
  if(/(?:업종|산업|비교군|피어)(?:별)?(?:평균|기준)/.test(line)){
   if(!ref)throw new Error('먼저 비교할 업종이나 비교군을 정해 주세요.');
@@ -80,13 +81,13 @@ function readAssumptions(text,source){
   put('pe',roundTo(ref.pe*(1+rate/100),4));line=line.replace(m[0],' ');
  }
  take(/(?:순이익률|순익률|순이익율|순마진)(?:을|은|이|가|=|:)?([+-]?\d+(?:\.\d+)?)%/,(v)=>put('margin',v));
- take(/(?:매출액|매출)(?:성장률|증가율|성장|이|을|은|=|:)?([+-]?\d+(?:\.\d+)?)%(성장|증가|하락|감소|상승|줄면|늘면|줄어|내리면|줄고|떨어|하향|증가|줄었)?/,(v,dir)=>put('sales',signedBy(v,dir)));
- take(/(?:eps|주당순이익|이익|순이익)(?:성장률|증가율|성장|가|이|을|은|는|=|:)?([+-]?\d+(?:\.\d+)?)%(성장|증가|하락|감소|상승|줄면|늘면|줄어|내리면|줄고|떨어|하향|증가|줄었)?/,(v,dir)=>put('g',signedBy(v,dir)));
+ take(/(?:매출액|매출)(?:성장률|증가율|성장|이|을|은|=|:)?([+-]?\d+(?:\.\d+)?)%(성장|증가|하락|감소|상승|줄면|늘면|늘고|늘어|확대|줄어|내리면|줄고|떨어|하향|줄었|축소|둔화|후퇴)?/,(v,dir)=>put('sales',signedBy(v,dir)));
+ take(/(?<![가-힣])(?:eps|주당순이익|이익|순이익)(?:성장률|증가율|성장|가|이|을|은|는|=|:)?([+-]?\d+(?:\.\d+)?)%(성장|증가|하락|감소|상승|줄면|늘면|늘고|늘어|확대|줄어|내리면|줄고|떨어|하향|줄었|축소|둔화|후퇴)?/,(v,dir)=>put('g',signedBy(v,dir)));
  take(/(?:예상|목표|내년)?(?:eps|주당순이익)(?:를|가|은|는|=|:)?([+-]?\d+(?:\.\d+)?)원?/,(v)=>put('direct',v));
  take(/(?:현재가|현재주가|비교주가|기준주가|현주가)(?:를|가|은|는|=|:)?([+-]?\d+(?:\.\d+)?)원?/,(v)=>put('quote',v));
  take(/(?:per|주가수익비율|피이알|멀티플|피어배수)(?:를|이|은|는|=|:)?([+-]?\d+(?:\.\d+)?)배?/,(v)=>put('pe',v));
  take(/([+-]?\d+(?:\.\d+)?)배(?:per)?/,(v)=>put('pe',v));
- if(!seq.length||/[\d%]|할인|할증|영업이익|영업률|pbr|ebitda|배당|배수|순이익률|현금흐름|roe|만원|억원|가중|마이너스|[+-]/.test(line))throw new Error('입력을 모두 해석하지 못했어요. 예시처럼 성장률에는 %, PER에는 배, 금액에는 원을 붙여 주세요.');
+ if(!seq.length||/[\d%]|할인|할증|영업이익|영업률|pbr|ebitda|배당|배수|순이익률|현금흐름|roe|천원|만원|억원|가중|마이너스|[+-]/.test(line)||/[가-힣a-z]/.test(line.replace(/그리고|이라면|라면|이면|한다면|하면|나면|들면|나고|들고|일때|적용|가정|하고|및|와|과|으로|면|로/g,'')))throw new Error('입력을 모두 해석하지 못했어요. 예시처럼 성장률에는 %, PER에는 배, 금액에는 원을 붙여 주세요.');
  if(Number(touched.has('g'))+Number(touched.has('direct'))+Number(touched.has('margin')||touched.has('sales'))>1)throw new Error('EPS 성장률, 예상 EPS, 매출 방식 중 한 가지를 선택해 주세요.');
  if(touched.has('direct'))s.mode='direct';
  if(touched.has('g'))s.mode='growth';
