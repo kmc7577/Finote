@@ -37,7 +37,7 @@ function projection(c,s){
    if(!allowed(s.g,-99,5000))return {error:'EPS 성장률은 −99%에서 5,000% 사이로 입력해 주세요.'};
    projected=s.eps*(1+s.g/100)
   }else{
-   if(c.quick)return {error:'간편 계산에서는 매출을 추정할 수 없어요. 기업 추가에서 재무제표로 등록하세요.'};
+   if(c.quick)return {error:'간편 계산에서는 매출을 추정할 수 없어요. 기업 검색의 직접 입력으로 재무제표를 등록하세요.'};
    if(base<=0)return {error:'기준 연도에 순손실이 있으면 이 방식으로 EPS를 추정하기 어려워요. 예상 EPS를 직접 입력하세요.'};
    if(!allowed(s.sales,-99,5000))return {error:'매출 성장률을 −99%에서 5,000% 사이로 입력해 주세요.'};
    if(!allowed(s.margin,.0001,100))return {error:'순이익률이 0% 이하이면 PER을 적용할 수 없어요. 양수인 순이익률을 100% 이내로 입력하세요.'};
