@@ -22,7 +22,13 @@ const companies=[
  caveat:"매출액은 영업수익 기준이에요. 2021년 순이익에는 중단영업이익 약 15조 원이 포함돼 있어요.",
  context:"2025년 영업수익은 12.1%, 영업비용은 12.2% 늘었어요. 영업이익이 늘었지만 이익률은 소폭 낮아졌어요.",
  question:"커머스 매출이 늘 때 마케팅비와 파트너 비용은 얼마나 따라 늘어날까?",
- check:"실적 자료에서 부문별 매출 증가율과 비용 항목별 증가율을 비교해 보세요."}
+ check:"실적 자료에서 부문별 매출 증가율과 비용 항목별 증가율을 비교해 보세요."},
+ // Practice company from planning record R3 (A사). Numbers are illustrative, not a listed company.
+ {id:"demo",name:"가상 A사",code:"",industry:"가상 기업",alias:"연습 가상 a사 demo",eps:1000,demo:true,
+ rows:[[2023,850,68,70],[2024,920,85,84],[2025,1000,120,100]],
+ caveat:"설명용 가상 수치예요. 실제 기업이 아니에요.",
+ question:"매출이 10% 늘어도 순이익률이 그대로라면 내 예상은 얼마나 달라질까?",
+ check:"순이익률을 10%에서 12%로 바꾸면 주당 계산값이 어떻게 달라지는지 밸류에이션에서 확인해 보세요."}
 ];
 const margin=r=>r[2]/r[1]*100;
 const netMargin=r=>r[3]/r[1]*100;
@@ -32,6 +38,21 @@ function effects(a,b){
  const clean=v=>Math.abs(v)<1e-8?0:v;
  const x=clean(sales),y=clean(delta-sales),total=Math.abs(x)+Math.abs(y);
  return {x,y,d:clean(delta),sx:total?Math.abs(x)/total:0,sy:total?Math.abs(y)/total:0,opposed:x*y<0};
+}
+// P01 · one judgment for values that can be zero or negative. Judge raw values; round only for display.
+// pct is null whenever a percentage would mislead (loss or zero in the base year, or missing data).
+function judge(a,b){
+ if(a==null||b==null||!Number.isFinite(a)||!Number.isFinite(b))return {state:'missing',label:'전년 자료 없음',delta:null,pct:null};
+ const z=v=>Math.abs(v)<1e-9,d=z(b-a)?0:b-a,r=(state,label,pct=null)=>({state,label,delta:d,pct});
+ if(z(a))return z(b)?r('flat','변동 없음'):b>0?r('gain','이익 발생'):r('loss','손실 발생');
+ if(a<0){
+  if(z(b))return r('even','손익분기(적자 해소)');
+  if(b>0)return r('turn','흑자 전환');
+  return d>0?r('narrow','적자 축소'):d<0?r('widen','적자 확대'):r('still','적자 지속');
+ }
+ if(z(b))return r('even','손익분기(100% 감소)',-100);
+ if(b<0)return r('flip','적자 전환');
+ return r(d>0?'up':d<0?'down':'flat','',(b/a-1)*100);
 }
 function price(eps,g,pe){return eps>0&&g>-100&&pe>0?Math.round(eps*(1+g/100)*pe):null}
 function validateRows(rows){

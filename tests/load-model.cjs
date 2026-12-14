@@ -9,6 +9,6 @@ for (const file of ['finance.js', 'estimate.js']) {
   vm.runInContext(readFileSync(path, 'utf8'), context, { filename: file });
 }
 module.exports = vm.runInContext(
-  '({ effects, validateRows, makeReference, newEstimate, projection, readAssumptions })',
+  '({ effects, judge, validateRows, makeReference, newEstimate, projection, readAssumptions, readSentence, justified, normalizedEps, traits, recommend, companies })',
   context,
 );
