@@ -35,3 +35,31 @@
 #quickCompany .dropdown select{width:100%;font-size:1rem}
 #quickCompany .submitrow{justify-content:space-between}
 @media(max-width:720px){.studio .numbox input{font-size:1rem}}
+
+/* R1–R5 preview: confirmation, autosave, methods, theory PER, report, intro */
+.savestate,.rsave{font-size:.78rem;color:var(--muted);font-weight:500}.savestate{margin-left:auto}.rsave{margin:-8px 2px 0}
+.vlinks,.footlinks{display:flex;gap:14px;align-items:center}
+.checkcard{margin-top:12px;padding:15px 17px;border:1px solid #cfdcf6;background:#f5f8ff;border-radius:14px}.checkcard>b{font-size:.94rem;color:#21396b}.checkcard p{margin:10px 0 0;font-size:.94rem}.checkcard .submitrow{margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.chips>span{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:5px;background:#fff;border:1px solid #dbe4f5;border-radius:9px;padding:6px 10px;font-size:.88rem;color:#4b5d7c}.chips b{color:var(--ink)}.chips small{color:#8a6a1f;font-size:.8rem}
+.mtags{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}.mtags span{font-size:.82rem;background:#f1f4f9;color:#4b5d7c;padding:4px 9px;border-radius:7px}
+.mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}.mcol h3{font-size:.92rem;color:#3a61ac}.mcol.hard h3{color:var(--muted)}
+.method{border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin-top:8px}.mcol.hard .method{background:#fafbfd}.method p{font-size:.85rem;margin:4px 0 8px;line-height:1.5}.mval{font-size:.84rem;color:#5b6a84;line-height:1.5}.mval b{display:block;font-size:1.05rem;color:var(--deep)}.need{color:#8a6a1f}
+.warntext{color:#b5452f}
+.quickFields.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.plainselect{font-size:1rem;padding:10px 12px;border:1px solid #dbe1eb;border-radius:9px;background:#fbfcfe;color:var(--ink);width:100%;font-weight:400}
+.factnote{grid-column:1/-1;font-size:.8rem;margin:12px 0 0;line-height:1.5}
+.report{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
+.tag{display:inline-block;font-size:.75rem;font-weight:650;padding:3px 8px;border-radius:6px;white-space:nowrap;letter-spacing:0}.tag.calc{background:#e6f6f3;color:#067567}.tag.mine{background:#eaf1ff;color:#2459e7}.tag.me{background:#fff1e3;color:#9a4b0a}
+.rfocus{margin:14px 0 10px;flex-wrap:wrap}.rfocus button{flex:1;min-height:38px}
+.rquestion{width:100%;font-size:1rem;padding:11px 13px;border:1px solid #dbe1eb;border-radius:10px;background:#fbfcfe}
+.facts{margin:14px 0 0;padding-left:1.1em;display:grid;gap:7px;color:#3b4860;line-height:1.6}
+.rvalue{font-size:1.02rem;color:var(--ink);line-height:1.7;margin-top:14px}
+.rbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.rimport{margin-top:8px}
+.stale{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;background:#fff6ec;border:1px solid #f6d9b8;border-radius:12px;padding:12px 14px;margin-top:14px;color:#8a4a0f}.stale p{margin:0;color:inherit;font-size:.9rem;flex:1;min-width:200px}
+.todo{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:6px}.todo li{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 10px;background:var(--soft);border-radius:9px;font-size:.93rem}.todo li.caption{background:none;padding:0}
+.rtodo{display:flex;gap:8px;margin-top:10px}.rtodo input{flex:1;font-size:1rem;padding:9px 12px;border:1px solid #dbe1eb;border-radius:9px;background:#fbfcfe;min-width:0}
+.intro p{margin:.55rem 0}.introfoot{display:flex;align-items:center;gap:8px;margin-top:22px}.introfoot span{margin-right:auto;font-size:.85rem;color:var(--muted)}
+.steps{margin:10px 0 0;padding-left:1.2em;display:grid;gap:12px}.steps b{display:block}.steps span{font-size:.88rem;color:var(--muted)}
+.kinds p{display:grid;gap:5px;justify-items:start}
+.restorebox{margin-top:16px}.restorebox summary{cursor:pointer;font-size:.92rem;color:#4a5c7a;font-weight:600}.restorebox .btn{margin-top:8px}
+@media(max-width:790px){.mgrid{grid-template-columns:minmax(0,1fr)}.quickFields.three{grid-template-columns:1fr 1fr}.footlinks{gap:10px}}
