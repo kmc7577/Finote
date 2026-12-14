@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Finote">
+<title>Finote · 기업분석 노트</title>
+<meta name="description" content="기업의 매출과 영업이익 변화를 한눈에 확인하고, 경쟁사 비교와 밸류에이션 가정을 분석 노트에 정리하세요.">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<header><div class="shell head">
+<button class="brand" data-action="home" aria-label="Finote 기업 분석 홈"><img src="mark.svg" alt="" width="34" height="36">Finote</button>
+<nav aria-label="주 메뉴"></nav>
+<div class="actions">
+<button data-action="search" class="search" aria-label="저장된 기업 검색"><span data-icon="search"></span><span>기업명, 종목코드 검색</span><kbd>⌘ K</kbd></button>
+<button data-action="add" class="btn primary" aria-label="기업 추가"><span data-icon="add"></span><span>기업 추가</span></button>
+</div></div></header>
+<main class="shell" id="main"></main>
+<footer class="shell"><span>Finote &nbsp;·&nbsp; 이 브라우저에만 저장됩니다.</span><button class="link" data-action="backup"><span data-icon="db"></span>백업 및 복원</button></footer>
+<dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="finance.js"></script>
+<script src="estimate.js"></script>
+<script src="studio.js"></script>
+<script src="app.js"></script>
+</body></html>
