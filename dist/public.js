@@ -59,6 +59,7 @@ function marketLine(){
  return `<div class="mref"><span class="src mkt">시장 참고</span><span>KOSPI PER ${ym(last[0])} <b>${nf(last[1],2)}배</b> · 최근 12개월 ${nf(Math.min(...yr),2)}~${nf(Math.max(...yr),2)}배</span><button aria-label="시장 PER 설명" class="infolink" data-action="pubinfo" data-value="market">${icon('info',16)}</button></div>`;
 }
 function pubInfo(kind){
+ if(kind==='sector'){sectorPopup(typeof active==='function'?active():null);return}
  if(kind==='market'){
   const a=PUB.ecos?.market?.kospiPer?.annual||[];
   popup('시장 PER 참고값',`<p>한국은행 ECOS 주식시장 통계(901Y014)의 KOSPI 주가이익비율이에요. 시장 전체 수준을 보는 값이라 개별 기업에 그대로 적용하는 배수가 아니에요. 적용 PER은 언제나 ‘내 가정’이에요.</p>
@@ -75,9 +76,54 @@ function kosisBlock(){
  const k=PUB.kosis;
  if(k?.status!=='ok'&&k?.status!=='partial')return '<p class="caption">코스피·코스닥 PBR과 산업별 배수(KOSIS · 한국거래소)는 인증키를 넣고 수집하면 함께 보여요.</p>';
  return Object.values(k.tables).filter(t=>!/산업별/.test(t.name)).map(t=>{
-  const p=t.rows.reduce((m,r)=>r[0]>m?r[0]:m,''),cur=t.rows.filter(r=>r[0]===p).slice(0,6);
-  return `<p class="caption"><b>${esc(t.name)}</b> ${esc(p)} · ${cur.map(r=>`${esc([r[1],r[2],r[3]].filter(Boolean).join(' '))} ${nf(r[4],2)}${esc(r[5])}`).join(' · ')}</p>`;
- }).join('');
+  const p=t.rows.reduce((m,r)=>r[0]>m?r[0]:m,''),cur=t.rows.filter(r=>r[0]===p),one=new Set(t.rows.map(r=>r[3])).size===1;
+  return `<p class="caption"><b>${esc(t.name)}</b> ${esc(prdText(p))} · ${cur.map(r=>`${esc([r[1],r[2],one?'':r[3]].filter(Boolean).join(' '))} ${nf(r[4],2)}${esc(r[5])}`).join(' · ')}</p>`;
+ }).join('')+'<p class="caption">KOSIS · 한국거래소 주식시장 통계. 추출 '+esc(k.extracted||'')+'</p>';
+}
+// KOSIS 기간 코드: 202610 → 2026년 10월, 2025 → 2025년.
+function prdText(p){p=String(p||'');return /^\d{6}$/.test(p)?`${p.slice(0,4)}년 ${+p.slice(4)}월`:/^\d{4}$/.test(p)?`${p}년`:p;}
+// 한국거래소 산업별 투자지표(KOSIS)와 회사 업종의 대응. 한국표준산업분류(KSIC) 앞자리로 고르며, 긴 코드가 우선한다.
+// Finote가 정한 대응이라 거래소의 종목별 업종 배정과 다를 수 있다.
+const KRX_SECTOR=[['10','음식료·담배'],['11','음식료·담배'],['12','음식료·담배'],['13','섬유·의류'],['14','섬유·의류'],['15','섬유·의류'],
+ ['16','종이·목재'],['17','종이·목재'],['18','출판·매체복제'],['581','출판·매체복제'],['19','화학'],['20','화학'],['22','화학'],['21','제약'],
+ ['23','비금속'],['24','금속'],['25','금속'],['26','전기·전자'],['28','전기·전자'],['27','의료·정밀기기'],['29','기계·장비'],
+ ['30','운송장비·부품'],['31','운송장비·부품'],['32','기타제조'],['33','기타제조'],['35','전기·가스'],['36','전기·가스'],['41','건설'],['42','건설'],
+ ['45','유통'],['46','유통'],['47','유통'],['49','운송·창고'],['50','운송·창고'],['51','운송·창고'],['52','운송·창고'],['61','통신'],
+ ['582','IT 서비스'],['62','IT 서비스'],['63','IT 서비스'],['59','오락·문화'],['60','오락·문화'],['90','오락·문화'],['91','오락·문화'],['68','부동산']];
+function ksicOf(c){
+ const {code,by}=industryOf(c);
+ const pick=by==='me'?code:(c.ksic||code||'');
+ return String(pick).replace(/^[A-Z]/,'').replace(/\D.*$/,'');
+}
+function krxSector(c){
+ if(!c||c.demo||c.quick)return null;
+ const k=ksicOf(c);
+ if(!k)return null;
+ const hit=KRX_SECTOR.filter(([p])=>k.startsWith(p)).sort((a,b)=>b[0].length-a[0].length)[0];
+ if(!hit)return null;
+ const kosdaq=/KOSDAQ|코스닥/i.test(c.market||''),t=PUB.kosis?.tables?.[kosdaq?'kosdaqSector':'kospiSector'];
+ if(!t?.rows?.length)return null;
+ const rows=t.rows.filter(r=>r[1]===hit[1]);
+ if(!rows.length)return null;
+ const months=[...new Set(rows.map(r=>r[0]))].sort(),val=(m,kind)=>rows.find(r=>r[0]===m&&r[2]===kind)?.[4];
+ return {name:hit[1],ksic:k,market:kosdaq?'코스닥':'코스피',id:t.id,months,val};
+}
+// 거래소가 0이나 빈 값으로 내는 업종 PER은 적자 등으로 산출되지 않은 값이라 0배로 보이지 않게 한다.
+const krxPer=v=>Number.isFinite(v)&&v>0?`${nf(v,2)}배`:'산출 안 됨';
+function sectorLine(c){
+ const x=krxSector(c);
+ if(!x)return '';
+ const m=x.months.at(-1),pers=x.months.slice(-12).map(k=>x.val(k,'주가이익비율')).filter(v=>Number.isFinite(v)&&v>0);
+ const pbr=x.val(m,'주가순자산비율'),dy=x.val(m,'배당수익률');
+ return `<div class="mref sub"><span class="src mkt">업종 시장</span><span>${x.market} ${esc(x.name)} ${prdText(m)} PER <b>${krxPer(x.val(m,'주가이익비율'))}</b>${Number.isFinite(pbr)?` · PBR ${nf(pbr,2)}배`:''}${Number.isFinite(dy)?` · 배당수익률 ${nf(dy,2)}%`:''}${pers.length>1?` · 최근 ${pers.length}개월 PER ${nf(Math.min(...pers),2)}~${nf(Math.max(...pers),2)}배`:''}</span><button aria-label="업종 시장 배수 설명" class="infolink" data-action="pubinfo" data-value="sector">${icon('info',16)}</button></div>`;
+}
+function sectorPopup(c){
+ const x=krxSector(c);
+ if(!x){popup('업종 시장 배수','<p>이 기업의 업종에 대응하는 한국거래소 산업별 투자지표가 없어요.</p>',true);return}
+ const cell=v=>Number.isFinite(v)?nf(v,2):'–';
+ popup(`${x.market} ${x.name} 시장 배수`,`<p>한국거래소가 ${x.market} 상장 종목을 산업별로 묶어 계산한 배수예요. 시장 가격이 반영된 값이라 업종 재무 비율(한국은행)과 다르고, 회사에 그대로 적용하는 배수가 아니에요. 적용 PER은 언제나 ‘내 가정’이에요.</p>
+ <div class="scrolltable"><table><thead><tr><th>월</th><th>PER</th><th>PBR</th><th>배당률</th></tr></thead><tbody>${x.months.slice().reverse().map(m=>`<tr><th>${prdText(m)}</th><td>${krxPer(x.val(m,'주가이익비율'))}</td><td>${cell(x.val(m,'주가순자산비율'))}배</td><td>${cell(x.val(m,'배당수익률'))}%</td></tr>`).join('')}</tbody></table></div>
+ <p class="caption">PER ‘산출 안 됨’은 거래소 값이 0이거나 비어 있는 달이에요(업종 순이익 적자 등). 업종 대응: ${esc(c.name)}의 산업분류 ${esc(x.ksic)} → ${esc(x.name)} (Finote가 정한 대응이라 거래소의 종목별 업종과 다를 수 있어요). KOSIS ${esc(x.id)} · 추출 ${esc(PUB.kosis?.extracted||'')}</p>`,true);
 }
 function sourcesPopup(){
  const item=(s,what)=>{
