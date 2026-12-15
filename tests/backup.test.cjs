@@ -1,0 +1,51 @@
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const context = vm.createContext({});
+for (const path of ['shared/engine.js', 'finance.js', 'estimate.js', 'backup.js']) {
+  vm.runInContext(readFileSync(join(__dirname, '..', 'dist', path), 'utf8'), context, {
+    filename: path,
+  });
+}
+const { encode, decode } = vm.runInContext('webBackup', context);
+const legacy = {
+  version: 1,
+  custom: [],
+  current: 'ss',
+  notes: { ss: { idea: 'test', risk: '', todo: '', assumption: '', date: '2026-12-15' } },
+};
+const extended = {
+  ...legacy,
+  reports: { ss: { hypothesis: 'preserve', todo: ['check'] } },
+  scenarios: { ss: { mode: 'direct', direct: 8000, pe: 12 } },
+  savedAt: 1234,
+};
+test('accept original V2 and preserve notes', () => {
+  const decoded = decode(JSON.stringify(legacy));
+  assert.equal(decoded.notes.ss.idea, 'test');
+  assert.equal(Object.keys(decoded.reports).length, 0);
+});
+test('PR4 v1 includes reports, v2 round trip keeps values and blocks legacy import', () => {
+  const next = encode(decode(JSON.stringify(extended)));
+  assert.equal(JSON.parse(next).version, 2);
+  assert.equal(decode(next).reports.ss.hypothesis, 'preserve');
+  assert.equal(decode(next).scenarios.ss.pe, 12);
+  assert.equal(decode(next).savedAt, 1234);
+});
+test('reject wrong format, malformed sections and references to absent companies', () => {
+  for (const patch of [
+    { version: 3 },
+    { version: '1' },
+    { reports: { ss: 'text' } },
+    { scenarios: [] },
+    { scenarios: { ss: { mode: 'direct', direct: '8000' } } },
+    { reports: { ss: { todo: 42 } } },
+    { reports: { uMissing: { hypothesis: 'abc' } } },
+    { benchmarks: { ss: { values: [] } } },
+  ]) {
+    assert.throws(() => decode(JSON.stringify({ ...extended, ...patch })));
+  }
+  assert.throws(() => decode('{"format":"finote-mobile","version":1}'));
+});

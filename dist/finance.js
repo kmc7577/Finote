@@ -22,19 +22,11 @@ const companies=[
  caveat:"매출액은 영업수익 기준이에요. 2021년 순이익에는 중단영업이익 약 15조 원이 포함돼 있어요.",
  context:"2025년 영업수익은 12.1%, 영업비용은 12.2% 늘었어요. 영업이익이 늘었지만 이익률은 소폭 낮아졌어요.",
  question:"커머스 매출이 늘 때 마케팅비와 파트너 비용은 얼마나 따라 늘어날까?",
- check:"실적 자료에서 부문별 매출 증가율과 비용 항목별 증가율을 비교해 보세요."}
+ check:"실적 자료에서 부문별 매출 증가율과 비용 항목별 증가율을 비교해 보세요."},
+ // Practice company from planning record R3 (A사). Numbers are illustrative, not a listed company.
+ {id:"demo",name:"가상 A사",code:"",industry:"가상 기업",alias:"연습 가상 a사 demo",eps:1000,demo:true,
+ rows:[[2023,850,68,70],[2024,920,85,84],[2025,1000,120,100]],
+ caveat:"설명용 가상 수치예요. 실제 기업이 아니에요.",
+ question:"매출이 10% 늘어도 순이익률이 그대로라면 내 예상은 얼마나 달라질까?",
+ check:"순이익률을 10%에서 12%로 바꾸면 주당 계산값이 어떻게 달라지는지 밸류에이션에서 확인해 보세요."}
 ];
-const margin=r=>r[2]/r[1]*100;
-const netMargin=r=>r[3]/r[1]*100;
-const growth=(a,b)=>(a/b-1)*100;
-function effects(a,b){
- const sales=(b[1]-a[1])*(a[2]/a[1]),delta=b[2]-a[2];
- const clean=v=>Math.abs(v)<1e-8?0:v;
- const x=clean(sales),y=clean(delta-sales),total=Math.abs(x)+Math.abs(y);
- return {x,y,d:clean(delta),sx:total?Math.abs(x)/total:0,sy:total?Math.abs(y)/total:0,opposed:x*y<0};
-}
-function price(eps,g,pe){return eps>0&&g>-100&&pe>0?Math.round(eps*(1+g/100)*pe):null}
-function validateRows(rows){
- return Array.isArray(rows)&&rows.length>=2&&rows.length<=5&&rows.every((r,i)=>Array.isArray(r)&&r.length===4&&Number.isInteger(r[0])&&r[0]>=1900&&r[0]<=2100&&(!i||r[0]===rows[i-1][0]+1)&&r.slice(1).every(v=>Number.isFinite(v)&&Math.abs(v)<1e11)&&r[1]>=.0001);
-}
-

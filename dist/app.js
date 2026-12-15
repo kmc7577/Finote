@@ -18,20 +18,26 @@ const paths={
 };
 const icon=(n,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[n]}</svg>`;
 $$('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
-const main=$('#main'),dlg=$('#dialog'),tabs=['기업 분석','기업 비교','밸류에이션','분석 노트'],key='finote-db-v1';
-function validState(v){
- return !!v&&Array.isArray(v.custom)&&v.custom.every(c=>c&&/^u[A-Za-z0-9-]+$/.test(c.id)&&typeof c.name==='string'&&!!c.name.trim()&&typeof c.code==='string'&&typeof c.industry==='string'&&(c.eps===null||Number.isFinite(c.eps))&&validateRows(c.rows))&&new Set(v.custom.map(c=>c.id)).size===v.custom.length&&v.notes&&typeof v.notes==='object'&&!Array.isArray(v.notes)&&Object.values(v.notes).every(n=>n&&['idea','risk','todo','assumption','date'].every(k=>typeof n[k]==='string'));
-}
+const main=$('#main'),dlg=$('#dialog'),tabs=['기업 분석','기업 비교','밸류에이션','분석 노트','내 리포트'],hashes={2:'valuation',4:'report'},key='finote-db-v2';
+let storageBlocked=false;
 function readState(){
- try{let v=JSON.parse(localStorage.getItem(key));if(validState(v))return v}catch{}
+ try{
+  const raw=localStorage.getItem(key)??localStorage.getItem('finote-db-v1');
+  if(raw!==null){
+   const value=JSON.parse(raw);
+   if(webBackup.validate(value))return value;
+   storageBlocked=true;
+  }
+ }catch{storageBlocked=true}
  return {custom:[],notes:{},current:'ss'};
 }
-let fastCo=null,state=readState(),page=location.hash==='#valuation'?2:0,year=null,span=5,bar=1,other='sk',cmpYear=null,cmpMode='margin',toastT,scenarios={},noteTarget='';
+let fastCo=null,state=readState(),page=location.hash==='#valuation'?2:location.hash==='#report'?4:0,year=null,span=5,bar=1,other='sk',cmpYear=null,cmpMode='margin',toastT,scenarios={},noteTarget='';
 function list(){return [...companies,...state.custom.map(c=>({id:c.id,name:c.name,code:c.code,industry:c.industry,eps:c.eps,rows:c.rows,custom:true}))]}
 const get=id=>list().find(c=>c.id===id);
 function active(){if(page===2&&fastCo)return fastCo;return get(state.current)||companies[0]}
 function toast(msg){let t=$('#toast');t.textContent=msg;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("on"),2700)}
-function save(msg){try{localStorage.setItem(key,JSON.stringify(state));if(msg)toast(msg);return true}catch{toast('저장 공간이 부족하거나 제한되어 있어요. 백업을 내려받아 주세요.');return false}}
+function quietSave(){if(storageBlocked)return false;try{localStorage.setItem(key,JSON.stringify(state));return true}catch{return false}}
+function save(msg){if(storageBlocked){toast("저장된 데이터 확인이 필요해요. 원본을 보호하기 위해 저장을 중지했어요.");return false}try{localStorage.setItem(key,JSON.stringify(state));if(msg)toast(msg);return true}catch{toast('저장 공간이 부족하거나 제한되어 있어요. 백업을 내려받아 주세요.');return false}}
 const nf=(n,d=0)=>Number(n).toLocaleString('ko-KR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const sign=n=>n>0?'+':n<0?'−':'';
 const signed=(n,d=1,s='%')=>sign(n)+nf(Math.abs(n),d)+s;
@@ -42,17 +48,19 @@ function cash(n,prec=2,plus=false){
 }
 const krw=n=>cash(n)+' 원';
 function pct(n){return nf(n,1)+'%'}
+// P01 · status words replace % when the base year is a loss, zero or missing (see judge in finance.js).
 function change(a,b,isMargin=false){
- let v=isMargin?b-a:a>0?growth(b,a):b-a;
- if(Math.abs(v)<1e-8)v=0;
- const txt=isMargin?signed(v,1,'%p'):a<=0||b<0?(a<0&&b>=0?b===0?'적자 해소':'흑자 전환':b<0&&a>=0?'적자 전환':v>0?(a===0?'흑자 전환':'적자 축소'):v<0?'적자 확대':'변동 없음'):signed(v);
- return `<span class="delta ${v>0?'pos':v<0?'neg':''}">${txt}</span>`;
+ if(isMargin){let v=b-a;if(Math.abs(v)<1e-8)v=0;return `<span class="delta ${v>0?'pos':v<0?'neg':''}">${signed(v,1,'%p')}</span><span>전년 대비</span>`}
+ const j=judge(a,b),cls=j.delta>0?'pos':j.delta<0?'neg':'';
+ if(j.pct!=null&&!j.label)return `<span class="delta ${cls}">${signed(j.pct)}</span><span>전년 대비</span>`;
+ return `<span class="delta ${cls}">${j.label}</span><span>${j.delta==null?'':cash(j.delta,2,true)+'원'}</span>`;
 }
+function stateText(a,b){const j=judge(a,b);return j.pct!=null&&!j.label?signed(j.pct):j.label+(j.delta==null?'':`, ${cash(j.delta,2,true)}원`)}
 function logo(c,size=58){
  const art=c.id==='ss'?`<svg viewBox="0 0 68 68" aria-hidden="true"><text x="34" y="38.4" font-family="Arial,sans-serif" font-weight="1000" text-anchor="middle" font-size="10.9" fill="white" textLength="56" lengthAdjust="spacingAndGlyphs">SAMSUNG</text></svg>`:c.id==='sk'?'<b>SK</b>':c.id==='nv'?'<b>N</b>':esc([...c.name][0]);
  return `<span aria-hidden="true" class="logo ${c.custom?'custom':c.id}" style="--sz:${size}px">${art}</span>`;
 }
-function metadata(c){if(c.quick)return '<span>간편 계산</span><span>미등록</span>';return [c.code,c.custom?'직접 입력':'KOSPI',c.industry].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}
+function metadata(c){if(c.quick)return '<span>간편 계산</span><span>미등록</span>';return [c.code,c.custom?'직접 입력':c.demo?'연습용':'KOSPI',c.industry].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}
 const button=(a,t,ic='',style='',attrs='')=>`<button type="button" class="btn ${style}" data-action="${a}" ${attrs}>${ic?icon(ic):''}${esc(t)}</button>`;
 function dropdown(id,opts,v,ic,label){
  return `<label class="dropdown">${ic?icon(ic):''}<select id="${id}" aria-label="${esc(label)}">${opts.map(([k,t])=>`<option value="${esc(k)}" ${k==v?'selected':''}>${esc(t)}</option>`).join('')}</select>${icon('down',16)}</label>`;
@@ -70,7 +78,7 @@ function spark(vals,col,k){
 function metrics(rows){
  return `<div class="metrics">${[['매출액',r=>r[1],'#3575ff'],['영업이익',r=>r[2],'#00ad98'],['영업이익률',margin,'#9261ed'],['당기순이익',r=>r[3],'#ff9041']].map(([name,f,col],i)=>{
  const vs=rows.map(f),b=vs.at(-1),a=vs.at(-2),s=i===2?pct(b):cash(b);
- return `<article class="card metric"><div class="label">${name}</div><div class="metricline"><strong class="${s.length>8?'long':''}">${s.slice(0,-1)}<small>${s.slice(-1)}${i===2?'':'원'}</small></strong>${spark(vs,col,i)}</div><div class="chg">${change(a,b,i===2)}<span>전년 대비</span></div></article>`
+ return `<article class="card metric"><div class="label">${name}</div><div class="metricline"><strong class="${s.length>8?'long':''}">${s.slice(0,-1)}<small>${s.slice(-1)}${i===2?'':'원'}</small></strong>${spark(vs,col,i)}</div><div class="chg">${change(a,b,i===2)}</div></article>`
  }).join('')}</div>`;
 }
 function analysis(c){
@@ -92,7 +100,13 @@ function breakdown({x,y,d,opposed,sx,sy},a,b){
  return `<section class="card factors"><div class="row"><h2>영업이익 변동 요인</h2><button data-action="formula" aria-label="변동 요인 계산 방법" class="iconbtn">${icon('info',20)}</button></div>
  ${opposed?`<div class="opposed"><small>전년 대비 영업이익</small><b>${cash(d,2,true)}원</b>${[x,y].map((v,i)=>`<div class="rail"><div style="width:${Math.abs(v)*48/Math.max(Math.abs(x),Math.abs(y))}%;${v>0?'left':'right'}:50%;background:var(--${i?'green':'blue'})"></div></div>`).join('')}<small>감소 &nbsp; / &nbsp; 증가</small></div>`:
  `<div class="donut ${cash(d,2,true).length>7?'long':''}"><svg viewBox="0 0 180 180" aria-hidden="true">${d?(sx?slice(0,sx,'var(--blue)'):'')+(sy?slice(sx,sy,'var(--green)'):''):slice(0,1,'#e9eef7')}</svg><div><span>영업이익 ${d>0?'증가액':d<0?'감소액':'변동액'}</span><b>${cash(d,2,true)}<small>원</small></b></div></div>`}
- <div class="parts">${row("매출 변화 효과","",x,sx)}${row("이익률 변화 효과","teal",y,sy)}</div></section>`;
+ <div class="parts">${row("매출 변화 효과","",x,sx)}${row("이익률 변화 효과","teal",y,sy)}</div>${factNote(a,b)}</section>`;
+}
+function factNote(a,b){
+ const cross=(b[1]-a[1])*(b[2]/b[1]-a[2]/a[1]),out=[];
+ if(a[2]<0)out.push('전년이 영업적자라 매출이 늘면 매출 효과가 손실을 키우는 방향(−)으로, 줄면 (+)로 계산돼요.');
+ if(Math.abs(cross)>=.005)out.push(`이익률 효과에 교차효과 ${cash(cross,2,true)}원이 포함돼 있어요.`);
+ return out.length?`<p class="caption factnote">${out.join(' ')}</p>`:'';
 }
 function takeaway(e){
  const {x,y,d,opposed,sx,sy}=e;
@@ -111,6 +125,7 @@ function insight(c,a,b,e){
  <div class="focusgrid"><div><h3>${takeaway(e)}</h3><p>${context}</p></div><div><h3>${question(c,a,b)}</h3><p>${origin?c.check:'사업보고서의 매출원가, 판매관리비와 사업 부문별 실적을 확인해 보세요.'}</p></div></div></section>`;
 }
 function sources(c){
+ if(c.demo)return '<div class="source"><span>설명용 가상 수치</span></div>';
  return c.custom?`<div class="source"><span>직접 입력한 자료</span>${button('edit','실적 수정','pen','tiny')}</div>`:`<div class="source"><b>출처</b>${c.sources.slice(0,-1).map(([l,u])=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${l}</a>`).join('')}</div>`;
 }
 function financials(c,rows){
@@ -176,7 +191,8 @@ function compare(a){
  if(!yrs.length)return html+`<section class="card"><p>같은 연도의 실적이 없어요. 비교할 다른 기업을 골라 주세요.</p></section>`;
  const pair=[a,b], [x,y]=pair.map(c=>c.rows.find(r=>r[0]===cmpYear));
  const growthFor=(c,r)=>{const p=c.rows.find(v=>v[0]===r[0]-1);return p?signed(growth(r[1],p[1])):'–'};
- const data=[['매출액',krw(x[1]),krw(y[1])],['매출 증가율',growthFor(a,x),growthFor(b,y)],['영업이익',krw(x[2]),krw(y[2])],['영업이익률',pct(margin(x)),pct(margin(y))],['당기순이익',krw(x[3]),krw(y[3])],['순이익률',pct(netMargin(x)),pct(netMargin(y))]];
+ const opFor=(c,r)=>{const p=c.rows.find(v=>v[0]===r[0]-1);return p?stateText(p[2],r[2]):'–'};
+ const data=[['매출액',krw(x[1]),krw(y[1])],['매출 증가율',growthFor(a,x),growthFor(b,y)],['영업이익',krw(x[2]),krw(y[2])],['영업이익 증감',opFor(a,x),opFor(b,y)],['영업이익률',pct(margin(x)),pct(margin(y))],['당기순이익',krw(x[3]),krw(y[3])],['순이익률',pct(netMargin(x)),pct(netMargin(y))]];
  const f=cmpMode==='margin'?margin:netMargin,values=pair.flatMap(c=>c.rows.filter(r=>yrs.includes(r[0])&&r[0]<=cmpYear).map(f)),max=Math.max(.001,...values.map(Math.abs)),diff=f(x)-f(y);
  return html+`<div class="duo"><section class="card"><h2>주요 지표</h2><div class="scrolltable"><table class="ct"><thead><tr><th>${esc(a.name)}</th><th>항목</th><th>${esc(b.name)}</th></tr></thead><tbody>${data.map(([label,l,r])=>`<tr><td>${l}</td><th>${label}</th><td>${r}</td></tr>`).join('')}</tbody></table></div>
  </section><section class="card"><div class="row"><h2>수익성 비교</h2>${dropdown('cmpMode',[['margin','영업이익률'],['net','순이익률']],cmpMode,'','비교 지표')}</div>
@@ -188,7 +204,7 @@ function compare(a){
 }
 function report(c,n){
  const [a,b]=c.rows.filter(r=>!n.year||r[0]<=n.year).length>=2?c.rows.filter(r=>!n.year||r[0]<=n.year).slice(-2):c.rows.slice(-2);
- return [`${c.name} ${c.code} · ${b[0]}년 분석 노트`,`매출액 ${krw(b[1])} (${signed(growth(b[1],a[1]))})`,`영업이익 ${krw(b[2])} · 영업이익률 ${pct(margin(b))} (${signed(margin(b)-margin(a),1,'%p')})`,`당기순이익 ${krw(b[3])}`,takeaway(effects(a,b)),...noteFields.filter(([k])=>n[k]).map(([k,l])=>`\n${l}\n${n[k]}`),c.sources?'\n자료\n'+c.sources.map(([l,u])=>l+' '+u).join('\n'):'\n직접 입력한 실적'].join('\n')
+ return [`${c.name} ${c.code} · ${b[0]}년 분석 노트`,`매출액 ${krw(b[1])} (${signed(growth(b[1],a[1]))})`,`영업이익 ${krw(b[2])} · 영업이익률 ${pct(margin(b))} (${signed(margin(b)-margin(a),1,'%p')})`,`당기순이익 ${krw(b[3])}`,takeaway(effects(a,b)),...noteFields.filter(([k])=>n[k]).map(([k,l])=>`\n${l}\n${n[k]}`),c.sources?'\n자료\n'+c.sources.map(([l,u])=>l+' '+u).join('\n'):c.demo?'\n설명용 가상 수치':'\n직접 입력한 실적'].join('\n')
 }
 const noteFields=[['idea','핵심 가설','이 기업이 돈을 버는 방식과 이익이 달라진 이유'],['risk','반대 근거와 위험','어떤 변화가 생기면 내 가설이 틀릴까?'],['todo','다음에 확인할 점','다음 공시에서 확인할 숫자나 질문'],['assumption','밸류에이션 가정','EPS와 PER을 이렇게 가정한 근거']];
 function noteCard(c){
@@ -208,7 +224,7 @@ function render(){
  observer.disconnect();const c=active();
  $('nav').innerHTML=tabs.map((v,i)=>`<button data-action="page" data-value="${i}" ${i===page?'aria-current="page"':''}>${v}</button>`).join('');
  document.title=`${c.name} · ${tabs[page]} | Finote`;
- main.innerHTML=[analysis,compare,valuation,notes][page](c);
+ main.innerHTML=[analysis,compare,valuation,notes,reportPage][page](c);
  if(page===0){chart();observer.observe($('#chart'))}
  if(page===2)updateModel()
 }
@@ -216,7 +232,7 @@ function navigate(p,id){
  if(p!==2||id)fastCo=null;
  if(id&&get(id)&&state.current!==id){state.current=id;year=null;cmpYear=null;save()}
  page=p;dlg.close();render();window.scrollTo(0,0);
- if(page===2||location.hash==='#valuation'){history.replaceState(null,'',location.pathname+location.search+(page===2?'#valuation':''))}
+ if(hashes[page]||location.hash){try{history.replaceState(null,'',location.pathname+location.search+(hashes[page]?'#'+hashes[page]:''))}catch{}}
 }
 function popup(title,body,wide=false){
  dlg.className=wide?'wide':'';
@@ -237,7 +253,8 @@ function field(label,k,val='',placeholder='',extra=''){
 function inputLine(r){
  return `<div class="inputline">${['연도','매출액','영업이익','당기순이익'].map((l,i)=>`<input name="row${i}" aria-label="${l}" inputmode="${i===0?'numeric':i===1?'decimal':'text'}" value="${esc(r[i])}" placeholder="${i?'입력':'연도'}" required>`).join('')}<button type="button" class="iconbtn" data-action="removeRow" aria-label="연도 삭제">${icon('close',16)}</button></div>`
 }
-const parseNum=s=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s.trim().replace(/,/g,''))?Number(s.trim().replace(/,/g,'')):NaN;
+// △ is the minus sign in Korean financial statements.
+const parseNum=s=>{const t=String(s).trim().replace(/,/g,'').replace(/^[△▵]/,'-');return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(t)?Number(t):NaN};
 function editCompany(c){
  const data=c?.rows||[[2024],[2025]];
  popup(c?'실적 수정':'기업 추가',`<form id="corpform">
@@ -285,7 +302,7 @@ function editNote(c,addText=''){
  const form=$('#noteform');
  if($('#notefor'))$('#notefor').onchange=e=>{
  const changed=noteFields.some(([k])=>form.elements[k].value!==(n[k]||''));
- if(changed&&!confirm('작성 중인 내용을 저장하지 않고 다른 기업으로 바꿀까요?')){e.target.value=c.id;return}
+ if(changed){$('.error',form).textContent='작성 중인 내용을 저장하거나 지운 뒤 기업을 바꿔 주세요.';e.target.value=c.id;return}
  editNote(get(e.target.value))
  };
  form.onsubmit=e=>{
@@ -295,18 +312,26 @@ function editNote(c,addText=''){
  }
 }
 function backup(){
- popup('백업 및 복원',`<p>추가한 기업과 저장한 분석 노트는 현재 브라우저에 보관돼요. 기기를 바꿀 때 백업 파일을 옮겨 복원할 수 있어요.</p><div class="footbtn">${button('download','백업 파일 저장','db','primary')}<label for="upload" class="btn">${icon('restore')}백업 파일 복원</label><input type="file" id="upload" accept=".json,application/json" hidden></div><p class="error" role="alert"></p>`);
- $('#upload').onchange=async e=>{
- const f=e.target.files[0];if(!f)return;
- try{const obj=JSON.parse(await f.text());if(!validState(obj)||obj.version!==1)throw Error();
- ask('백업 복원',`현재 기업과 노트를 백업 파일의 추가 기업 ${obj.custom.length}개, 노트 ${Object.keys(obj.notes).length}개로 교체할까요?`,()=>{
- state={custom:obj.custom,notes:obj.notes,current:'ss',benchmarks:obj.benchmarks||{}};scenarios={};year=null;save('백업을 복원했어요.');navigate(0)
+ popup('백업 및 복원',`<p>추가한 기업, 분석 노트, 밸류에이션 가정과 내 리포트는 현재 브라우저에 보관돼요. 기기를 바꿀 때 백업을 옮겨 복원할 수 있어요.</p><div class="footbtn">${button('download','백업 파일 저장','db','primary')}${button('copybackup','백업 내용 복사','copy')}<label for="upload" class="btn">${icon('restore')}백업 파일 복원</label><input type="file" id="upload" accept=".json,application/json" hidden></div>
+ <details class="restorebox"><summary>복사해 둔 백업 내용으로 복원</summary><textarea id="pasted" rows="4" placeholder="복사해 둔 백업 내용을 붙여넣으세요." aria-label="백업 내용"></textarea>${button('pasterestore','붙여넣은 내용으로 복원','restore','soft tiny')}</details>
+ <p class="caption">파일 저장이 막힌 화면에서는 백업 내용을 복사해 메모 앱 등에 보관하세요. 복원하면 현재 기록이 교체돼요. 웹 백업 형식 2는 구버전에서 열 수 없어요. 이전 형식 1도 여기에서 복원할 수 있어요.</p><p class="error" role="alert"></p>`);
+ $('#upload').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{restoreText(await f.text())}catch{$('.error',dlg).textContent='파일을 읽지 못했어요.'}finally{e.target.value=''}}
+}
+function restoreText(text){
+ let next;
+ try{next=webBackup.decode(text)}
+ catch{$('.error',dlg).textContent='지원하는 웹 백업 파일인지 확인해 주세요. 기존 기록은 그대로예요.';return}
+ const count=k=>Object.keys(next[k]).length;
+ ask('백업 복원',`현재 기록 전체를 교체합니다. 먼저 기존 기록을 백업하세요. 추가 기업 ${next.custom.length}개 · 노트 ${count('notes')}개 · 가정 ${count('scenarios')}개 · 리포트 ${count('reports')}개를 복원할까요?`,()=>{
+  try{localStorage.setItem(key,JSON.stringify(next))}
+  catch{toast('저장하지 못해 복원을 중단했어요. 기존 기록은 그대로예요.');return}
+  state=next;storageBlocked=false;scenarios={};keptKey=null;pending=null;fastCo=null;
+  saveOk=true;reportSaved=true;year=null;cmpYear=null;other='sk';
+  navigate(0);toast('백업을 복원했어요.');
  })
- }catch{$('.error',dlg).textContent='Finote 백업 파일을 확인해 주세요.'}e.target.value=''
- }
 }
 function formula(){
- popup('영업이익 변동 계산법',`<p>영업이익은 매출액에 영업이익률을 곱한 값이에요. 전년에서 올해까지 두 요소를 차례로 바꿔 각각의 효과를 계산해요.</p><div class="math"><b>매출 변화 효과</b><p>(올해 매출 − 전년 매출) × 전년 영업이익률</p><b>이익률 변화 효과</b><p>올해 매출 × (올해 이익률 − 전년 이익률)</p></div><p>두 금액의 합은 영업이익 변동액이에요. 두 효과의 방향이 다르면 금액만 비교해요. 반올림 때문에 표시된 값의 합이 조금 다를 수 있어요.</p><p>계산 순서에 따라 기여도는 달라져요. 가격, 물량, 원가가 실제로 왜 변했는지는 공시에서 확인하세요.</p>`)
+ popup('영업이익 변동 계산법',`<p>영업이익은 매출액에 영업이익률을 곱한 값이에요. 전년에서 올해까지 두 요소를 차례로 바꿔 각각의 효과를 계산해요.</p><div class="math"><b>매출 변화 효과</b><p>(올해 매출 − 전년 매출) × 전년 영업이익률</p><b>이익률 변화 효과</b><p>올해 매출 × (올해 이익률 − 전년 이익률)</p></div><p>매출과 이익률이 함께 변해서 생기는 교차효과(매출 증감 × 이익률 변화)는 이익률 효과에 포함돼요. 순서를 바꿔 계산하면 두 효과의 크기가 달라질 수 있어요.</p><p>두 금액의 합은 영업이익 변동액이에요. 두 효과의 방향이 다르면 금액만 비교해요. 반올림 때문에 표시된 값의 합이 조금 다를 수 있어요.</p><p>계산 순서에 따라 기여도는 달라져요. 가격, 물량, 원가가 실제로 왜 변했는지는 공시에서 확인하세요.</p>`)
 }
 document.addEventListener('click',async e=>{
  const el=e.target.closest('[data-action]');if(!el)return;
@@ -316,7 +341,7 @@ document.addEventListener('click',async e=>{
  case 'page':navigate(+value);break;
  case 'search':search();break;
  case 'close':dlg.close();break;
- case 'pick':navigate(page===2?2:0,id);break;
+ case 'pick':navigate(page===2||page===4?page:0,id);break;
  case 'openCompany':navigate(0,id);break;
  case 'span':span=+value;render();break;
  case 'formula':formula();break;
@@ -328,14 +353,21 @@ document.addEventListener('click',async e=>{
  $('#rows').insertAdjacentHTML('beforeend',inputLine([Number($('input',lines.at(-1)).value)+1]));$('.error',dlg).textContent='';break
  }
  case 'removeRow':if($$('#rows .inputline').length>2){el.closest('.inputline').remove();$('.error',dlg).textContent=''}else $('.error',dlg).textContent='최소 2개 연도가 필요해요.';break;
- case 'deleteCompany':if(c.custom)ask('기업 삭제',`${c.name} 실적과 해당 분석 노트를 삭제할까요?`,()=>{state.custom=state.custom.filter(x=>x.id!==c.id);delete state.notes[c.id];delete state.benchmarks?.[c.id];state.current='ss';year=null;save('기업을 삭제했어요.');navigate(0)});break;
+ case 'deleteCompany':if(c.custom)ask('기업 삭제',`${c.name} 실적과 해당 분석 노트, 리포트를 삭제할까요?`,()=>{state.custom=state.custom.filter(x=>x.id!==c.id);delete state.notes[c.id];delete state.scenarios?.[c.id];delete state.reports?.[c.id];delete scenarios[c.id];delete state.benchmarks?.[c.id];state.current='ss';year=null;save('기업을 삭제했어요.');navigate(0)});break;
  case 'write':editNote(c);break;
  case 'deleteNote':ask('노트 삭제',`${get(noteTarget).name} 분석 노트를 삭제할까요?`,()=>{delete state.notes[noteTarget];save('노트를 삭제했어요.');render()});break;
  case 'usequestion':{let t=$('textarea[name=todo]');const q=$('.prompt p').textContent;if(!t.value.includes(q))t.value=[t.value,q].filter(Boolean).join('\n');t.focus();break}
- case 'savevalue':case 'resetmodel':case 'mode':case 'usebench':case 'peers':case 'sourceinfo':case 'phrase':case 'how':studioAction(action,c,value);break;
+ case 'savevalue':case 'resetmodel':case 'mode':case 'usebench':case 'peers':case 'sourceinfo':case 'phrase':case 'how':case 'theory':case 'applysentence':case 'cancelsentence':studioAction(action,c,value);break;
+ case 'rfocus':case 'rimport':case 'rtododel':case 'rack':case 'rcopy':case 'rwhy':case 'rlater':reportAction(action,c,value);break;
+ case 'lessonList':lessonList();break;
+ case 'readLesson':readLesson(+value);break;
+ case 'intro':openIntro(+value||0);break;
+ case 'introgo':introGo(value);break;
+ case 'copybackup':copyText(webBackup.encode(state),'백업 내용을 복사했어요. 메모 앱 등에 붙여넣어 보관하세요.','백업 내용');break;
+ case 'pasterestore':restoreText($('#pasted').value);break;
  case 'copy':{const t=report(c,state.notes[c.id]);try{await navigator.clipboard.writeText(t);toast('실적과 노트를 함께 복사했어요.')}catch{popup('분석 복사',`<textarea rows="15" readonly>${esc(t)}</textarea>`);$('textarea',dlg).select()}break}
  case 'backup':backup();break;
- case 'download':{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...state,version:1})],{type:'application/json'}));a.download='Finote-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);break}
+ case 'download':{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([webBackup.encode(state)],{type:'application/json'}));a.download='Finote-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);break}
  }
 });
 main.addEventListener('change',e=>{
@@ -352,6 +384,8 @@ main.addEventListener('change',e=>{
  }render()
 });
 main.addEventListener('input',e=>{
+ if(e.target.id==='sentence'){pending=null;$('#sentencecheck').innerHTML='';$('#quickmsg').textContent='';return}
+ if(e.target.dataset.report){reportInput(e.target);return}
  const t=e.target,k=t.dataset.range||t.dataset.model;if(!k)return;
  const s=assumption(active());s[k]=t.value===''?'':+t.value;
  if(k==='pe')s.example=false;
@@ -360,15 +394,17 @@ main.addEventListener('input',e=>{
   const r=$(`[data-range="${k}"]`);
   if(r){if(+s[k]>+r.max&&+s[k]<=+t.max)r.max=+s[k];r.value=t.value}
  }
- $('#quickmsg').textContent='';$('#sentence').value='';
+ $('#quickmsg').textContent='';$('#sentence').value='';$('#sentencecheck').innerHTML='';pending=null;
  updateModel()
 });
-main.addEventListener('submit',e=>{if(e.target.id==='quickVal'){e.preventDefault();applySentence($('#sentence').value)}});
-window.addEventListener('hashchange',()=>{if(location.hash==='#valuation')navigate(2)});
+main.addEventListener('submit',e=>{if(e.target.id==='quickVal'){e.preventDefault();applySentence($('#sentence').value)}if(e.target.id==='rtodo'){e.preventDefault();reportAction('rtodoadd',active())}});
+window.addEventListener('hashchange',()=>{if(location.hash==='#valuation')navigate(2);if(location.hash==='#report')navigate(4)});
 document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dlg.open){e.preventDefault();search()}
  if(e.key==='Escape'&&$('.tooltip'))$('.tooltip').hidden=true;
 });
 dlg.addEventListener('click',e=>{if(e.target===dlg&&!$('form',dlg))dlg.close()});
 render();
+maybeIntro();
 
+if(storageBlocked)toast('기존 기록을 읽을 수 없어 자동 저장을 중지했어요. 백업을 확인해 주세요.');
