@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Finote 간단 모드: 사업별 가격·판매량 질문으로 예상 실적과 주당가치, 한 장 리포트를 만든다.">
+<title>Finote 간단 모드</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top">
+  <div class="top-inner">
+    <div class="brand-row">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">F</span>Finote <small>간단 모드 · S1</small></div>
+      <div class="top-actions" id="top-actions"></div>
+    </div>
+    <nav aria-label="단계" id="steps-nav"></nav>
+  </div>
+</header>
+<div class="live-wrap" id="live-wrap" hidden><div class="live" id="live" role="status" aria-live="polite" aria-atomic="true"></div></div>
+<main id="main" tabindex="-1"></main>
+<noscript><p style="padding:16px">이 화면은 JavaScript를 켜야 동작해요.</p></noscript>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
