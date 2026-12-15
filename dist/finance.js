@@ -3,20 +3,20 @@
 // Annual values in KRW 100 million. Keep source precision for all calculations.
 const samsungIR='https://images.samsung.com/is/content/samsung/assets/global/ir/docs/';
 const companies=[
- {id:"ss",name:"삼성전자",code:"005930",industry:"반도체 · 전자제품",alias:"samsung electronics 삼전",eps:6605,
+ {id:"ss",ecos:"C26",name:"삼성전자",code:"005930",industry:"반도체 · 전자제품",alias:"samsung electronics 삼전",eps:6605,
  rows:[[2021,2796047.99,516338.56,399074.5],[2022,3022313.60,433766.30,556540.77],[2023,2589354.94,65669.76,154871],[2024,3008709.03,327259.61,344513.51],[2025,3336059.38,436010.51,452068.05]],
  sources:[['2021–22 연결재무제표',samsungIR+'2022_con_quarter04_all.pdf#page=9'],['2023–24 연결재무제표',samsungIR+'2025_SEC_Consolidated_Financial_statements.pdf#page=9'],['2025 사업보고서',samsungIR+'2025_4Q_Interim_Report.pdf#page=50'],['2025년 4분기 실적 발표','https://news.samsung.com/kr/삼성전자-2025년-4분기-실적-발표']],
  context:"삼성전자는 4분기 실적을 설명하며 HBM 등 고부가 제품 판매 확대와 메모리 가격 상승을 함께 언급했어요.",
  question:"메모리 가격이 제자리여도 고부가 제품 비중이 커지면 이익률이 더 오를까?",
  check:"DS 부문 실적과 메모리 평균판매가격 추이를 나란히 확인해 보세요."},
- {id:"sk",name:"SK하이닉스",code:"000660",industry:"메모리 반도체",alias:"sk hynix 에스케이하이닉스",eps:62044,
+ {id:"sk",ecos:"C262",name:"SK하이닉스",code:"000660",industry:"메모리 반도체",alias:"sk hynix 에스케이하이닉스",eps:62044,
  rows:[[2021,429980,124100,96160],[2022,446220,68090,22420],[2023,327660,-77300,-91380],[2024,661929.6,234673.19,197969.02],[2025,971466.75,472063.19,429479.02]],
  sources:[['2021 연간 실적','https://news.skhynix.com/en/sk-hynix-inc-reports-fiscal-year-2021-and-fourth-quarter-results/'],['2022–23 연간 실적','https://news.skhynix.com/en/sk-hynix-reports-fourth-quarter-2023-financial-results/'],['2024–25 연결재무제표','https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/121822586381465204.pdf#page=9'],['2025 연간 실적 발표','https://news.skhynix.com/en/sk-hynix-announces-fy25-financial-results/']],
  caveat:"2021~2023년은 십억 원 단위 발표치를 환산했어요. 2022년은 2023년 발표의 비교 수치를 사용했어요.",
  context:"SK하이닉스는 2025년 HBM 매출이 전년의 두 배를 넘었고, 4분기에는 일반 서버용 메모리 수요도 늘었다고 밝혔어요.",
  question:"일반 D램 가격이 떨어져도 HBM 매출 증가가 이익률을 지켜줄 수 있을까?",
  check:"HBM 매출 비중과 일반 D램 가격을 분기별로 비교해 보세요."},
- {id:"nv",name:"NAVER",code:"035420",industry:"인터넷 플랫폼",alias:"네이버",eps:13009,
+ {id:"nv",ecos:"J63",name:"NAVER",code:"035420",industry:"인터넷 플랫폼",alias:"네이버",eps:13009,
  rows:[[2021,68175.9970725,13254.78171117,164776.25559645],[2022,82200.7870881,13046.64410543,6731.80300087],[2023,96706.43576585,14888.20269608,9850.17762493],[2024,107377.19264647,19792.63438827,19319.76372953],[2025,120350.07218975,22081.3838872,18187.46310015]],
  sources:[['2021–23 통합보고서','https://www.navercorp.com/api/article/read/261401da-f73b-46fb-9c14-7577dbdd87e6/NAVER_Integrated_Report_2023F%28KOR%29.pdf#page=162'],['2024–25 연결재무제표','https://www.navercorp.com/api/article/download/fb35768c-b7e8-42de-b316-47997bf32590#page=13'],['2025년 4분기 실적 자료','https://www.navercorp.com/api/article/download/acd6abea-d548-441d-b69c-92ca3dee97b3#page=3']],
  caveat:"매출액은 영업수익 기준이에요. 2021년 순이익에는 중단영업이익 약 15조 원이 포함돼 있어요.",
