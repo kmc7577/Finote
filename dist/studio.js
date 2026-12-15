@@ -69,7 +69,7 @@ function valuation(c){
  <div class="refline">${dropdown('sector',opts,s.sector,'','비교 업종')}<strong>${ref?ratio(ref.pe):'–'}</strong></div>
  <div class="refmeta">${ref?`${esc(ref.date)} · ${isPersonal?(ref.count===1?'직접 입력':ref.count+'개사 중앙값')+(ref.excluded?` · 제외 ${ref.excluded}개`:'')+(ref.basis==='trailing'?' · 실적 PER':' · 선행 PER'):'미국 '+ref.count+'개사 표본 · 선행 PER'}`:'비교할 산업을 고르거나 국내 배수를 넣어 보세요.'}
  ${ref?`<button aria-label="업종 통계 설명" class="infolink" data-action="sourceinfo">${icon('info',16)}</button>`:''}</div>
- ${ref?`<div class="usebench">${[-20,0,20].map((v,i)=>`<button data-action="usebench" data-value="${v}" ${ref.pe*(1+v/100)>500?'disabled':''}>${['20% 할인',isPersonal?'기준 적용':'업종 평균 적용','20% 할증'][i]}</button>`).join('')}</div>`:''}${marketLine()}</div>
+ ${ref?`<div class="usebench">${[-20,0,20].map((v,i)=>`<button data-action="usebench" data-value="${v}" ${ref.pe*(1+v/100)>500?'disabled':''}>${['20% 할인',isPersonal?'기준 적용':'업종 평균 적용','20% 할증'][i]}</button>`).join('')}</div>`:''}${marketLine()}${sectorLine(c)}</div>
  ${fieldVal(s,'quote','비교 주가 (선택)','원',.01,null,0,'','직접 입력')}
  </section>
  <div class="vright">
