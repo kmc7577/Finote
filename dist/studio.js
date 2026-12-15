@@ -69,7 +69,7 @@ function valuation(c){
  <div class="refline">${dropdown('sector',opts,s.sector,'','비교 업종')}<strong>${ref?ratio(ref.pe):'–'}</strong></div>
  <div class="refmeta">${ref?`${esc(ref.date)} · ${isPersonal?(ref.count===1?'직접 입력':ref.count+'개사 중앙값')+(ref.excluded?` · 제외 ${ref.excluded}개`:'')+(ref.basis==='trailing'?' · 실적 PER':' · 선행 PER'):'미국 '+ref.count+'개사 표본 · 선행 PER'}`:'비교할 산업을 고르거나 국내 배수를 넣어 보세요.'}
  ${ref?`<button aria-label="업종 통계 설명" class="infolink" data-action="sourceinfo">${icon('info',16)}</button>`:''}</div>
- ${ref?`<div class="usebench">${[-20,0,20].map((v,i)=>`<button data-action="usebench" data-value="${v}" ${ref.pe*(1+v/100)>500?'disabled':''}>${['20% 할인',isPersonal?'기준 적용':'업종 평균 적용','20% 할증'][i]}</button>`).join('')}</div>`:''}</div>
+ ${ref?`<div class="usebench">${[-20,0,20].map((v,i)=>`<button data-action="usebench" data-value="${v}" ${ref.pe*(1+v/100)>500?'disabled':''}>${['20% 할인',isPersonal?'기준 적용':'업종 평균 적용','20% 할증'][i]}</button>`).join('')}</div>`:''}${marketLine()}${sectorLine(c)}</div>
  ${fieldVal(s,'quote','비교 주가 (선택)','원',.01,null,0,'','직접 입력')}
  </section>
  <div class="vright">
@@ -191,7 +191,7 @@ function methodCard(c,s,v){
 function theoryPopup(c,s){
  popup('이론 PER 계산',`<form id="theory"><p class="caption">시장 배수가 없거나 비교기업이 적을 때 기준선으로 써요. 회사가 자본으로 버는 수익률(ROE), 기대 성장률(g), 내가 요구하는 수익률(r)로 계산해요.</p>
  <div class="quickFields three">${field('ROE (%)','roe','10','','inputmode="decimal"')}${field('요구수익률 r (%)','r','9','','inputmode="decimal"')}${field('성장률 g (%)','g','3','','inputmode="decimal"')}</div>
- <p class="caption">예시 값이에요. r은 무위험이자율 + 베타 × 주식위험프리미엄으로 정해요.</p>
+ <p class="caption">예시 값이에요. r은 무위험이자율 + 베타 × 주식위험프리미엄으로 정해요.</p>${industryRoe(c)}
  <div id="theoryout" class="math" role="status"></div>
  <div class="submitrow">${button('close','닫기')}<button class="btn primary" id="usetheory">적용 PER로 쓰기</button></div></form>`);
  const form=$('#theory');let res=null;

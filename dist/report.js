@@ -26,9 +26,9 @@ function putReport(c,patch,touch=false){
  return r;
 }
 const reportSaveText=r=>!reportSaved?'이 브라우저에 저장할 수 없어요 · 리포트 복사로 보관하세요':r.savedAt?`자동 저장 · ${new Date(r.savedAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})}`:'쓰는 즉시 이 브라우저에 자동 저장돼요';
-const dataLabel=c=>c.demo?'설명용 가상 수치':c.custom?'직접 입력한 실적':'회사 발표 자료에서 옮긴 값 (DART 원문 대조 전)';
+const dataLabel=c=>c.demo?'설명용 가상 수치':c.custom?'직접 입력한 실적':c.dart?`DART ${c.dart.year} 사업보고서 (${c.dart.fs==='CFS'?'연결':'별도'}, 접수번호 ${c.dart.rcept})`:'회사 발표 자료에서 옮긴 값 (DART 원문 대조 전)';
 function facts(c){
- if(c.rows.length<2||c.rows.some(r=>r.length<4))return ['실적 자료가 없어요. 기업 추가에서 재무제표로 등록하면 채워져요.'];
+ if(c.rows.length<2||c.rows.some(r=>r.length<4))return ['실적 자료가 없어요. 기업 검색의 직접 입력으로 재무제표를 등록하면 채워져요.'];
  const [a,b]=c.rows.slice(-2);
  return [`${b[0]}년 매출액 ${krw(b[1])}, 전년 대비 ${signed(growth(b[1],a[1]))}`,
  `영업이익 ${krw(b[2])} (${stateText(a[2],b[2])}), 영업이익률 ${pct(margin(a))} → ${pct(margin(b))} (${signed(margin(b)-margin(a),1,'%p')})`,

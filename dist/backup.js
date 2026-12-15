@@ -4,9 +4,10 @@ const webBackup = (() => {
   const record = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
   const string = (x) => typeof x === 'string';
   const fields = (o, names, check) => names.every((k) => !(k in o) || check(o[k]));
+  const catalog = () => companies.concat(typeof pubCompanies === 'function' ? pubCompanies() : []);
   function validate(v) {
     if (!record(v) || !Array.isArray(v.custom) || !record(v.notes)) return false;
-    const ids = new Set(companies.map((c) => c.id));
+    const ids = new Set(catalog().map((c) => c.id));
     for (const c of v.custom) {
       if (
         !record(c) ||
@@ -83,18 +84,21 @@ const webBackup = (() => {
       })
     )
       return false;
-    return fields(v, ['savedAt'], Number.isFinite);
+    return fields(v, ['savedAt'], Number.isFinite)
+      && fields(v, ['ind'], x => record(x) && Object.entries(x).every(([id, code]) => ids.has(id) && string(code)))
+      && fields(v, ['recent'], x => Array.isArray(x) && x.every(id => ids.has(id)));
   }
   function decode(text) {
     const v = JSON.parse(text);
     if (![1, 2].includes(v?.version) || !validate(v))
       throw Error('백업 형식 또는 값을 확인해 주세요.');
     const { custom, notes, benchmarks = {}, reports = {}, scenarios = {}, savedAt } = v;
-    const current = companies.concat(custom).some((c) => c.id === v.current) ? v.current : 'ss';
+    const current = catalog().concat(custom).some((c) => c.id === v.current) ? v.current : 'ss';
     return {
       custom,
       notes,
       current,
+      ind: v.ind || {}, recent: v.recent || [],
       benchmarks,
       reports,
       scenarios,

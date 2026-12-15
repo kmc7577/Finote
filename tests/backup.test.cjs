@@ -49,3 +49,10 @@ test('reject wrong format, malformed sections and references to absent companies
   }
   assert.throws(() => decode('{"format":"finote-mobile","version":1}'));
 });
+
+test('통합 웹 백업은 업종 선택과 최근 목록을 보존한다',()=>{
+ const data={...extended,ind:{ss:'C26'},recent:['ss']};
+ assert.equal(decode(encode(data)).ind.ss,'C26');
+ assert.equal(decode(encode(data)).recent[0],'ss');
+ assert.throws(()=>decode(encode({...data,ind:{ss:54}})));
+});
