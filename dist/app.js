@@ -18,12 +18,17 @@ const paths={
 };
 const icon=(n,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[n]}</svg>`;
 $$('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
-const main=$('#main'),dlg=$('#dialog'),tabs=['기업 분석','기업 비교','밸류에이션','분석 노트','내 리포트'],hashes={2:'valuation',4:'report'},key='finote-db-v1';
-function validState(v){
- return !!v&&Array.isArray(v.custom)&&v.custom.every(c=>c&&/^u[A-Za-z0-9-]+$/.test(c.id)&&typeof c.name==='string'&&!!c.name.trim()&&typeof c.code==='string'&&typeof c.industry==='string'&&(c.eps===null||Number.isFinite(c.eps))&&validateRows(c.rows))&&new Set(v.custom.map(c=>c.id)).size===v.custom.length&&v.notes&&typeof v.notes==='object'&&!Array.isArray(v.notes)&&Object.values(v.notes).every(n=>n&&['idea','risk','todo','assumption','date'].every(k=>typeof n[k]==='string'));
-}
+const main=$('#main'),dlg=$('#dialog'),tabs=['기업 분석','기업 비교','밸류에이션','분석 노트','내 리포트'],hashes={2:'valuation',4:'report'},key='finote-db-v2';
+let storageBlocked=false;
 function readState(){
- try{let v=JSON.parse(localStorage.getItem(key));if(validState(v))return v}catch{}
+ try{
+  const raw=localStorage.getItem(key)??localStorage.getItem('finote-db-v1');
+  if(raw!==null){
+   const value=JSON.parse(raw);
+   if(webBackup.validate(value))return value;
+   storageBlocked=true;
+  }
+ }catch{storageBlocked=true}
  return {custom:[],notes:{},current:'ss'};
 }
 let fastCo=null,state=readState(),page=location.hash==='#valuation'?2:location.hash==='#report'?4:0,year=null,span=5,bar=1,other='sk',cmpYear=null,cmpMode='margin',toastT,scenarios={},noteTarget='';
@@ -31,8 +36,8 @@ function list(){return [...companies,...state.custom.map(c=>({id:c.id,name:c.nam
 const get=id=>list().find(c=>c.id===id);
 function active(){if(page===2&&fastCo)return fastCo;return get(state.current)||companies[0]}
 function toast(msg){let t=$('#toast');t.textContent=msg;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("on"),2700)}
-function quietSave(){try{localStorage.setItem(key,JSON.stringify(state));return true}catch{return false}}
-function save(msg){try{localStorage.setItem(key,JSON.stringify(state));if(msg)toast(msg);return true}catch{toast('저장 공간이 부족하거나 제한되어 있어요. 백업을 내려받아 주세요.');return false}}
+function quietSave(){if(storageBlocked)return false;try{localStorage.setItem(key,JSON.stringify(state));return true}catch{return false}}
+function save(msg){if(storageBlocked){toast("저장된 데이터 확인이 필요해요. 원본을 보호하기 위해 저장을 중지했어요.");return false}try{localStorage.setItem(key,JSON.stringify(state));if(msg)toast(msg);return true}catch{toast('저장 공간이 부족하거나 제한되어 있어요. 백업을 내려받아 주세요.');return false}}
 const nf=(n,d=0)=>Number(n).toLocaleString('ko-KR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const sign=n=>n>0?'+':n<0?'−':'';
 const signed=(n,d=1,s='%')=>sign(n)+nf(Math.abs(n),d)+s;
@@ -309,15 +314,21 @@ function editNote(c,addText=''){
 function backup(){
  popup('백업 및 복원',`<p>추가한 기업, 분석 노트, 밸류에이션 가정과 내 리포트는 현재 브라우저에 보관돼요. 기기를 바꿀 때 백업을 옮겨 복원할 수 있어요.</p><div class="footbtn">${button('download','백업 파일 저장','db','primary')}${button('copybackup','백업 내용 복사','copy')}<label for="upload" class="btn">${icon('restore')}백업 파일 복원</label><input type="file" id="upload" accept=".json,application/json" hidden></div>
  <details class="restorebox"><summary>복사해 둔 백업 내용으로 복원</summary><textarea id="pasted" rows="4" placeholder="복사해 둔 백업 내용을 붙여넣으세요." aria-label="백업 내용"></textarea>${button('pasterestore','붙여넣은 내용으로 복원','restore','soft tiny')}</details>
- <p class="caption">파일 저장이 막힌 화면에서는 백업 내용을 복사해 메모 앱 등에 보관하세요. 복원하면 현재 기록이 교체돼요.</p><p class="error" role="alert"></p>`);
- $('#upload').onchange=async e=>{const f=e.target.files[0];if(!f)return;restoreText(await f.text());e.target.value=''}
+ <p class="caption">파일 저장이 막힌 화면에서는 백업 내용을 복사해 메모 앱 등에 보관하세요. 복원하면 현재 기록이 교체돼요. 웹 백업 형식 2는 구버전에서 열 수 없어요. 이전 형식 1도 여기에서 복원할 수 있어요.</p><p class="error" role="alert"></p>`);
+ $('#upload').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{restoreText(await f.text())}catch{$('.error',dlg).textContent='파일을 읽지 못했어요.'}finally{e.target.value=''}}
 }
 function restoreText(text){
- try{const obj=JSON.parse(text);if(!validState(obj)||obj.version!==1)throw Error();
- ask('백업 복원',`현재 기록을 백업의 추가 기업 ${obj.custom.length}개, 노트 ${Object.keys(obj.notes).length}개, 리포트 ${Object.keys(obj.reports||{}).length}개로 교체할까요?`,()=>{
- state={custom:obj.custom,notes:obj.notes,current:'ss',benchmarks:obj.benchmarks||{},scenarios:obj.scenarios||{},reports:obj.reports||{}};scenarios={};keptKey=null;year=null;save('백업을 복원했어요.');navigate(0)
+ let next;
+ try{next=webBackup.decode(text)}
+ catch{$('.error',dlg).textContent='지원하는 웹 백업 파일인지 확인해 주세요. 기존 기록은 그대로예요.';return}
+ const count=k=>Object.keys(next[k]).length;
+ ask('백업 복원',`현재 기록 전체를 교체합니다. 먼저 기존 기록을 백업하세요. 추가 기업 ${next.custom.length}개 · 노트 ${count('notes')}개 · 가정 ${count('scenarios')}개 · 리포트 ${count('reports')}개를 복원할까요?`,()=>{
+  try{localStorage.setItem(key,JSON.stringify(next))}
+  catch{toast('저장하지 못해 복원을 중단했어요. 기존 기록은 그대로예요.');return}
+  state=next;storageBlocked=false;scenarios={};keptKey=null;pending=null;fastCo=null;
+  saveOk=true;reportSaved=true;year=null;cmpYear=null;other='sk';
+  navigate(0);toast('백업을 복원했어요.');
  })
- }catch{$('.error',dlg).textContent='Finote 백업 내용을 확인해 주세요.'}
 }
 function formula(){
  popup('영업이익 변동 계산법',`<p>영업이익은 매출액에 영업이익률을 곱한 값이에요. 전년에서 올해까지 두 요소를 차례로 바꿔 각각의 효과를 계산해요.</p><div class="math"><b>매출 변화 효과</b><p>(올해 매출 − 전년 매출) × 전년 영업이익률</p><b>이익률 변화 효과</b><p>올해 매출 × (올해 이익률 − 전년 이익률)</p></div><p>매출과 이익률이 함께 변해서 생기는 교차효과(매출 증감 × 이익률 변화)는 이익률 효과에 포함돼요. 순서를 바꿔 계산하면 두 효과의 크기가 달라질 수 있어요.</p><p>두 금액의 합은 영업이익 변동액이에요. 두 효과의 방향이 다르면 금액만 비교해요. 반올림 때문에 표시된 값의 합이 조금 다를 수 있어요.</p><p>계산 순서에 따라 기여도는 달라져요. 가격, 물량, 원가가 실제로 왜 변했는지는 공시에서 확인하세요.</p>`)
@@ -348,13 +359,15 @@ document.addEventListener('click',async e=>{
  case 'usequestion':{let t=$('textarea[name=todo]');const q=$('.prompt p').textContent;if(!t.value.includes(q))t.value=[t.value,q].filter(Boolean).join('\n');t.focus();break}
  case 'savevalue':case 'resetmodel':case 'mode':case 'usebench':case 'peers':case 'sourceinfo':case 'phrase':case 'how':case 'theory':case 'applysentence':case 'cancelsentence':studioAction(action,c,value);break;
  case 'rfocus':case 'rimport':case 'rtododel':case 'rack':case 'rcopy':case 'rwhy':case 'rlater':reportAction(action,c,value);break;
+ case 'lessonList':lessonList();break;
+ case 'readLesson':readLesson(+value);break;
  case 'intro':openIntro(+value||0);break;
  case 'introgo':introGo(value);break;
- case 'copybackup':copyText(JSON.stringify({...state,version:1}),'백업 내용을 복사했어요. 메모 앱 등에 붙여넣어 보관하세요.','백업 내용');break;
+ case 'copybackup':copyText(webBackup.encode(state),'백업 내용을 복사했어요. 메모 앱 등에 붙여넣어 보관하세요.','백업 내용');break;
  case 'pasterestore':restoreText($('#pasted').value);break;
  case 'copy':{const t=report(c,state.notes[c.id]);try{await navigator.clipboard.writeText(t);toast('실적과 노트를 함께 복사했어요.')}catch{popup('분석 복사',`<textarea rows="15" readonly>${esc(t)}</textarea>`);$('textarea',dlg).select()}break}
  case 'backup':backup();break;
- case 'download':{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...state,version:1})],{type:'application/json'}));a.download='Finote-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);break}
+ case 'download':{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([webBackup.encode(state)],{type:'application/json'}));a.download='Finote-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);break}
  }
 });
 main.addEventListener('change',e=>{
@@ -371,6 +384,7 @@ main.addEventListener('change',e=>{
  }render()
 });
 main.addEventListener('input',e=>{
+ if(e.target.id==='sentence'){pending=null;$('#sentencecheck').innerHTML='';$('#quickmsg').textContent='';return}
  if(e.target.dataset.report){reportInput(e.target);return}
  const t=e.target,k=t.dataset.range||t.dataset.model;if(!k)return;
  const s=assumption(active());s[k]=t.value===''?'':+t.value;
@@ -392,3 +406,5 @@ document.addEventListener('keydown',e=>{
 dlg.addEventListener('click',e=>{if(e.target===dlg&&!$('form',dlg))dlg.close()});
 render();
 maybeIntro();
+
+if(storageBlocked)toast('기존 기록을 읽을 수 없어 자동 저장을 중지했어요. 백업을 확인해 주세요.');

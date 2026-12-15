@@ -27,7 +27,7 @@ function keepScenarios(){
  for(const [id,s] of Object.entries(scenarios))if(id!=='tmp'&&get(id))data[id]=Object.fromEntries(keepFields.map(k=>[k,s[k]]));
  const k=JSON.stringify(data);
  if(keptKey===null)keptKey=JSON.stringify(state.scenarios||{});
- if(k===keptKey)return;
+ if(k===keptKey&&saveOk)return;
  keptKey=k;state.scenarios=data;state.savedAt=Date.now();saveOk=quietSave();
 }
 const saveLabel=()=>!saveOk?'이 브라우저에 저장할 수 없어요 · 백업을 이용하세요':state.savedAt?`자동 저장 · ${new Date(state.savedAt).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})}`:'바꾸면 자동 저장돼요';

@@ -165,3 +165,16 @@ test('R3 practice company A사: margin 10% → 16,500원, 12% → 19,800원', ()
   assert.equal(projection(a, { ...s, margin: 10 }).p, 16500);
   assert.equal(projection(a, { ...s, margin: 12 }).p, 19800);
 });
+
+test('Shared web and mobile A-company results and rounding agree', () => {
+  const { firms, defaults, scenario, engine } = require('../mobile/model.cjs');
+  const demo = companies.find(c => c.id === 'demo');
+  const firm = firms.find(c => c.name === '가상 A사');
+  for (const margin of [10, 12]) {
+    const web = projection(demo,{...newEstimate(demo),mode:'sales',sales:10,margin,pe:15});
+    const app = engine.projection(firm,scenario(firm,{...defaults(firm),mode:'sales',margin:String(margin)}));
+    assert.equal(app.p, web.p);
+  }
+  assert.equal(makeReference('test','10,10.01','').pe,10.01);
+  assert.throws(()=>readSentence('예상 EPS 8,5원',newEstimate(demo)));
+});

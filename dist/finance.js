@@ -30,32 +30,3 @@ const companies=[
  question:"매출이 10% 늘어도 순이익률이 그대로라면 내 예상은 얼마나 달라질까?",
  check:"순이익률을 10%에서 12%로 바꾸면 주당 계산값이 어떻게 달라지는지 밸류에이션에서 확인해 보세요."}
 ];
-const margin=r=>r[2]/r[1]*100;
-const netMargin=r=>r[3]/r[1]*100;
-const growth=(a,b)=>(a/b-1)*100;
-function effects(a,b){
- const sales=(b[1]-a[1])*(a[2]/a[1]),delta=b[2]-a[2];
- const clean=v=>Math.abs(v)<1e-8?0:v;
- const x=clean(sales),y=clean(delta-sales),total=Math.abs(x)+Math.abs(y);
- return {x,y,d:clean(delta),sx:total?Math.abs(x)/total:0,sy:total?Math.abs(y)/total:0,opposed:x*y<0};
-}
-// P01 · one judgment for values that can be zero or negative. Judge raw values; round only for display.
-// pct is null whenever a percentage would mislead (loss or zero in the base year, or missing data).
-function judge(a,b){
- if(a==null||b==null||!Number.isFinite(a)||!Number.isFinite(b))return {state:'missing',label:'전년 자료 없음',delta:null,pct:null};
- const z=v=>Math.abs(v)<1e-9,d=z(b-a)?0:b-a,r=(state,label,pct=null)=>({state,label,delta:d,pct});
- if(z(a))return z(b)?r('flat','변동 없음'):b>0?r('gain','이익 발생'):r('loss','손실 발생');
- if(a<0){
-  if(z(b))return r('even','손익분기(적자 해소)');
-  if(b>0)return r('turn','흑자 전환');
-  return d>0?r('narrow','적자 축소'):d<0?r('widen','적자 확대'):r('still','적자 지속');
- }
- if(z(b))return r('even','손익분기(100% 감소)',-100);
- if(b<0)return r('flip','적자 전환');
- return r(d>0?'up':d<0?'down':'flat','',(b/a-1)*100);
-}
-function price(eps,g,pe){return eps>0&&g>-100&&pe>0?Math.round(eps*(1+g/100)*pe):null}
-function validateRows(rows){
- return Array.isArray(rows)&&rows.length>=2&&rows.length<=5&&rows.every((r,i)=>Array.isArray(r)&&r.length===4&&Number.isInteger(r[0])&&r[0]>=1900&&r[0]<=2100&&(!i||r[0]===rows[i-1][0]+1)&&r.slice(1).every(v=>Number.isFinite(v)&&Math.abs(v)<1e11)&&r[1]>=.0001);
-}
-
