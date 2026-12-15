@@ -63,7 +63,7 @@ function dropdown(id,opts,v,ic,label){
  return `<label class="dropdown">${ic?icon(ic):''}<select id="${id}" aria-label="${esc(label)}">${opts.map(([k,t])=>`<option value="${esc(k)}" ${k==v?'selected':''}>${esc(t)}</option>`).join('')}</select>${icon('down',16)}</label>`;
 }
 function companyTitle(c,actions='',small=false){
- return `<div class="title-row ${small?'compact':''}"><button class="identity" data-action="search" aria-label="${esc(c.name)} 기업 변경">${logo(c,small?45:58)}<span class="ident"><span class="name">${esc(c.name)}${icon('down',21)}</span><span class="meta">${metadata(c)}</span></span></button><div class="tools">${actions}</div></div>`;
+ return `<div class="title-row ${small?'compact':''}"><button class="identity" data-action="search">${logo(c,small?45:58)}<span class="ident"><span class="name">${esc(c.name)}${icon('down',21)}</span><span class="meta">${metadata(c)}</span></span><span class="sr"> · 기업 변경</span></button><div class="tools">${actions}</div></div>`;
 }
 function noteBtn(c){return button('write',state.notes[c.id]?'노트 편집':'노트 작성','pen','',`data-id="${c.id}"`)}
 function spark(vals,col,k){
@@ -224,9 +224,22 @@ function render(){
  $('nav').innerHTML=tabs.map((v,i)=>`<button data-action="page" data-value="${i}" ${i===page?'aria-current="page"':''}>${v}</button>`).join('');
  document.title=`${c.name} · ${tabs[page]} | Finote`;
  main.innerHTML=[analysis,compare,valuation,notes,reportPage][page](c);
+ if(!$('h1',main))main.insertAdjacentHTML('afterbegin',`<h1 class="sr">${esc(c.name)} ${tabs[page]}</h1>`);
+ scrollRegions();
  if(page===0){chart();observer.observe($('#chart'))}
  if(page===2)updateModel()
 }
+// 가로로 넘치는 표는 키보드로도 스크롤할 수 있게 포커스를 받는 영역으로 만든다.
+function scrollRegions(){
+ $$('.scrolltable').forEach(t=>{
+  if(t.scrollWidth>t.clientWidth+1){
+   const h=t.closest('section,.card,dialog')?.querySelector('h2,h3');
+   t.tabIndex=0;t.setAttribute('role','region');t.setAttribute('aria-label',`${h?h.textContent.trim():'표'} (가로 스크롤)`);
+  }else{t.removeAttribute('tabindex');t.removeAttribute('role');t.removeAttribute('aria-label')}
+ });
+}
+let scrollTick=0;
+addEventListener('resize',()=>{cancelAnimationFrame(scrollTick);scrollTick=requestAnimationFrame(scrollRegions)});
 function navigate(p,id){
  if(p!==2||id)fastCo=null;
  if(id&&get(id)?.dart)state.recent=[id,...(state.recent||[]).filter(x=>x!==id)].slice(0,12);
@@ -237,7 +250,7 @@ function navigate(p,id){
 function popup(title,body,wide=false){
  dlg.className=wide?'wide':'';
  dlg.innerHTML=`<div class="modalhead row"><h2 id="dialog-title">${esc(title)}</h2><button class="iconbtn" aria-label="닫기" data-action="close">${icon('close',22)}</button></div><div class="modalbody">${body}</div>`;
- if(!dlg.open)dlg.showModal();dlg.scrollTop=0;
+ if(!dlg.open)dlg.showModal();dlg.scrollTop=0;scrollRegions();
 }
 function search(){
  const n=pubCompanies().length;
@@ -269,21 +282,28 @@ function editCompany(c){
  ${button('addRow','연도 추가','add','soft tiny')}
  ${field('마지막 연도 기본 EPS (선택) · 원','eps',c?.eps,'밸류에이션 계산에 사용해요')}
  <p class="error" role="alert"></p><div class="submitrow">${c?button('deleteCompany','기업 삭제','','danger'):''}<button class="btn primary">저장하고 분석</button></div></form>`,true);
- const form=$('#corpform'),err=$('.error',form);
+ const form=$('#corpform'),err=$('.error',form);err.id='corperr';
+ // 오류 문구를 해당 입력칸에 연결하고 그 칸으로 포커스를 옮긴다(스크린리더와 키보드 사용자용).
+ const clearInvalid=el=>{el.removeAttribute('aria-invalid');el.removeAttribute('aria-describedby')};
+ const fail=(msg,el)=>{
+  $$('[aria-invalid]',form).forEach(clearInvalid);err.textContent=msg;
+  if(el){el.setAttribute('aria-invalid','true');el.setAttribute('aria-describedby','corperr');el.focus()}
+ };
+ form.addEventListener('input',e=>{if(e.target.hasAttribute?.('aria-invalid'))clearInvalid(e.target)});
  form.addEventListener('paste',e=>{
  if(!e.target.closest('#rows'))return;
  const plain=e.clipboardData.getData('text/plain').trim();if(!plain.includes('\t'))return;
  e.preventDefault();const lines=plain.split(/\r?\n/).map(l=>l.split('\t'));
- if(lines.length<2||lines.length>5||lines.some(l=>l.length!==4)){err.textContent='연도부터 순이익까지 4열, 2~5행으로 복사해 주세요.';return}
- $('#rows').innerHTML=lines.map(inputLine).join('');err.textContent='';
+ if(lines.length<2||lines.length>5||lines.some(l=>l.length!==4)){fail('연도부터 순이익까지 4열, 2~5행으로 복사해 주세요.',e.target);return}
+ $('#rows').innerHTML=lines.map(inputLine).join('');fail('');
  });
  form.onsubmit=e=>{
  e.preventDefault();const d=new FormData(form),name=d.get('name').trim(),code=d.get('code').trim(),eps=d.get('eps').trim()?parseNum(d.get('eps')):null;
  const rows=$$('#rows .inputline').map(line=>$$('input',line).map(el=>parseNum(el.value))).sort((a,b)=>a[0]-b[0]);
- if(!name){err.textContent='기업명을 입력해 주세요.';return}
- if(list().some(item=>item.id!==c?.id&&item.name.toLowerCase()===name.toLowerCase())){err.textContent='같은 이름의 기업이 있어요. 이름을 구분해 주세요.';return}
- if(!validateRows(rows)){err.textContent='연도는 1900~2100년 사이의 연속된 2~5년, 매출은 양수, 각 금액은 숫자로 입력해 주세요.';return}
- if(eps!==null&&(!Number.isFinite(eps)||Math.abs(eps)>1e9)){err.textContent='기본 EPS를 원 단위 숫자로 확인해 주세요.';return}
+ if(!name){fail('기업명을 입력해 주세요.',$('[name="name"]',form));return}
+ if(list().some(item=>item.id!==c?.id&&item.name.toLowerCase()===name.toLowerCase())){fail('같은 이름의 기업이 있어요. 이름을 구분해 주세요.',$('[name="name"]',form));return}
+ if(!validateRows(rows)){const ins=$$('#rows input');fail('연도는 1900~2100년 사이의 연속된 2~5년, 매출은 양수, 각 금액은 숫자로 입력해 주세요.',ins.find(el=>Number.isNaN(parseNum(el.value)))||ins[0]);return}
+ if(eps!==null&&(!Number.isFinite(eps)||Math.abs(eps)>1e9)){fail('기본 EPS를 원 단위 숫자로 확인해 주세요.',$('[name="eps"]',form));return}
  const id=c?.id||'u'+crypto.randomUUID();
  const newc={name,code,industry:d.get('sector').trim(),rows,eps,id};
  if(c)state.custom=state.custom.map(x=>x.id===c.id?newc:x);else state.custom.push(newc);
