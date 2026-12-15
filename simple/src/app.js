@@ -7,11 +7,6 @@
   const main = document.getElementById('main');
   const live = document.getElementById('live');
   const liveWrap = document.getElementById('live-wrap');
-  const header = document.querySelector('header.top');
-  // 넓은 화면에서 실시간 값 줄을 머리 바로 아래에 붙인다.
-  if (window.ResizeObserver && header) {
-    new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', header.offsetHeight + 'px')).observe(header);
-  }
   const stepsNav = document.getElementById('steps-nav');
   const topActions = document.getElementById('top-actions');
 
@@ -40,7 +35,7 @@
   }
   function signed(x, fmt) {
     if (x === null || x === undefined || !Number.isFinite(x)) return '–';
-    const cls = x > 1e-12 ? 'pos' : x < -1e-12 ? 'neg' : '';
+    const cls = x > 1e-12 ? 'pos' : x < -1e-12 ? 'neg' : 'zero';
     const text = fmt(x);
     return `<span class="${cls}">${x > 1e-12 ? '+' : ''}${text}</span>`;
   }
@@ -113,8 +108,8 @@
       return;
     }
     const parts = [];
-    if (view.screen !== 'data') parts.push('<button class="btn small" id="top-data" data-act="open-data">저장·불러오기</button>');
-    if (view.screen !== 'start') parts.push('<button class="btn small ghost" id="top-home" data-act="home">처음 화면</button>');
+    if (view.screen !== 'data') parts.push('<button class="btn" id="top-data" data-act="open-data">저장·불러오기</button>');
+    if (view.screen !== 'start') parts.push('<button class="btn soft" id="top-home" data-act="home">처음 화면</button>');
     topActions.innerHTML = parts.join('');
   }
   function renderSteps(a) {
@@ -129,11 +124,11 @@
     stepsNav.innerHTML = '<ol class="steps">' + steps.map(([key, screen, label], i) => {
       const cur = key === current ? ' aria-current="step"' : '';
       const dis = !valid && key !== 'company' ? ' disabled' : '';
-      return `<li><button id="step-${key}" data-act="step" data-screen="${screen}"${cur}${dis}><span class="n" aria-hidden="true">${i + 1}</span>${label}</button></li>`;
+      return `<li><button id="step-${key}" data-act="step" data-screen="${screen}"${cur}${dis}><span class="sr">${i + 1}단계 </span>${label}</button></li>`;
     }).join('') + '</ol>';
   }
   function liveValue(label, won, baseWon, held, need) {
-    if (won !== null) return `<span class="lv"><span>${label} 기준</span> <b>${S.fmtNum(won)}원</b>${baseWon !== null ? ` <small>(${wonDelta(won - baseWon)})</small>` : ''}</span>`;
+    if (won !== null) return `<span class="lv"><span>${label} 기준</span> <b>${S.fmtNum(won)}원</b>${baseWon !== null ? ` <small>${wonDelta(won - baseWon)}</small>` : ''}</span>`;
     return `<span class="lv"><span>${label} 기준</span> <b>${held ? '보류' : '미정'}</b> <small>${esc(held || need)}</small></span>`;
   }
   function renderLive(a) {
@@ -153,7 +148,7 @@
       live.innerHTML = `<span class="lv"><span>예상 EPS</span> <b>${c.eps === null ? '보류' : S.fmtEps(c.eps)}</b></span><span class="lv"><span>예상 EBITDA</span> <b>${S.fmtEok(c.ebitda)}</b></span><span class="need">배수를 정해 주세요</span>`;
       return;
     }
-    live.innerHTML = liveValue('PER', c.perWon, b.perWon, c.held.per, c.need.per) + liveValue('EV/EBITDA', c.evWon, b.evWon, c.held.ev, c.need.ev) + '<span class="note">두 값은 평균하지 않아요 · 괄호는 답이 없을 때 대비</span>';
+    live.innerHTML = liveValue('PER', c.perWon, b.perWon, c.held.per, c.need.per) + liveValue('EV/EBITDA', c.evWon, b.evWon, c.held.ev, c.need.ev) + '<span class="note">두 값은 평균하지 않아요 · 옆 숫자는 답이 없을 때 대비</span>';
   }
 
   // ───────── 그리기 ─────────
@@ -248,7 +243,7 @@
         <button class="choice" id="act-load" data-act="open-data"><b>불러오기</b><span>내보낸 JSON 파일이나 글을 다시 불러와요</span></button>
         <button class="choice" id="act-expert" data-act="open-expert"><b>전문가 모드</b><span>재무제표와 가정 직접 편집(준비 중)</span></button>
       </div>
-      <p class="small muted" style="margin-top:16px">투자 권유가 아닙니다. 내용은 이 브라우저에만 자동 저장돼요. iPad Safari는 저장 내용을 지울 수 있으니 ‘저장·불러오기’에서 JSON으로 내보내 두세요.</p>`;
+      <p class="small muted">투자 권유가 아닙니다. 내용은 이 브라우저에만 자동 저장돼요. iPad Safari는 저장 내용을 지울 수 있으니 ‘저장·불러오기’에서 JSON으로 내보내 두세요.</p>`;
   }
 
   // ───────── 2-1. 직접 입력 ─────────
@@ -569,7 +564,7 @@
     let delta = '';
     if (baseWon !== null) {
       const d = won - baseWon;
-      delta = `답이 없을 때 ${S.fmtNum(baseWon)}원 대비 ${wonDelta(d)} (${signed((d / baseWon) * 100, (v) => S.fmtNum(v, 1, 1) + '%')})`;
+      delta = `${wonDelta(d)} ${signed((d / baseWon) * 100, (v) => S.fmtNum(v, 1, 1) + '%')} <span class="cap">답이 없을 때 ${S.fmtNum(baseWon)}원 대비</span>`;
     }
     return `<div class="vcard"><span>${label} 기준 주당가치</span><b class="value">${S.fmtNum(won)}원</b><span class="delta">${delta}</span></div>`;
   }
@@ -682,8 +677,8 @@
     return `
       <h1 tabindex="-1">한 장 리포트: ${esc(a.company.name)}</h1>
       <p id="report-status" role="status">${reportStatus(a)}</p>
-      <div class="cells" style="margin-top:12px">${cells}</div>
-      <section class="card" style="margin-top:16px" aria-labelledby="h-memo"><h2 id="h-memo">메모(판단 이유)</h2>
+      <div class="cells">${cells}</div>
+      <section class="card" aria-labelledby="h-memo"><h2 id="h-memo">메모(판단 이유)</h2>
         <label class="sr" for="memo">메모</label>
         <textarea id="memo" placeholder="왜 이렇게 답했는지, 무엇이 틀릴 수 있는지 적어 두세요.">${esc(state.memo)}</textarea>
         <div id="memo-stale">${a.memoStale ? '<p class="notice" role="status">메모를 쓴 뒤 가정이 바뀌었어요. 메모를 다시 확인하세요. <button type="button" class="btn small" id="memo-ok" data-act="memo-ok">확인했어요</button></p>' : ''}</div>
