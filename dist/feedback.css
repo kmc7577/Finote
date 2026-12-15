@@ -10,7 +10,6 @@ body:has(.site-foot){padding-bottom:64px}
 @media print{.feedback03{display:none}}
 @media(max-width:760px){body:has(.phonevalue) .fb-open{bottom:calc(73px + env(safe-area-inset-bottom))}}
 
-@media(max-width:910px){
- .actions .feedback03 .fb-open{position:static;box-shadow:none;padding:10px 14px;border-radius:10px;margin:0}
-}
+.footlinks .feedback03 .fb-open{position:static;padding:4px 0;min-height:32px;color:var(--deep);background:none;box-shadow:none;border-radius:0}
+.feedback03 dialog{text-align:left;letter-spacing:normal}
 @media(max-width:545px){body:has(.site-foot) .feedback03 .fb-open{padding:10px 12px;font-size:13px;bottom:9px;right:9px}}

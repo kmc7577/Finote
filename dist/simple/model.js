@@ -314,9 +314,17 @@
       exampleMultiples: null,
       statement: { sales: totalSales, cogs, sga, pretax, taxExpense, controllingNI: ctrl, issued, treasury },
     };
-    derived.opModel = sum(company.segments.map((s) => s.sales * (1 - s.v))) - company.fixed;
-    if (!near(derived.opModel, derived.opStatement)) {
-      warnings.push(`사업별 변동비율로 계산한 영업이익(${fmtEok(derived.opModel)})이 매출 − 매출원가 − 판관비(${fmtEok(derived.opStatement)})와 달라요.`);
+    // 08 · 비용 분류를 바꿔도 기준 실적과 총비용은 유지한다.
+    const variable = sum(company.segments.map(s => s.sales * s.v));
+    company.fixed = cogs + sga - variable;
+    if (company.fixed < 0 && !near(company.fixed, 0)) {
+      errors.segments = '변동비 합계가 매출원가와 판관비 합계를 넘어요. 사업별 변동비율을 확인하세요.';
+      return { company:null, errors, warnings, derived };
+    }
+    company.fixed = Math.max(0, company.fixed);
+    derived.opModel = totalSales - variable - company.fixed;
+    if (!near(company.fixed,sga)) {
+      warnings.push(`총비용 ${fmtEok(cogs+sga)} 중 변동비를 ${fmtEok(variable)}, 고정비를 ${fmtEok(company.fixed)}으로 나눴어요. 기준 영업이익 ${fmtEok(derived.opStatement)}은 그대로예요.`);
     }
     return { company, errors, warnings, derived };
   }
@@ -719,7 +727,7 @@
     const out = {
       format: FORMAT,
       version: FORMAT_VERSION,
-      rules: state.rules || RULES_VERSION,
+      rules: state.kind === 'direct' ? 'S1-cost-2026-12-16' : RULES_VERSION,
       createdAt: state.createdAt,
       updatedAt: today || state.updatedAt,
       kind: state.kind,
@@ -888,7 +896,7 @@
       footer: {
         year: company.year === null ? '가상(연도 없음)' : String(company.year),
         source: company.kind === 'virtual' ? TAGS.virtual : TAGS.input,
-        rules: state.rules || RULES_VERSION,
+        rules: state.kind === 'direct' ? 'S1-cost-2026-12-16' : RULES_VERSION,
         date: state.updatedAt || state.createdAt,
       },
     };

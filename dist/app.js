@@ -18,7 +18,7 @@ const paths={
 };
 const icon=(n,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[n]}</svg>`;
 $$('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
-const main=$('#main'),dlg=$('#dialog'),tabs=['기업 분석','기업 비교','전문가 모드','분석 노트','내 리포트','홈','간단 모드'],hashes=['company','compare','valuation','notes','report','home','simple'],key='finote-preview-03';
+const main=$('#main'),dlg=$('#dialog'),tabs=['기업 분석','기업 비교','밸류에이션','분석 노트','내 리포트','최근 기록','간단 분석'],hashes=['company','compare','valuation','notes','report','home','simple'],key='finote-preview-03';
 let storageBlocked=false;
 function readState(){
  try{
@@ -226,10 +226,10 @@ function notes(c){
 
 function render(){
  observer.disconnect();const c=active();
- $('nav').innerHTML=[5,0,1,6,2,3,4].map(i=>`<button data-action="page" data-value="${i}" ${i===page?'aria-current="page"':''} aria-label="${tabs[i]}"><span class="long">${tabs[i]}</span><span class="brief">${["분석","비교","전문가","노트","리포트","홈","간단"][i]}</span></button>`).join('');
+ $('nav').innerHTML=[0,1,2,3,4].map(i=>`<button data-action="page" data-value="${i}" ${i===page?'aria-current="page"':''} aria-label="${tabs[i]}"><span class="long">${tabs[i]}</span><span class="brief">${["기업 분석","기업 비교","밸류에이션","노트","리포트"][i]}</span></button>`).join('');
  document.title=`${c.name} · ${tabs[page]} | Finote`;
  main.innerHTML=[analysis,compare,valuation,notes,reportPage,previewHome][page](c);
- if([0,2,4].includes(page))main.insertAdjacentHTML('afterbegin',modeLinks(c));
+ if([2,4].includes(page))main.insertAdjacentHTML('afterbegin',modeLinks(c));
  if(page===5)document.title='Finote · 0.3 프리뷰';
  if(!$('h1',main))main.insertAdjacentHTML('afterbegin',`<h1 class="sr">${esc(c.name)} ${tabs[page]}</h1>`);
  scrollRegions();
@@ -248,7 +248,7 @@ function scrollRegions(){
 let scrollTick=0;
 addEventListener('resize',()=>{cancelAnimationFrame(scrollTick);scrollTick=requestAnimationFrame(scrollRegions)});
 function navigate(p,id){
- if(p===6){location.assign('./simple/');return}
+ if(p===6){guidePopup();return}
  if(p===0)rememberCompany(id||state.current);
  if(p!==2||id)fastCo=null;
  if(id&&get(id)?.dart)state.recent=[id,...(state.recent||[]).filter(x=>x!==id)].slice(0,12);
@@ -279,7 +279,7 @@ function inputLine(r){
  return `<div class="inputline">${['연도','매출액','영업이익','당기순이익'].map((l,i)=>`<input name="row${i}" aria-label="${l}" inputmode="${i===0?'numeric':i===1?'decimal':'text'}" value="${esc(r[i])}" placeholder="${i?'입력':'연도'}" required>`).join('')}<button type="button" class="iconbtn" data-action="removeRow" aria-label="연도 삭제">${icon('close',16)}</button></div>`
 }
 // △ is the minus sign in Korean financial statements.
-const parseNum=s=>{const t=String(s).trim().replace(/,/g,'').replace(/^[△▵]/,'-');return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(t)?Number(t):NaN};
+const parseNum=s=>{const t=String(s).trim().replace(/^[△▵]/,'-');return t.endsWith('%')?NaN:FinoteSimple.parseNum(t)??NaN};
 function editCompany(c){
  const data=c?.rows||[[2024],[2025]];
  popup(c?'실적 수정':'기업 추가',`<form id="corpform">
@@ -346,7 +346,7 @@ function editNote(c,addText=''){
 function backup(){
  popup('백업 및 복원',`<p>추가한 기업, 분석 노트, 밸류에이션 가정과 내 리포트는 현재 브라우저에 보관돼요. 기기를 바꿀 때 백업을 옮겨 복원할 수 있어요.</p><div class="footbtn">${button('download','백업 파일 저장','db','primary')}${button('copybackup','백업 내용 복사','copy')}<label for="upload" class="btn">${icon('restore')}백업 파일 복원</label><input type="file" id="upload" accept=".json,application/json" hidden></div>
  <details class="restorebox"><summary>복사해 둔 백업 내용으로 복원</summary><textarea id="pasted" rows="4" placeholder="복사해 둔 백업 내용을 붙여넣으세요." aria-label="백업 내용"></textarea>${button('pasterestore','붙여넣은 내용으로 복원','restore','soft tiny')}</details>
- <p class="caption">간단 모드는 해당 화면의 저장·불러오기에서 따로 백업하세요. 파일 저장이 막힌 화면에서는 백업 내용을 복사해 메모 앱 등에 보관하세요. 복원하면 현재 기록이 교체돼요. 웹 백업 형식 2는 구버전에서 열 수 없어요. 이전 형식 1도 여기에서 복원할 수 있어요.</p><p class="error" role="alert"></p>`);
+ <p class="caption">간단 모드와 추세 모드는 각 화면의 저장·불러오기에서 따로 백업하세요. 파일 저장이 막힌 화면에서는 백업 내용을 복사해 메모 앱 등에 보관하세요. 복원하면 현재 기록이 교체돼요. 웹 백업 형식 2는 구버전에서 열 수 없어요. 이전 형식 1도 여기에서 복원할 수 있어요.</p><p class="error" role="alert"></p>`);
  $('#upload').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{restoreText(await f.text())}catch{$('.error',dlg).textContent='파일을 읽지 못했어요.'}finally{e.target.value=''}}
 }
 function restoreText(text){
@@ -369,12 +369,15 @@ document.addEventListener('click',async e=>{
  const el=e.target.closest('[data-action]');if(!el)return;
  const {action,id,value}=el.dataset,c=get(id)||active();
  switch(action){
- case 'home':navigate(5);break;
+ case 'home':navigate(0);break;
+ case 'guides':guidePopup();break;
+ case 'practice':startPractice();break;
  case 'toSimple':{
-  const row=c.rows.find(r=>r[0]===year);
+  const source=get(state.current)||companies[0];
+  const row=source.rows.find(r=>r[0]===year)||source.rows.at(-1);
   if(!row)break;
   try{
-   sessionStorage.setItem('finote-03-input',JSON.stringify({name:c.name,year:row[0],sales:row[1]}));
+   sessionStorage.setItem('finote-03-input',JSON.stringify({name:source.name,year:row[0],sales:row[1]}));
    location.assign('./simple/#company');
   }catch{toast('브라우저 저장 설정을 확인해 주세요.')}
   break;
@@ -451,6 +454,8 @@ document.addEventListener('keydown',e=>{
 dlg.addEventListener('click',e=>{if(e.target===dlg&&!$('form',dlg))dlg.close()});
 if(location.hash==='#from-simple')transferSimple();
 render();
+if(location.hash==='#practice')startPractice();
+if(location.hash==='#guides')guidePopup();
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 
 if(storageBlocked)toast('기존 기록을 읽을 수 없어 자동 저장을 중지했어요. 백업을 확인해 주세요.');

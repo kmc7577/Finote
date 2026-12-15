@@ -249,7 +249,7 @@
   // ───────── 2-1. 직접 입력 ─────────
   const PL_FIELDS = [
     { key: 'cogs', label: '매출원가 합계', unit: '억 원' },
-    { key: 'sga', label: '판관비 합계', unit: '억 원', hint: '고정비로 써요(감가상각 포함)' },
+    { key: 'sga', label: '판관비 합계', unit: '억 원', hint: '기본은 고정비예요. 사업별 변동비율을 바꾸면 고정비도 조정해요.' },
     { key: 'da', label: '감가상각비', unit: '억 원', hint: '유형·무형자산 상각비 합' },
     { key: 'pretax', label: '법인세비용차감전순이익', unit: '억 원', neg: true },
     { key: 'taxExpense', label: '법인세비용', unit: '억 원', neg: true },
@@ -372,7 +372,7 @@
     const caseRows = a.segs.map((s) => `<tr><td>${esc(s.name)}</td><td>${s.cases.price.length ? s.cases.price.map((x) => S.fmtPct(x)).join(', ') : '없음'}</td><td>${s.cases.volume.length ? s.cases.volume.map((x) => S.fmtPct(x)).join(', ') : '없음'}</td></tr>`).join('');
     const taxText = c.tax === null ? '미정(직접 입력 필요)' : `${S.fmtNum(c.tax * 100, 2)}% ${tag(c.kind === 'virtual' ? 'virtual' : c.tags.tax)}`;
     const rows = [
-      ['고정비(감가상각 포함)', `${S.fmtEok(c.fixed)} ${dt}`],
+      ['고정비(감가상각 포함)', `${S.fmtEok(c.fixed)} ${c.kind==='direct'?tag('rule'):dt}`],
       ['감가상각비', `${S.fmtEok(c.da)} ${dt}`],
       ['영업외손익', `${S.fmtEok(c.nonOp)} ${tag(c.kind === 'virtual' ? 'virtual' : 'rule')}`],
       ['법인세율', taxText],
@@ -390,7 +390,7 @@
           <button class="btn" id="op-yes" data-act="opcheck" data-value="yes" aria-pressed="${v === 'yes'}">네, 같아요</button>
           <button class="btn" id="op-no" data-act="opcheck" data-value="no" aria-pressed="${v === 'no'}">아니요, 달라요</button>
         </div>
-        ${v === 'no' ? '<p class="notice">사업 매출 합과 매출원가·판관비 합계가 같은 기준(연결/별도, 같은 연도)인지, 연결조정을 ‘기타’ 사업으로 넣었는지 확인해 주세요. 사업별 변동비율을 바꿔도 차이가 생겨요.</p>' : ''}
+        ${v === 'no' ? '<p class="notice">사업 매출 합과 매출원가·판관비 합계가 같은 기준(연결/별도, 같은 연도)인지, 연결조정을 ‘기타’ 사업으로 넣었는지 확인해 주세요. 총비용은 매출원가와 판관비의 합계예요.</p>' : ''}
         ${a.built.warnings.map((w) => `<p class="notice">${esc(w)}</p>`).join('')}
       </section>`;
     }
@@ -581,7 +581,7 @@
       row('매출', S.fmtEok(base.sales), S.fmtEok(cur.sales), eokDelta(cur.sales - base.sales)),
       row('변동비', S.fmtEok(varCost(base)), S.fmtEok(varCost(cur)), eokDelta(varCost(cur) - varCost(base))),
       row('공헌이익', S.fmtEok(base.contrib), S.fmtEok(cur.contrib), eokDelta(cur.contrib - base.contrib)),
-      row('고정비', S.fmtEok(c.fixed), S.fmtEok(c.fixed), '', dt),
+      row('고정비', S.fmtEok(c.fixed), S.fmtEok(c.fixed), '', c.kind==='direct'?tag('rule'):dt),
       row('<b>영업이익</b>', S.fmtEok(base.op), `<b>${S.fmtEok(cur.op)}</b>`, eokDelta(cur.op - base.op)),
       row('영업외손익', S.fmtEok(c.nonOp), S.fmtEok(c.nonOp), '', tag(c.kind === 'virtual' ? 'virtual' : 'rule')),
       row('법인세율', c.tax === null ? '미정' : S.fmtNum(c.tax * 100, 2) + '%', c.tax === null ? '미정' : S.fmtNum(c.tax * 100, 2) + '%', '', tag(c.kind === 'virtual' ? 'virtual' : c.tags.tax || 'rule')),

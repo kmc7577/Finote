@@ -10,7 +10,7 @@
  <p>이 브라우저에만 저장됩니다. 아래에서 의견을 복사해 대화에 붙여넣어 주세요.</p>
  <div><button type="button" id="fb-save">의견 저장</button><button type="button" id="fb-copy">전체 복사</button></div>
  <p role="status"></p><div id="fb-history"></div></dialog>`;
- const actions=document.querySelector('header:not(.site) .actions');
+ const actions=document.querySelector('footer .footlinks');
  if(actions)actions.prepend(box);else document.body.append(box);
  const el=q=>box.querySelector(q),modal=el('dialog'),note=el('textarea'),status=el('[role=status]');
  let section='',items=[],ready=true;
@@ -24,7 +24,7 @@
   el('#fb-copy').textContent='전체 복사 ('+items.length+')';
  }
  el('.fb-open').onclick=()=>{
-  if(!note.value) section=document.querySelector('nav [aria-current="page"]')?.getAttribute('aria-label') || '간단 모드 · '+(document.querySelector('nav [aria-current="step"]')?.textContent||'시작 및 설정');
+  if(!note.value) section=document.querySelector('nav [aria-current="page"]')?.getAttribute('aria-label') || (document.title.includes('추세')?'추세 모드 · ':'간단 모드 · ')+(document.querySelector('nav [aria-current="step"]')?.textContent||'시작 및 설정');
   el('#fb-where').textContent=section;
   status.textContent='';read();modal.showModal();note.focus();
  };

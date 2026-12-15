@@ -18,11 +18,12 @@
 <button class="brand" data-action="home" aria-label="Finote 홈"><img src="mark.svg" alt="" width="34" height="36">Finote</button>
 <nav aria-label="주 메뉴"></nav>
 <div class="actions">
-<button data-action="search" class="search" aria-label="기업명, 종목코드 검색"><span data-icon="search"></span><span>기업명, 종목코드 검색</span><kbd>⌘ K</kbd></button>
+<button data-action="search" class="search" aria-label="기업명, 종목코드 검색" aria-keyshortcuts="Meta+K Control+K"><span data-icon="search"></span><span>기업명, 종목코드 검색</span><kbd>⌘ K</kbd></button>
+<button class="btn primary" data-action="guides">간단 분석</button>
 
 </div></div></header>
 <main class="shell" id="main"></main>
-<footer class="shell"><span>Finote &nbsp;·&nbsp; 이 브라우저에만 저장됩니다.</span><span class="footlinks"><button class="link" data-action="lessonList">평가법 배우기</button><button class="link" data-action="intro" data-value="0"><span data-icon="info"></span>앱 소개</button><button class="link" data-action="pubsources">공공 자료</button><button class="link" data-action="backup"><span data-icon="db"></span>백업 및 복원</button></span></footer>
+<footer class="shell"><span>Finote &nbsp;·&nbsp; 이 브라우저에만 저장됩니다.</span><span class="footlinks"><button class="link" data-action="page" data-value="5">최근 기록</button><button class="link" data-action="lessonList">평가법 배우기</button><button class="link" data-action="intro" data-value="0"><span data-icon="info"></span>앱 소개</button><button class="link" data-action="pubsources">공공 자료</button><button class="link" data-action="backup"><span data-icon="db"></span>백업 및 복원</button></span></footer>
 <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="shared/engine.js"></script>
@@ -36,6 +37,7 @@
 <script src="data/public-data.js"></script>
 <script src="public.js"></script>
 <script src="simple/model.js"></script>
+<script src="practice.js"></script>
 <script src="preview.js"></script>
 <script src="app.js"></script><script src="feedback.js"></script>
 </body></html>

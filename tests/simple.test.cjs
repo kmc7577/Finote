@@ -220,7 +220,11 @@ test('T10 보조: 세율·귀속비율·입력 오류', () => {
   const custom = S.buildCompany({ ...B_INPUT, segments: [{ ...B_INPUT.segments[0], v: '55' }] });
   near(custom.company.segments[0].v, 0.55);
   assert.equal(custom.company.segments[0].vTag, 'mine');
-  assert.ok(custom.warnings.some((w) => w.includes('달라요')));
+  near(custom.company.fixed,175);
+  near(S.compute(custom.company,{},{}).op,50);
+  near(S.compute(custom.company,answersOf([['s1','volume',10]]),{}).op,72.5);
+  near(S.compute(S.buildCompany(B_INPUT).company,answersOf([['s1','volume',10]]),{}).op,70);
+  assert.ok(!S.buildCompany({...B_INPUT,segments:[{...B_INPUT.segments[0],v:'99'}]}).company);
   // 순현금 −50억은 EV 가치를 키운다. 빼기 기호(−)와 쉼표도 읽는다
   const typed = S.buildCompany({ ...B_INPUT, netDebt: '−50', issued: '5,000,000' });
   assert.equal(typed.company.netDebt, -50);

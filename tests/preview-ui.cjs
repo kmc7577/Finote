@@ -12,16 +12,21 @@ const base=process.env.FINOTE_URL||'http://127.0.0.1:3000/';
  await page.goto(base);
  for(const [width,height] of [[1180,820],[820,1180],[390,844],[320,820]]){
   await page.setViewportSize({width,height});
-  for(const id of [5,0,1,2,3,4]){
-   if(id===5)await page.click(".brand");else await page.click('nav [data-value="'+id+'"]');
+  for(const id of [0,1,2,3,4]){
+   await page.click('nav [data-value="'+id+'"]');
    await page.waitForTimeout(70);
    const extra=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
    if(extra)errors.push([width,id,extra]);
-   if(process.env.CAPTURE && [5,2].includes(id))await page.screenshot({path:'/tmp/preview-'+width+'-'+id+'.png'});
+   if(process.env.CAPTURE && [0,2].includes(id))await page.screenshot({path:'/tmp/preview-'+width+'-'+id+'.png'});
    assert.equal(await page.locator('nav [aria-current]').getAttribute('data-value'),String(id));
   }
  }
- await page.click('.brand');await page.click('.firm');
+ await page.click('.brand');
+ await page.click('header [data-action="guides"]');
+ await page.click('[data-action="practice"]');
+ for(const action of ['up','example','down','example','toggle'])await page.click('[data-trial="'+action+'"]');
+ assert.match(await page.innerText('#dialog'),/220만 원/);
+ await page.click('[data-trial="menu"]');
  await page.click('[data-action="toSimple"]');
  assert.equal(await page.inputValue('#f-name'),'삼성전자');
  assert.equal(await page.inputValue('#f-year'),'2025');
@@ -31,7 +36,9 @@ const base=process.env.FINOTE_URL||'http://127.0.0.1:3000/';
  await page.reload();
  await page.click('.fb-open');await page.fill('#fb-note','테스트');await page.click('#fb-save');await page.keyboard.press('Escape');
  await page.click(".brand");
- await page.click('a[href="./simple/#virtual"]');
+ await page.click('header [data-action="guides"]');
+ await page.click('a[href="./simple/"]');
+ await page.click('#act-virtual');
  await page.click('#step-report');
  await page.click('a[href="../#from-simple"]');
  assert.equal(await page.inputValue('#val-direct'),'1000');
@@ -41,7 +48,9 @@ const base=process.env.FINOTE_URL||'http://127.0.0.1:3000/';
  await page.waitForSelector('#report-status');
  await page.click('.fb-open');assert.match(await page.innerText('#fb-history'),/테스트/);
  await page.keyboard.press('Escape');
- await page.click('a.brand');await page.locator('.draft').first().waitFor();
+ await page.click('a.brand');
+ await page.click('footer [data-action="page"][data-value="5"]');
+ await page.locator('.draft').first().waitFor();
  await page.click('.homebar [data-action="pubsources"]');await page.keyboard.press('Escape');
  await page.click('.homebar [data-action="lessonList"]');await page.keyboard.press('Escape');
  await page.click('.homebar [data-action="backup"]');await page.keyboard.press('Escape');
