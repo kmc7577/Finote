@@ -75,10 +75,12 @@ function kosisBlock(){
  const k=PUB.kosis;
  if(k?.status!=='ok'&&k?.status!=='partial')return '<p class="caption">코스피·코스닥 PBR과 산업별 배수(KOSIS · 한국거래소)는 인증키를 넣고 수집하면 함께 보여요.</p>';
  return Object.values(k.tables).filter(t=>!/산업별/.test(t.name)).map(t=>{
-  const p=t.rows.reduce((m,r)=>r[0]>m?r[0]:m,''),cur=t.rows.filter(r=>r[0]===p).slice(0,6);
-  return `<p class="caption"><b>${esc(t.name)}</b> ${esc(p)} · ${cur.map(r=>`${esc([r[1],r[2],r[3]].filter(Boolean).join(' '))} ${nf(r[4],2)}${esc(r[5])}`).join(' · ')}</p>`;
- }).join('');
+  const p=t.rows.reduce((m,r)=>r[0]>m?r[0]:m,''),cur=t.rows.filter(r=>r[0]===p),one=new Set(t.rows.map(r=>r[3])).size===1;
+  return `<p class="caption"><b>${esc(t.name)}</b> ${esc(prdText(p))} · ${cur.map(r=>`${esc([r[1],r[2],one?'':r[3]].filter(Boolean).join(' '))} ${nf(r[4],2)}${esc(r[5])}`).join(' · ')}</p>`;
+ }).join('')+'<p class="caption">KOSIS · 한국거래소 주식시장 통계. 추출 '+esc(k.extracted||'')+'</p>';
 }
+// KOSIS 기간 코드: 202610 → 2026년 10월, 2025 → 2025년.
+function prdText(p){p=String(p||'');return /^\d{6}$/.test(p)?`${p.slice(0,4)}년 ${+p.slice(4)}월`:/^\d{4}$/.test(p)?`${p}년`:p;}
 function sourcesPopup(){
  const item=(s,what)=>{
   if(!s)return '';

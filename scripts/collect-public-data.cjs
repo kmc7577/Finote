@@ -191,13 +191,20 @@ const KOSIS_TABLES = [
   ['kosdaqSector', 'DT_343_2010_S0188', '코스닥 산업별 투자지표'],
 ];
 
+// statisticsParameterData rows → [기간, 분류1, 분류2, 항목, 값, 단위]. 산업별 표는 PER·PBR·배당수익률 구분이 분류2에 있다.
+// 빈 값·'-' 같은 숫자가 아닌 값은 0으로 바꾸지 않고 뺀다.
+function kosisRows(list) {
+  return list.map(r => [String(r.PRD_DE ?? ''), (r.C1_NM || '').trim(), (r.C2_NM || '').trim(), (r.ITM_NM || '').trim(), r.DT == null || String(r.DT).trim() === '' ? NaN : Number(r.DT), (r.UNIT_NM || '').trim()])
+    .filter(r => r[0] && Number.isFinite(r[4]));
+}
+
 async function kosisTable(key, tblId) {
   const base = `https://kosis.kr/openapi/Param/statisticsParameterData.do?method=getList&apiKey=${key}&orgId=343&tblId=${tblId}&itmId=ALL&format=json&jsonVD=Y`;
   let lastErr = '';
   for (const prd of ['M', 'Y']) {
     for (const objs of ['&objL1=ALL', '&objL1=ALL&objL2=ALL']) {
       const json = await request(`${base}&prdSe=${prd}&newEstPrdCnt=${prd === 'M' ? 13 : 5}${objs}`);
-      if (Array.isArray(json)) return json.map(r => [r.PRD_DE, r.C1_NM || '', r.C2_NM || '', r.ITM_NM || '', Number(r.DT), (r.UNIT_NM || '').trim()]).filter(r => Number.isFinite(r[4]));
+      if (Array.isArray(json)) return kosisRows(json);
       lastErr = `${json.err || ''} ${json.errMsg || ''}`.trim();
       await sleep(150);
     }
@@ -384,5 +391,5 @@ async function main() {
   log(`저장: ${path.relative(process.cwd(), OUT)} (${(body.length / 1024).toFixed(0)} KB)`);
 }
 
-module.exports = { splitLabel, coverage, section, mapIndustry, unzipFirst, parseCorpCodes, amount, pickAccounts, pickEps, toRows, peerStats, ecosRows };
+module.exports = { splitLabel, coverage, section, mapIndustry, unzipFirst, parseCorpCodes, amount, pickAccounts, pickEps, toRows, peerStats, ecosRows, kosisRows };
 if (require.main === module) main().catch(e => { console.error(mask(e.stack || e)); process.exit(1); });

@@ -137,3 +137,36 @@ test('앱은 DART 회사를 기본 기업과 같은 형태로 읽는다', () => 
   assert.equal(b.eps, 1200);
   assert.equal(vm.runInContext('industryOf(pubCompanies()[0]).by', ctx), 'dart');
 });
+
+test('KOSIS 행은 빈 값과 "-"를 0으로 만들지 않고 뺀다', () => {
+  const rows = P.kosisRows([
+    { PRD_DE: '209910', C1_NM: '가상지수', ITM_NM: '주가이익비율', DT: '12.345678', UNIT_NM: '배 ' },
+    { PRD_DE: '209910', C1_NM: '가상업종', C2_NM: '주가순자산비율', ITM_NM: '배당수익률 및 주가이익비율', DT: '0.5', UNIT_NM: '배' },
+    { PRD_DE: '209910', C1_NM: '가상업종', C2_NM: '주가이익비율', ITM_NM: '배당수익률 및 주가이익비율', DT: '-', UNIT_NM: '배' },
+    { PRD_DE: '209910', C1_NM: '가상업종', C2_NM: '배당수익률', ITM_NM: '배당수익률 및 주가이익비율', DT: '', UNIT_NM: '%' },
+    { PRD_DE: '209910', C1_NM: '가상업종2', C2_NM: '주가이익비율', ITM_NM: '배당수익률 및 주가이익비율', DT: '-3.2', UNIT_NM: '배' },
+  ]);
+  assert.deepEqual(rows, [
+    ['209910', '가상지수', '', '주가이익비율', 12.345678, '배'],
+    ['209910', '가상업종', '주가순자산비율', '배당수익률 및 주가이익비율', 0.5, '배'],
+    ['209910', '가상업종2', '주가이익비율', '배당수익률 및 주가이익비율', -3.2, '배'],
+  ]);
+});
+
+test('시장 PER 설명은 KOSIS 최신 월을 읽기 쉬운 기간으로 보여 준다', () => {
+  const ctx = vm.createContext({});
+  vm.runInContext(readFileSync(join(__dirname, '..', 'dist', 'finance.js'), 'utf8'), ctx);
+  ctx.FINOTE_DATA = { kosis: { status: 'ok', extracted: '2099-12-01', tables: {
+    a: { id: 'T1', name: '가상 PER', rows: [['209909', '가상지수', '', '주가이익비율', 11, '배'], ['209910', '가상지수', '', '주가이익비율', 9.5, '배'], ['209910', '가상지수 50', '', '주가이익비율', 8.25, '배']] },
+    s: { id: 'T2', name: '가상 산업별 투자지표', rows: [['209910', '가상업종', '주가이익비율', '배당수익률 및 주가이익비율', 7, '배']] },
+  } } };
+  // 화면 도우미(esc, nf)는 app.js에서 그대로 가져온다.
+  const app = readFileSync(join(__dirname, '..', 'dist', 'app.js'), 'utf8');
+  vm.runInContext(['esc', 'nf'].map(n => app.match(new RegExp(`^const ${n}=.*$`, 'm'))[0]).join('\n'), ctx);
+  vm.runInContext(readFileSync(join(__dirname, '..', 'dist', 'public.js'), 'utf8'), ctx);
+  const html = vm.runInContext('kosisBlock()', ctx);
+  assert.match(html, /2099년 10월 · 가상지수 9\.50배 · 가상지수 50 8\.25배/);
+  assert.doesNotMatch(html, /209909|11\.00배|주가이익비율 9/); // 이전 달·중복 항목명 없음
+  assert.doesNotMatch(html, /가상업종/); // 산업별 표는 팝업에 넣지 않음
+  assert.equal(vm.runInContext('prdText("2099")', ctx), '2099년');
+});
