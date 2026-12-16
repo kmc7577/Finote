@@ -79,9 +79,23 @@ const base=process.env.FINOTE_URL||'http://127.0.0.1:8136/';
   await q.goto(base+'#simple');
   const tap=(a,v)=>q.click('#main [data-ss="'+a+'"]'+(v===undefined?'':'[data-value="'+v+'"]'));
   await tap('go','price');
-  for(const i of [2,0]){await tap('pick',i);await tap('next')}
+  const choices=q.locator('.q-choices .q-choice');
+  const labels=['많이 줄어들 것 같아요','조금 줄어들 것 같아요','비슷할 것 같아요','조금 늘어날 것 같아요','많이 늘어날 것 같아요'];
+  assert.deepEqual(await choices.allTextContents(),labels);
+  for(const i of [0,1]){
+   await tap('pick',i);
+   assert.ok(await q.isDisabled('[data-ss=next]'));
+   assert.ok(await q.isVisible('[data-ss=accept]'));
+   assert.equal(await choices.nth(i).getAttribute('aria-pressed'),'true');
+  }
+  await tap('pick',3);await tap('next');
+  assert.deepEqual(await choices.allTextContents(),labels);
+  await tap('pick',1);await tap('accept');
+  assert.equal(await q.locator('.q-choice[aria-pressed=true]').innerText(),labels[1]);
+  await tap('next');
   assert.match(await q.innerText('#main'),/전체 매출/);
-  await tap('pick',1);await tap('next');
+  assert.deepEqual(await choices.allTextContents(),labels);
+  await tap('pick',2);await tap('next');
   for(let i=0;i<3;i++){await tap('skip');await tap('next')}
   await tap('allocate','false');await tap('go','methods');await tap('go','g');
   for(const a of ['unsure','pick','skip']){await tap(a,a==='pick'?1:undefined);await tap('next')}

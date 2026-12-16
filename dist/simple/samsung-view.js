@@ -50,24 +50,25 @@ const samsungFlow=(()=>{
    return list.map((v,i)=>({label:k==='roe'?'지금처럼 · '+nf(v,2)+'원':k==='g'?['제자리','물가보다 느리게','물가만큼','조금 빠르게','훨씬 빠르게'][i]+' · '+v+'%':v+'%',kind:'proposal',source:k==='roe'?S.sources.history:'내가 고른 보기',value:v}));
   }
   const labels=k==='other'?['물가보다 많이 덜','물가보다 조금 덜','물가만큼','물가보다 조금 더','물가보다 많이 더']:['많이 줄어들 것 같아요','조금 줄어들 것 같아요','비슷할 것 같아요','조금 늘어날 것 같아요','많이 늘어날 것 같아요'];
-  const seen=new Set();
   return [-2,-1,0,1,2].map((n,i)=>{
    const a=n?S.suggest(f,k,n):{kind:'same',value:k==='other'?2.7:0,source:k==='other'?S.sources.inflation:'변화 없음'};
-   if(!a||seen.has(a.value))return null;
-   seen.add(a.value);
-   return {...a,label:a.source.includes('단일 사례')?(n<0?'줄어들 것 같아요':'늘어날 것 같아요')+' · 과거 한 건 '+formatted(k,a.value):labels[i]};
-  }).filter(Boolean);
+   return {...a,label:labels[i],level:n};
+  });
  }
  function question(d,seq){
-  const k=d.at,i=seq.indexOf(k),a=d.answers[k];
+  const k=d.at,i=seq.indexOf(k);
   const [t,help]=explain()[k];
   const opts=options(k);
-  const chosen=x=>`aria-pressed="${!!a&&a.kind===x.kind&&a.value===x.value}"`;
+  const pending=opts[d.pending];
+  const a=pending?null:d.answers[k];
+  const chosen=x=>`aria-pressed="${pending?pending===x:!!a&&a.kind===x.kind&&a.value===x.value&&a.level===x.level}"`;
   const next=seq[i+1];
   const direct=`<form id="ss-number"><label class="field">직접 입력 (${unit(k)})<input type="text" inputmode="text" autocomplete="off" name="number" required placeholder="${['per','pbr','r'].includes(k)?'숫자만 입력':'감소는 − 부호를 붙여 주세요'}" value="${a?.kind==='manual'?a.value:''}"></label><button class="btn soft">적용</button></form><p class="error" role="alert" id="ss-error"></p>`;
   const note=k==='total'&&a?.value==null?'두 답의 곱':formatted(k,S.applied(f,d,k));
   return head((i<seq.indexOf('forecast')?'실적 전망':'한 주의 가치')+' · '+title[k],t,help)+
    `<div class="q-choices">${opts.map((x,j)=>buttonSS('pick',x.label,j,'q-choice',chosen(x))).join('')}</div>
+    ${pending?`<div class="q-applied" role="status"><p>과거 사례가 한 건이라 ‘조금’과 ‘많이’를 구분하기 어려워요. 이 사례를 쓰거나 직접 정해 주세요.</p>
+    ${buttonSS('accept',formatted(k,pending.value)+' 사례 적용','','btn soft tiny')}</div>`:''}
     ${opts.length?`<details class="q-proof" ${a?.kind==='manual'?'open':''}><summary>직접 정할래요</summary>${direct}</details>`:direct}
     <div class="ss-tools">${buttonSS('unsure','잘 모르겠어요','','q-unsure',chosen({kind:'unsure',value:null}))}
     ${buttonSS('skip','건너뛰기','','q-unsure',chosen({kind:'skip',value:null}))}</div>
@@ -215,13 +216,24 @@ const samsungFlow=(()=>{
     return copy();
    }
    case 'go':
+    delete d.pending;
     if(value==='history')return navigate(5);
     if(value==='start'&&s.open!==null){return ask('새 분석 시작','작성 중인 답을 초기화해요. 저장한 리포트는 유지됩니다.',()=>commit({...s,draft:S.initial(),open:null}))}
     delete d.edit;return jump(value);
    case 'edit':d.edit=k;return jump(value.slice(5));
-   case 'pick':d.answers[k]=options(k)[+value];break;
+   case 'pick':{
+    const option=options(k)[+value];
+    if(option.source.includes('단일 사례')){d.pending=+value;break}
+    delete d.pending;
+    d.answers[k]=option;break;
+   }
+   case 'accept':{
+    const option=options(k)[d.pending];
+    d.answers[k]={...option,source:option.label+' · '+option.source};
+    delete d.pending;break;
+   }
    case 'unsure':case 'skip':
-    d.answers[k]={kind:ss,value:null,source:'앱 기본값'};break;
+    delete d.pending;d.answers[k]={kind:ss,value:null,source:'앱 기본값'};break;
    case 'next':{
     const seq=order(d);
     if(!d.answers[k])return;
@@ -260,7 +272,10 @@ const samsungFlow=(()=>{
   if(!/^[+-]?\d+(?:\.\d+)?$/.test(t)||!S.inputOK(k,value)){
    $('#ss-error',main).textContent='숫자를 확인해 주세요. 감소 폭은 100% 이내, 수익률과 배수는 양수로 적어요.';return;
   }
-  d.answers[k]={kind:'manual',value,source:'내 판단'};commit(s,false);
+  const pending=options(k)[d.pending];
+  const match=pending&&Math.sign(value-(k==='other'?2.7:0))===Math.sign(pending.level);
+  d.answers[k]={kind:'manual',value,source:match?pending.label:'내 판단'};
+  delete d.pending;commit(s,false);
  }
  return {view,action,manual,links};
 })();
