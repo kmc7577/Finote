@@ -18,6 +18,9 @@ const FinoteQuestions=(()=>{
  const hasSales=r=>Number.isFinite(r?.[1])&&r[1]>0;
  const hasCost=r=>hasSales(r)&&Number.isFinite(r[2])&&r[2]<=r[1];
  const round=x=>Math.round(x*100)/100 || 0;
+ // The forecast starts from the base row: the year's estimate from filed quarters when there is
+ // one (latest.js), otherwise the last annual row. Proposals always come from annual rows.
+ const baseRow=c=>c.estimate?.row||c.rows.at(-1);
  function history(rows,metric){
   const points=[];
   for(let i=1;i<rows.length;i++){
@@ -47,9 +50,10 @@ const FinoteQuestions=(()=>{
   if(a.price==='unsure'||a.volume==='unsure'||Number(a.price)*Number(a.volume)<0)return 'ask';
   return Math.abs(+a.price)>Math.abs(+a.volume)?a.price:a.volume;
  }
- const sequence=(c,a,legacy)=>legacy?['price','volume',...(combine(a)==='ask'?['total']:[]),...(hasCost(c.rows.at(-1))?['cost']:[])]:
-  ['sales',...(hasCost(c.rows.at(-1))?['cost']:[])];
- const stamp=c=>JSON.stringify(c.rows.map(r=>r.slice(0,3)));
+ const sequence=(c,a,legacy)=>legacy?['price','volume',...(combine(a)==='ask'?['total']:[]),...(hasCost(baseRow(c))?['cost']:[])]:
+  ['sales',...(hasCost(baseRow(c))?['cost']:[])];
+ // A new base year asks a different question, so a draft made on another base starts over.
+ const stamp=c=>JSON.stringify([...c.rows.map(r=>r.slice(0,3)),...(c.estimate?[['e',...c.estimate.row.slice(0,3)]]:[])]);
  const empty=c=>({base:stamp(c),at:'sales',answers:{},edits:{}});
  const draft=(c,saved)=>saved?.base===stamp(c)?saved:empty(c);
  function choose(d,key,value){
@@ -64,7 +68,7 @@ const FinoteQuestions=(()=>{
  function possible(c,metric,x){
   if(!Number.isFinite(x)||Math.abs(x)>1e6||round(x)!==x)return false;
   if(metric==='sales')return x>=-100;
-  return metric==='cost'&&hasCost(c.rows.at(-1))&&ratio(c.rows.at(-1))+x>=-1e-9;
+  return metric==='cost'&&hasCost(baseRow(c))&&ratio(baseRow(c))+x>=-1e-9;
  }
  function parseValue(raw){
   let t=String(raw).trim().replace(/^−/,'-');
@@ -96,7 +100,7 @@ const FinoteQuestions=(()=>{
  }
  function forecast(c,m,reset){
   if(m.pending)return null;
-  const row=c.rows.at(-1),g=reset==='sales'?0:m.sales.rate,b=reset==='cost'?0:m.cost.rate;
+  const row=baseRow(c),g=reset==='sales'?0:m.sales.rate,b=reset==='cost'?0:m.cost.rate;
   const out={sales:null,op:null};
   if(g===null||!hasSales(row))return out;
   out.sales=row[1]*(1+g/100);
@@ -115,6 +119,6 @@ const FinoteQuestions=(()=>{
    Object.entries(d.edits).every(([k,v])=>['sales','cost'].includes(k)&&obj(v)&&
     (v.type==='accept'||(v.type==='manual'&&Number.isFinite(v.value)&&Math.abs(v.value)<=1e6&&round(v.value)===v.value)));
  }
- return {choices,history,propose,combine,isLegacy,draft,empty,choose,model,possible,parseValue,forecast,valid,hasSales,hasCost,ratio};
+ return {choices,history,propose,combine,isLegacy,draft,empty,choose,model,possible,parseValue,forecast,valid,hasSales,hasCost,ratio,baseRow};
 })();
 if(typeof module!=='undefined')module.exports=FinoteQuestions;

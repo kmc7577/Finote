@@ -87,3 +87,4 @@ body:has(.q-shell) .fb-open{position:static;margin:0;background:none;box-shadow:
 .ss-range{height:6px;margin:16px 4px 12px;background:#c5d7ff;border-radius:4px;position:relative}
 .ss-range i{position:absolute;width:12px;height:12px;background:var(--blue);border-radius:50%;top:-3px;transform:translateX(-50%)}
 .ss .q-card>.link{display:inline-flex}
+.q-base{font-size:.89rem;color:#48566f;line-height:1.55;margin:10px 0 0;padding:10px 14px;border-radius:10px;background:var(--soft)}.q-base a{color:var(--deep);text-decoration:underline}.q-basis{margin:10px 0 0}

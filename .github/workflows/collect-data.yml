@@ -1,0 +1,90 @@
+# Finote 공시 자료 갱신
+#
+# 매일 아침 다트의 새 정기보고서·잠정실적을 확인하고, 바뀐 자료가 있으면 검산을 통과한 뒤
+# 새 브랜치에 커밋하고 main으로 향하는 PR을 만든다. main에 직접 쓰지 않는다. 병합은 사람이 한다.
+# 한국은행·KOSIS를 포함한 공공 자료 전체는 매월 2일과 수동 실행 때만 받는다.
+#
+# 필요한 설정 (저장소 Settings):
+#   Secrets and variables → Actions: DART_API_KEY, ECOS_API_KEY, KOSIS_API_KEY
+#   Actions → General → Workflow permissions: Read and write,
+#     Allow GitHub Actions to create and approve pull requests
+# 키가 없으면 수집기가 이전 자료를 그대로 두고 끝나므로 PR도 만들지 않는다.
+# 예약 실행은 이 파일이 기본 브랜치(main)에 있을 때만 동작한다.
+name: 공시 자료 갱신
+
+on:
+  schedule:
+    - cron: '17 23 * * *'   # 매일 08:17 (한국 시간)
+    - cron: '41 0 2 * *'    # 매월 2일 09:41 (한국 시간) · 공공 자료 전체
+  workflow_dispatch:
+    inputs:
+      public:
+        description: '한국은행·KOSIS 공공 자료도 함께 받기'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: collect-data
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 다트 최신 정기보고서와 잠정실적
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+        run: node scripts/collect-latest.cjs
+
+      - name: 공공 자료 전체 (다트 상장사, 한국은행, KOSIS)
+        if: github.event.schedule == '41 0 2 * *' || inputs.public
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+          KOSIS_API_KEY: ${{ secrets.KOSIS_API_KEY }}
+        run: node scripts/collect-public-data.cjs
+
+      - name: 바뀐 자료 확인
+        id: diff
+        run: |
+          if git diff --quiet -- dist/data; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "바뀐 자료가 없어요."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat -- dist/data
+          fi
+
+      - name: 검산
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          node --test tests/latest.test.cjs tests/samsung.test.cjs tests/questions.test.cjs \
+            tests/public-data.test.cjs tests/backup.test.cjs tests/cross-mode.test.cjs
+          node tests/finance.test.cjs
+
+      - name: 새 브랜치와 PR
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch="data/update-$(date -u +%Y%m%d)-${GITHUB_RUN_ID}"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add dist/data
+          git commit -m "공시 자료 갱신 $(date -u +%F)" -m "scripts/collect-latest.cjs 자동 실행. 검산 통과."
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "공시 자료 갱신 $(date -u +%F)" \
+            --body "GitHub Actions가 다트에서 받은 새 자료예요. 검산(tests)을 통과했어요. dist/data의 변경만 들어 있어요. 숫자를 확인한 뒤 병합해 주세요. 이전에 열린 자료 갱신 PR이 있으면 이 PR이 더 최신이에요."

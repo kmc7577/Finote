@@ -70,12 +70,18 @@ const questionView=(()=>{
   const k=m.at==='cost'?'cost':'sales';
   return applied(c,k,m[k]);
  }
+ // Where the forecast starts. With an estimate, say which filing it comes from and how.
+ function baseLine(c){
+  const e=c.estimate,r=Q.baseRow(c);
+  if(!e)return Q.hasSales(r)?`<p class="q-base">${r[0]}년 매출은 <b>${krw(r[1])}</b>이었어요.</p>`:'';
+  return `<p class="q-base">${e.label} 매출 <b>${krw(r[1])}</b> · ${esc(e.rule)}이에요. <a href="${FinoteLatest.link(e.rcept)}" target="_blank" rel="noopener noreferrer">${esc(e.report)} (${esc(e.filed)} 공시)</a></p>`;
+ }
  function askOne(c,d,m){
   const i=m.seq.indexOf(m.at),last=i===m.seq.length-1,a=d.answers[m.at];
   const [question,help]=prompts(c,d.answers)[m.at];
   const chosen=v=>trigger('pick',`<span>${labels[v]}</span>${a===v?icon('check',19):''}`,v==='unsure'?'q-unsure':'q-choice',v,`aria-pressed="${a===v}"`);
   return `<div class="q-step">${i+1}번째 질문 <span>·</span> ${names(c)[m.at]}</div>
-  <h1 id="q-title" tabindex="-1">${question}</h1><p class="q-help">${help}</p>
+  <h1 id="q-title" tabindex="-1">${question}</h1><p class="q-help">${help}</p>${m.at==='sales'||m.at==='price'?baseLine(c):''}
   <div class="q-choices" role="group" aria-labelledby="q-title">${Q.choices.map(chosen).join('')}</div>
   ${note(c,d,m)}
   <div class="q-footer">${i?trigger('back','이전','btn'):button('page','기업 분석','','','data-value="0"')}
@@ -84,7 +90,7 @@ const questionView=(()=>{
  const money=n=>n===null?'미정':krw(n);
  const effect=n=>Math.abs(n)<1e-8?'변화 없음':cash(n,2,true)+' 원';
  function result(c,d,m,reset){
-  const cur=c.rows.at(-1),base=cur[0],r=Q.forecast(c,m,reset),orig=Q.forecast(c,m);
+  const cur=Q.baseRow(c),base=cur[0],r=Q.forecast(c,m,reset),orig=Q.forecast(c,m);
   const missing=!Q.hasCost(cur)?'비용 자료로 이익을 추정하기 어려워 매출만 계산했어요.':m.sales.rate===null?'매출 변화 폭을 정하면 계산할 수 있어요.':'100원당 비용 변화를 정하면 이익도 계산할 수 있어요.';
   const metric=(key,x)=>`<div class="q-rate"><b>${title(key)}</b><span>${value(key,x.rate)} · ${origin[x.source]}</span></div>${proof(c,key,x)}`;
   const explain=r.op===null?missing:[
@@ -95,10 +101,11 @@ const questionView=(()=>{
   const trial=reset?(r.op!==null?`처음 예상과 비교한 영업이익 차이 ${effect(r.op-orig.op)}`:`처음 예상과 비교한 매출 차이 ${effect(r.sales-orig.sales)}`):'';
   return `<div class="q-step">간단 분석 · ${base+1}년 예상</div>
   <h1 id="q-title" tabindex="-1">${reset?title(reset)+'이 그대로라면?':'내 답으로 본 '+esc(c.name)}</h1>
-  <div class="q-figures"><div><span></span><small>${base}년 실적</small><small>${base+1}년 예상</small></div>
+  <div class="q-figures"><div><span></span><small>${c.estimate?base+'년 추정':base+'년 실적'}</small><small>${base+1}년 예상</small></div>
     <div><span>매출</span><strong>${money(cur[1])}</strong><strong>${money(r.sales)}</strong></div>
     ${Q.hasCost(cur)?`<div><span>영업이익</span><strong>${money(cur[2])}</strong><strong>${money(r.op)}</strong></div>`:''}
   </div>
+  ${c.estimate?`<p class="caption q-basis">${esc(c.estimate.label)}: ${esc(c.estimate.rule)}. ${esc(c.estimate.report)} ${esc(c.estimate.filed)} 공시 기준이에요.</p>`:''}
   ${r.op!==null?`<div class="q-change">영업이익 변화 <strong>${effect(r.op-cur[2])}</strong></div>`:''}
   <p class="q-help">${explain}</p>
   ${reset?`<p class="q-trial">${trial}</p>${trigger('compare','원래 예상으로 돌아가기','btn soft')}`:
@@ -112,12 +119,12 @@ const questionView=(()=>{
   <div class="q-footer">${trigger('restart','처음부터','btn')}${button('page','기업 분석으로','','primary','data-value="0"')}</div>`;
  }
  function view(c,reset=''){
-  const d=getDraft(c),m=Q.model(c,d),year=c.rows.at(-1)[0];
-  const content=!Q.hasSales(c.rows.at(-1))?'<p>최근 매출을 확인할 수 없어요. 위에서 다른 기업을 선택해 주세요.</p>':
+  const d=getDraft(c),m=Q.model(c,d),year=Q.baseRow(c)[0];
+  const content=!Q.hasSales(Q.baseRow(c))?'<p>최근 매출을 확인할 수 없어요. 위에서 다른 기업을 선택해 주세요.</p>':
    m.at==='result'?result(c,d,m,reset):askOne(c,d,m);
   return `<div class="q-shell"><div class="q-top">
    <button class="identity" data-action="search">${logo(c,40)}<span class="name">${esc(c.name)}${icon('down',18)}</span><span class="sr">기업 바꾸기</span></button>
-   <span>${c.demo?'연습용 · ':''}${year}년 대비 ${year+1}년</span>
+   <span>${c.demo?'연습용 · ':''}${year}년${c.estimate?' 추정':''} 대비 ${year+1}년</span>
   </div><section class="card q-card">${content}</section></div>`;
  }
  function commit(c,d,focus){
@@ -131,7 +138,7 @@ const questionView=(()=>{
  function edit(c,d,m,k){
   popup(title(k)+' 변화 직접 입력',`<form id="q-edit"><label class="field">${k==='sales'?'매출 변화율 (%)':'100원어치 팔 때 드는 비용 변화 (원)'}
    <input name="amount" type="text" autocomplete="off" value="${m[k].rate??''}" required></label>
-   <p class="caption">${k==='sales'?'5% 감소는 -5, 5% 증가는 5로 적어요.':`기준 비용은 ${nf(Q.ratio(c.rows.at(-1)),2)}원이에요. 1원 감소는 -1, 1원 증가는 1로 적어요.`} 직접 입력한 값으로 계산하고 처음 고른 답은 남겨 둬요.</p>
+   <p class="caption">${k==='sales'?'5% 감소는 -5, 5% 증가는 5로 적어요.':`기준 비용은 ${nf(Q.ratio(Q.baseRow(c)),2)}원이에요. 1원 감소는 -1, 1원 증가는 1로 적어요.`} 직접 입력한 값으로 계산하고 처음 고른 답은 남겨 둬요.</p>
    <p class="error" role="alert"></p><div class="footbtn">${button('close','취소')}<button class="btn primary" type="submit">적용</button></div></form>`);
   const form=$('#q-edit',dlg),field=form.elements.amount;
   field.select();

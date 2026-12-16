@@ -53,3 +53,5 @@ body:has(dialog[open]){overflow:hidden}dialog{border:none;padding:0;width:min(49
 .scrolltable:focus-visible{outline-offset:-2px}
 /* 320px(400% 확대)에서 탭 글자가 서로 붙지 않도록 */
 @media(max-width:340px){.head nav button{font-size:.8rem}}
+.latest .caption{margin:6px 0 0}.latest .row .link{min-height:24px;display:inline-flex;align-items:center}.latestgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}.latestgrid>div{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:12px;background:var(--soft);min-width:0}.latestgrid span{font-size:.875rem;color:var(--muted);font-weight:600}.latestgrid b{font-size:1.2rem;letter-spacing:-.035em;overflow-wrap:anywhere}.latestest,.latestnew{margin:14px 0 0;font-size:.94rem;color:#48566f}.latestnew{padding:10px 14px;border-radius:10px;background:#fff7e8;color:#6b4b00}.latestnew a,.latest .q-base a{text-decoration:underline}
+@media (max-width:560px){.latestgrid{grid-template-columns:1fr}.latestgrid>div{flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:4px 10px}.latestgrid small{margin-left:auto}}

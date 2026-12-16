@@ -2,7 +2,22 @@
 const samsungFlow=(()=>{
  const S=SamsungSimple;
  const factor=x=>1+x/100;
- const f=S.sample(companies.find(c=>c.id==='ss'));
+ const ss=companies.find(c=>c.id==='ss'),f=S.sample(ss);
+ // Base year and the next year asked about. B is the filing the base comes from.
+ const B=S.basis,base=B.label,next=B.year+1,infl=S.inflation,wageText=(+S.wage.toFixed(1))+'%';
+ // A filing newer than the base (collected by latest.js) is named, never applied silently.
+ function newer(){
+  const i=typeof FinoteLatest!=='undefined'?FinoteLatest.info(ss):null;
+  const l=i?.latest,p=i?.prelim?.[0];
+  if(l&&l.rcept>B.rcept)return `${l.report} (${l.filed} 공시)`;
+  if(p&&p.rcept>B.rcept)return `${p.title} (${p.filed})`;
+  return '';
+ }
+ function basisNote(){
+  const n=newer();
+  return `<p class="q-base">${base}: ${B.rule}이에요. <a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${B.rcept}" target="_blank" rel="noopener noreferrer">${B.report} (${B.filed} 공시)</a></p>`+
+   (n?`<p class="latestnew">더 새로운 공시가 있어요: ${esc(n)}. 삼성전자 세부 계산은 아직 ${B.report} 기준이에요.</p>`:'');
+ }
  // Drafts from before the sales question open at a screen that no longer exists. Move them to the first question.
  const draft=()=>{
   const s=state.samsung||{draft:S.initial(),saved:[],open:null},d=s.draft;
@@ -13,15 +28,15 @@ const samsungFlow=(()=>{
  const method={PER:'이익으로 보기 · PER',PBR:'순자산으로 보기 · PBR',RIM:'순자산과 내년 이익 · RIM',directPER:'직접 정한 PER',directPBR:'직접 정한 PBR'};
  const kinds={manual:'직접 입력',proposal:'앱 제안 선택',same:'내 판단',unsure:'판단 유보',skip:'건너뜀 · 정하지 않음'};
  const explain=d=>({
-  sales:['내년 삼성전자 매출은 어떻게 될 것 같나요?',`반도체와 스마트폰, TV, 가전을 모두 합친 회사 전체 매출을 생각해 주세요. 2025년 매출은 ${krw(f.sales)}이었어요. 2026년 물가 전망은 2.7%지만 매출에 자동으로 더하지 않아요.`],
+  sales:['내년 삼성전자 매출은 어떻게 될 것 같나요?',`반도체와 스마트폰, TV, 가전을 모두 합친 회사 전체 매출을 생각해 주세요. ${base} 매출은 ${krw(f.sales)}이에요. ${next}년 물가 전망은 ${infl}%지만 매출에 자동으로 더하지 않아요.`],
   driver:[`매출이 ${(d.answers.sales?.value??0)>0?'늘어나는':'줄어드는'} 건 주로 무엇 때문일까요?`,'제품 가격 때문인지, 팔리는 개수 때문인지에 따라 재료비가 달라져요. 개수가 달라지면 재료비도 함께 달라지고, 가격만 달라지면 재료비는 그대로예요. 잘 모르겠으면 반반으로 계산해요.'],
-  price:['같은 제품 하나를 팔 때 받는 돈은 어떻게 달라질까요?','반도체와 스마트폰 등을 함께 생각해 주세요. 2026년 물가 전망은 2.7%예요. 판매 가격에 자동으로 더하지 않아요.'],
+  price:['같은 제품 하나를 팔 때 받는 돈은 어떻게 달라질까요?',`반도체와 스마트폰 등을 함께 생각해 주세요. ${next}년 물가 전망은 ${infl}%예요. 판매 가격에 자동으로 더하지 않아요.`],
   volume:['그 가격이면 판매량은 어떻게 달라질까요?','같은 제품을 몇 개나 팔 수 있을지 생각해 보세요.'],
   total:['가격과 판매량을 합치면 전체 매출은 어떻게 될까요?','가격 변화는 유지하고 나머지를 판매량에 반영해요. 모르면 두 답의 변화를 곱해요.'],
   material:['제품 하나에 들어가는 재료값은 어떻게 달라질까요?','판매량에 따라 달라지는 재료비는 따로 계산해요. 공장 인건비와 설비 비용은 다시 곱하지 않아요.'],
-  rd:['새 기술과 제품 개발에 쓰는 돈은 어떻게 될까요?',`2025년 연구개발비는 ${krw(f.rd)}이에요. 회사 전체의 1년 예산을 생각해 보세요.`],
-  other:['그 밖의 비용은 물가보다 더 늘까요, 덜 늘까요?',`급여와 광고비, 연구개발비, 감가상각·상각비를 뺀 연간 비용이에요. 2025년 ${krw(f.other)}이었어요.`],
-  g:['앞으로 10년 넘게 이익은 매년 얼마나 달라질까요?','장기 물가 목표 2%와 비교해 보세요. 2026년 한 해의 성장률과는 달라요.'],
+  rd:['새 기술과 제품 개발에 쓰는 돈은 어떻게 될까요?',`${base} 연구개발비는 ${krw(f.rd)}이에요. 회사 전체의 1년 예산을 생각해 보세요.`],
+  other:['그 밖의 비용은 물가보다 더 늘까요, 덜 늘까요?',`급여와 광고비, 연구개발비, 감가상각·상각비를 뺀 연간 비용이에요. ${base} ${krw(f.other)}이에요.`],
+  g:['앞으로 10년 넘게 이익은 매년 얼마나 달라질까요?',`장기 물가 목표 2%와 비교해 보세요. ${next}년 한 해의 성장률과는 달라요.`],
   r:['삼성전자에 투자하면 1년에 최소 몇 %를 벌고 싶나요?','정하지 않아도 실적과 리포트는 남길 수 있어요. 직접 정한 배수에는 이 값이 필요 없어요.'],
   roe:['자본 100원으로 해마다 얼마를 벌 수 있을까요?',`최근 3개 연도의 수익률을 낮은 순서로 놓으면 가운데 값은 100원당 ${nf(f.roe,2)}원이에요.`],
   per:['한 주당 이익의 몇 배로 볼까요?','직접 정한 배수를 선택한 이익에 곱해요.'],
@@ -47,10 +62,11 @@ const samsungFlow=(()=>{
   return kinds[a.kind]+(from?(S.applied(f,d,k)==null&&k!=='total'?' · 기본값 없음':' · 앱 기본값 '+basis):' · '+a.source);
  };
  function start(c,s){
-  return head('간단 분석 · 2025년 실적으로 2026년 전망','삼성전자는 어떻게 돈을 벌까요?',
+  return head(`간단 분석 · ${base}으로 ${next}년 전망`,'삼성전자는 어떻게 돈을 벌까요?',
    '반도체와 스마트폰, TV, 가전 등을 만들어 팔아요. 반도체 가격에 따라 이익이 크게 달라져요. 이번에는 회사 전체를 살펴봐요.')+
-   `<div class="ss-mix"><b>2025년 매출 100원 중</b><div aria-hidden="true"><i style="width:${100*f.cogs/f.sales}%"></i><i style="width:${100*f.sg/f.sales}%"></i></div>
+   `<div class="ss-mix"><b>${base} 매출 100원 중</b><div aria-hidden="true"><i style="width:${100*f.cogs/f.sales}%"></i><i style="width:${100*f.sg/f.sales}%"></i></div>
    ${[['만드는 비용',f.cogs],['판매와 관리 비용',f.sg],['영업이익',f.op]].map(([k,v])=>line(k,nf(100*v/f.sales,1)+'원')).join('')}</div>
+   ${basisNote()}
    <p class="q-help">내년 매출을 먼저 답하고, 비용을 거쳐 보통주 한 주의 가치를 살펴볼 수 있어요.</p>
    ${foot(button('page','기업 분석','','','data-value="0"'),go('sales','시작하기','btn primary'))}${s.saved.length?links():''}`;
  }
@@ -67,7 +83,7 @@ const samsungFlow=(()=>{
   }
   const labels=k==='other'?['물가보다 많이 덜','물가보다 조금 덜','물가만큼','물가보다 조금 더','물가보다 많이 더']:['많이 줄어들 것 같아요','조금 줄어들 것 같아요','비슷할 것 같아요','조금 늘어날 것 같아요','많이 늘어날 것 같아요'];
   return [-2,-1,0,1,2].map((n,i)=>{
-   const a=n?S.suggest(f,k,n):{kind:'same',value:k==='other'?2.7:0,source:k==='other'?S.sources.inflation:'변화 없음'};
+   const a=n?S.suggest(f,k,n):{kind:'same',value:k==='other'?infl:0,source:k==='other'?S.sources.inflation:'변화 없음'};
    return {...a,label:labels[i],level:n};
   });
  }
@@ -104,11 +120,11 @@ const samsungFlow=(()=>{
   return [['매출',x.sales],['매출원가',x.cost],['판매비와 관리비',x.selling],['영업이익',x.op],['세전이익',x.pretax],['순이익',x.net],['지배주주 순이익',x.parent]].map(([k,v])=>line(k,money(v))).join('')+
    line('영업이익률 · 5년 중앙값 '+pct(f.normal*100),x.sales>0?pct(100*x.op/x.sales):'매출 없음');
  }
- const allocationText=d=>d.allocation===true?'내 선택 · 2025년 보통주 귀속 비중과 기말 유통 주식 수 유지':'보통주 배분 가정 미선택';
+ const allocationText=d=>d.allocation===true?`내 선택 · ${base} 보통주 귀속 비중과 9월 말 유통 주식 수 유지`:'보통주 배분 가정 미선택';
  function sources(c){
   return `<details class="q-proof"><summary>계산 근거와 공시</summary>
-   <p>${S.sources.reporting}. 주석 21·22에서 인건비를 나눴어요. 재료·상품 매입 ${krw(f.materials)}에만 판매량과 단가를 곱해요. 공장 급여 ${krw(f.pay)}는 3.3%, 나머지 공장 경비는 2.7% 올리고 감가상각비는 유지해요.</p>
-   <p>판관비 중 직원 수와 광고비, 상각비는 유지하고 직원 1인 급여는 3.3% 올려요. 연구개발비와 나머지 비용은 별도예요.</p>
+   <p>${S.sources.reporting}. 주석 18·19에서 인건비를 나눴어요. 재료·상품 매입 ${krw(f.materials)}에만 판매량과 단가를 곱해요. 공장 급여 ${krw(f.pay)}는 ${wageText}, 나머지 공장 경비는 ${infl}% 올리고 감가상각비는 유지해요.</p>
+   <p>판관비 중 직원 수와 광고비, 상각비는 유지하고 직원 1인 급여는 ${wageText} 올려요. 연구개발비와 나머지 비용은 별도예요.</p>
    <p>${S.sources.inflation} · ${S.sources.wage}</p>
    <p>${S.sources.history} · 영업외손익 ${krw(f.nonOp)}, 세율 ${pct(f.tax*100)}, 지배주주 몫 ${pct(f.parent*100)}. 적자 시 세금 효과는 보류해요.</p>
    ${c.sources.slice(0,3).map(([l,url])=>`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(l)}</a>`).join(' · ')}</details>`;
@@ -118,15 +134,15 @@ const samsungFlow=(()=>{
  }
  function effects(x){
   return `<details class="q-proof"><summary>영업이익은 왜 달라졌나요?</summary>
-   <p>2025년보다 ${cash(x.op-f.op,2,true)} 원. 판매량은 기존 가격과 재료값으로 먼저 계산하고, 바뀐 수량에 가격과 재료값 변화를 적용해요.</p>
+   <p>${base}보다 ${cash(x.op-f.op,2,true)} 원. 판매량은 기존 가격과 재료값으로 먼저 계산하고, 바뀐 수량에 가격과 재료값 변화를 적용해요.</p>
    ${x.effects.map(([k,n])=>line(k,Math.abs(n)<1e-6?'변화 없음':cash(n,2,true)+' 원')).join('')}
    <p>이익 변화의 합계는 반올림 때문에 조금 다를 수 있어요.</p></details>`;
  }
  function forecast(c,d,x){
-  return head('2026년 실적 전망','삼성전자는 얼마나 남길까요?',`매출 ${signed(100*(x.sales/f.sales-1),2)} · 가격 ${signed(x.parts.p,2)} · 판매량 ${signed(x.parts.q,2)} · ${x.parts.rule}`)+
+  return head(`${next}년 실적 전망`,'삼성전자는 얼마나 남길까요?',`매출 ${signed(100*(x.sales/f.sales-1),2)} · 가격 ${signed(x.parts.p,2)} · 판매량 ${signed(x.parts.q,2)} · ${x.parts.rule}`)+
    estimates(x)+effects(x)+sources(c)+`<h2>내 답과 앱이 채운 값</h2>${answers(d,x,S.sequence(d))}
     <h2>보통주 몫을 어떻게 볼까요?</h2>
-    <p class="q-help">2025년 지배주주 이익 중 보통주 ${krw(f.ordinary)}, 우선주 ${krw(f.preferred)}이었어요. 보통주 비중 ${pct(100*f.ordinary/f.parentProfit)}와 기말 유통 보통주 ${nf(f.ordinaryShares)}주를 유지할까요?</p>
+    <p class="q-help">${base} 지배주주 이익 중 보통주 ${krw(f.ordinary)}, 우선주 ${krw(f.preferred)}이에요. 보통주 비중 ${pct(100*f.ordinary/f.parentProfit)}와 9월 말 유통 보통주 ${nf(f.ordinaryShares)}주를 유지할까요?</p>
     <div class="q-choices">${[true,false].map((v,i)=>buttonSS('allocate',i?'정하지 않고 계속할래요':'공시 비중과 주식 수를 유지할게요',String(v),'q-choice',`aria-pressed="${d.allocation===v}"`)).join('')}</div>
     ${x.eps===null?'<p class="q-help">배분 가정이나 이익 근거가 없으면 주당 계산만 보류해요.</p>':line('예상 보통주 한 주당 이익',nf(x.eps,2)+'원')}
     ${foot(go('other','이전'),go('methods','평가법 고르기','btn primary'))}`;
@@ -139,7 +155,7 @@ const samsungFlow=(()=>{
    <details class="q-proof" ${d.expanded?'open':''}><summary>다른 방법 보기</summary>
     <div class="q-choices">${S.methods.slice(1).map(toggle).join('')}</div>
     <p>순자산을 쓰는 PBR과 RIM은 보통주 몫을 구분할 근거가 없어 보류해요. 직접 정한 PER은 수익률 없이도 볼 수 있어요.</p></details>
-    ${usesIncome?`<h2>어느 이익에 곱할까요?</h2><div class="q-choices">${['normal','next'].map((k,i)=>buttonSS('basis',i?'2026년 예상 이익':'보통 해 이익 · 최근 5년 영업이익률 중앙값',k,'q-choice',`aria-pressed="${d.basis===k}"`)).join('')}</div>`:''}
+    ${usesIncome?`<h2>어느 이익에 곱할까요?</h2><div class="q-choices">${['normal','next'].map((k,i)=>buttonSS('basis',i?next+'년 예상 이익':'보통 해 이익 · 최근 5년 영업이익률 중앙값',k,'q-choice',`aria-pressed="${d.basis===k}"`)).join('')}</div>`:''}
     ${foot(go('forecast','실적 전망'),go(S.valuationSteps(d)[0]||'result',S.valuationSteps(d).length?'다음':'결과 보기','btn primary'))}`;
  }
  function comparison(x){
@@ -162,14 +178,14 @@ const samsungFlow=(()=>{
   const diff=S.calculate(f,d,{p:0,q:x.parts.q,rule:'가격 유지'});
   const keys=S.sequence(d).concat(S.valuationSteps(d));
   return [
-   '삼성전자 · 2025년 연결 실적 → 2026년 전망 · '+S.version,
+   `삼성전자 · ${base}(${B.rule}) → ${next}년 전망 · `+S.version,
    '① '+comparison(x)+'  ·  투자 권유가 아닙니다.',
    '② 사업과 실적','반도체·스마트폰·가전 등을 판매해요. 매출 '+money(x.sales)+' · 원가 '+money(x.cost)+' · 판관비 '+money(x.selling)+' · 영업이익 '+money(x.op),
    '③ 내 답과 기본값',...keys.map(k=>title[k]+' '+(k==='total'&&d.answers[k]?.value==null?'두 답의 곱':shown(k,d,x.used[k]))+' · '+reason(k,d)),
    '매출 '+signed(100*(x.sales/f.sales-1),4)+' · 가격 '+signed(x.parts.p,4)+' · 판매량 '+signed(x.parts.q,4)+' · '+x.parts.rule,
-   '앱 기본값 · 공장과 판매 인건비 +3.3%, 공장 잔여 경비 +2.7%, 광고비·상각비 유지',
+   `앱 기본값 · 공장과 판매 인건비 +${wageText}, 공장 잔여 경비 +${infl}%, 광고비·상각비 유지`,
    S.sources.inflation,S.sources.wage,
-   '④ 주주에게 돌아가는 이익',S.sources.history+' · 영업외손익 '+krw(f.nonOp)+' · 세율 '+pct(f.tax*100)+' · 지배주주 비율 '+pct(f.parent*100),
+   '④ 주주에게 돌아가는 이익',S.sources.history+' · 영업외손익 '+krw(f.nonOp)+' · 지배주주 비율 '+pct(f.parent*100)+' · 세율 '+pct(f.tax*100)+'(회사가 밝힌 2026년 예상 연간 세율)',
    '세전이익 '+money(x.pretax)+' → 순이익 '+money(x.net)+' → 지배주주 '+money(x.parent)+' → 보통주 '+money(x.common),
    allocationText(d)+' · 공시 보통주 '+krw(f.ordinary)+' / 지배주주 '+krw(f.parentProfit)+' · 유통 보통주 '+nf(f.ordinaryShares)+'주',
    '내년 보통주 EPS '+(x.eps===null?'보류':nf(x.eps,2)+'원')+' · 보통 해 EPS '+(x.normal.eps===null?'보류':nf(x.normal.eps,2)+'원'),
@@ -178,13 +194,13 @@ const samsungFlow=(()=>{
    '순자산 배분 자료 부족으로 PBR·RIM은 보류합니다.',
    '⑥ 가격이 그대로라면','적용한 판매량은 유지하고 가격만 원래대로 두면 영업이익은 '+money(diff.op)+'이에요.',
    ...x.effects.map(([key,n])=>key+' 효과 · '+(Math.abs(n)<1e-6?'변화 없음':cash(n,2,true)+' 원')),
-   '⑦ 다음에 확인할 것','2026년 반도체 판매단가와 출하량, 매출원가율을 확인하세요.',S.sources.reporting,d.memo
+   '⑦ 다음에 확인할 것',`4분기 잠정실적(1월 초)과 ${next}년 반도체 판매단가·출하량, 매출원가율을 확인하세요.`,S.sources.reporting,d.memo
   ].join('\n');
  }
  function result(c,d,x){
-  return head('2026년 전망 · 평가 결과',comparison(x),'각 방법의 결과를 따로 표시해요. 투자 권유가 아닙니다.')+
+  return head(`${next}년 전망 · 평가 결과`,comparison(x),'각 방법의 결과를 따로 표시해요. 투자 권유가 아닙니다.')+
    breakdown(d,x)+`${x.eps==null&&x.normal.eps>0&&d.basis==='next'?'<p class="q-help">보통 해 이익은 양수예요. 평가법 변경에서 선택할 수 있어요.</p>':''}
-    ${x.normal.eps!=null?line('보통 해 EPS',nf(x.normal.eps,2)+'원')+line('2026년 예상 EPS',x.eps==null?'보류':nf(x.eps,2)+'원'):''}
+    ${x.normal.eps!=null?line('보통 해 EPS',nf(x.normal.eps,2)+'원')+line(next+'년 예상 EPS',x.eps==null?'보류':nf(x.eps,2)+'원'):''}
     <p class="q-help">이론 PER은 다시 투자할 몫을 빼고, 직접 정한 PER은 선택한 배수를 그대로 써요. 범위는 성장률과 바라는 수익률을 각각 ±1%p 바꾼 값이에요.</p>
     ${go('methods','평가법 변경','link')} ${go('forecast','보통주 가정 확인','link')}
     <h2>평가 가정</h2>${answers(d,x,S.valuationSteps(d))}
@@ -284,7 +300,7 @@ const samsungFlow=(()=>{
    case 'copy':case 'export':{
     const text=s.saved[s.open]?.text??report(d,S.calculate(f,d));
     if(ss==='copy')return copyText(text,'리포트를 복사했어요.','삼성전자 리포트');
-    const link=document.createElement('a');link.download='Finote-삼성전자-2026.txt';
+    const link=document.createElement('a');link.download=`Finote-삼성전자-${next}.txt`;
     link.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1500);return;
    }
   }
@@ -298,7 +314,7 @@ const samsungFlow=(()=>{
    $('#ss-error',main).textContent='숫자를 확인해 주세요. 감소 폭은 100% 이내, 수익률과 배수는 양수로 적어요.';return;
   }
   const pending=options(k,d)[d.pending];
-  const match=pending&&Math.sign(value-(k==='other'?2.7:0))===Math.sign(pending.level);
+  const match=pending&&Math.sign(value-(k==='other'?infl:0))===Math.sign(pending.level);
   d.answers[k]={kind:'manual',value,source:match?pending.label:'내 판단'};
   delete d.pending;settle(d,k);commit(s,false);
  }

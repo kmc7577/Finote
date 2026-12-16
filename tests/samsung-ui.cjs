@@ -47,7 +47,7 @@ const base=process.env.FINOTE_URL||'http://127.0.0.1:8136/';
   assert.equal(original.result.values.PER.won,null);
   assert.equal(original.result.values.directPER.won,Math.round(original.result.eps*12));
   assert.ok(Math.abs(original.result.parts.q-3)<1e-9&&Math.abs(original.result.parts.p)<1e-9);
-  assert.ok(Math.abs(original.result.sales-3336059.38*1.03)<1e-6);
+  assert.ok(Math.abs(original.result.sales-6958793.32*1.03)<1e-6);
   await p.reload();assert.match(await text(),/첫 번째 전망/);
   await go('history');await click('load',0);assert.ok((await text()).includes('첫 번째 전망'));
   await check();await click('revise');await click('edit','edit-r');await answer('pick',1);
@@ -63,7 +63,7 @@ const base=process.env.FINOTE_URL||'http://127.0.0.1:8136/';
   assert.deepEqual(after.saved[2],original);
   // 매출 +6%의 원인이 판매량이라 재료비도 함께 늘고, 원래 저장본은 그대로다.
   assert.ok(after.saved[0].result.cost>original.result.cost);
-  assert.ok(Math.abs(after.saved[0].result.sales-3336059.38*1.06)<1e-6);
+  assert.ok(Math.abs(after.saved[0].result.sales-6958793.32*1.06)<1e-6);
   assert.notEqual(after.saved[0].result.op,original.result.op);
   for(const [k,a] of Object.entries(second.draft.answers)){
    if(k!=='sales')assert.deepEqual(after.saved[0].draft.answers[k],a);
@@ -115,7 +115,7 @@ const base=process.env.FINOTE_URL||'http://127.0.0.1:8136/';
   const current=await q.evaluate(()=>JSON.parse(localStorage.getItem('finote-preview-03')).samsung.saved[0].result);
   // 매출 +조금, 원인은 판매량: 가격은 그대로이고 판매량만 같은 폭으로 늘어난다.
   assert.ok(Math.abs(current.parts.p)<1e-9&&current.parts.q>0);
-  assert.ok(Math.abs(current.sales-3336059.38*(1+current.used.sales/100))<1e-6);
+  assert.ok(Math.abs(current.sales-6958793.32*(1+current.used.sales/100))<1e-6);
   assert.ok(Math.abs(current.parts.q-current.used.sales)<1e-9);
   assert.equal(current.eps,null);
   assert.equal(current.values.PER.won,null);

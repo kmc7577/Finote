@@ -1,8 +1,13 @@
 'use strict';
 // Money is in 억원, share counts in shares, rates in percentage points.
-// References: finance.js Samsung filings, notes 10, 11, 18, 21, 22 and 26. See docs/samsung.md.
+// Base year: 2026 estimated from the 2026 3Q report (notes 18, 19, 23), fourth quarter = third.
+// History behind proposals: the 2021~2025 annual rows and 2023~2025 notes. See docs/samsung.md.
 const SamsungSimple=(()=>{
- const version='SS-2025/16-v1.1.0';
+ const version='SS-2026E/16-v1.2.0';
+ // Pinned to one filing so a newer collected filing cannot change the costs under a draft.
+ // samsung-view says when a newer filing exists.
+ const basis={year:2026,label:'2026년 추정',report:'2026년 3분기보고서',rcept:'20261116001482',filed:'2026-11-16',
+  rule:'1~3분기 실적에 4분기를 3분기와 같다고 더한 값'};
  function median(a){
   const sorted=[...a].sort((x,y)=>x-y);
   return (sorted[Math.floor((a.length-1)/2)]+sorted[Math.floor(a.length/2)])/2;
@@ -11,12 +16,12 @@ const SamsungSimple=(()=>{
  const fixed=Number.isFinite;
  const rate=(a,b)=>100*(a/b-1);
  const sources={
-  reporting:'삼성전자 연결 · 2025-12-31 · 주석 10, 11, 18, 21, 22, 26',
-  inflation:'한국은행 경제전망 2026-11-26 · 2026년 2.7% (18 `2-3)',
-  wage:'18 `2-6 · 물가 2.7% + 2023~25 실질임금 상승 중앙값 0.6%p',
+  reporting:'삼성전자 연결 · 2026년 3분기보고서(2026-11-16 공시) · 주석 18, 19, 23 · 4분기는 3분기와 같다고 가정',
+  inflation:'한국은행 경제전망 2026-11-26 · 2027년 2.4%',
+  wage:'물가 2.4% + 2023~25 실질임금 상승 중앙값 0.6%p',
   history:'2023~2025년 연결 실적 중앙값'
  };
- const inflation=2.7,wage=inflation+0.6;
+ const inflation=2.4,wage=inflation+0.6;
  const neutral={sales:0,driver:50,price:0,volume:0,total:0,material:0,rd:0,other:inflation,g:2,r:null,per:null,pbr:null};
  const methods=['PER','PBR','RIM','directPER','directPBR'];
  // v1.1.0 asks one sales question and, only when sales change, which side drove it.
@@ -50,32 +55,41 @@ const SamsungSimple=(()=>{
    &&(s.open===null||(Number.isInteger(s.open)&&!!s.saved[s.open]));
  }
  function sample(c){
-  if(c.id!=='ss'||c.rows.at(-1)[0]!==2025||c.rows.at(-1)[1]!==3336059.38)throw Error('삼성전자 2025년 자료가 필요해요.');
-  const [,,op]=c.rows.at(-1);
+  // History is read by year, so a 2026 annual row added later by latest.js changes nothing here.
+  const annual=c?.id==='ss'?[2021,2022,2023,2024,2025].map(y=>c.rows.find(r=>r[0]===y)):[];
+  if(annual.length!==5||annual.some(r=>!r)||annual[4][1]!==3336059.38)throw Error('삼성전자 2021~2025년 자료가 필요해요.');
   // Raw filing amounts in KRW millions, converted once at the boundary.
+  // 2026 3Q report: [1~3분기 누적, 3분기 3개월]. The estimate adds the third quarter once more.
+  const E=([sum,q3])=>(sum+q3)/100;
+  const sales=E([500626123,195253209]),op=E([254165691,107440482]);
   const pre=[11006265,37529734,49481471],owner=[14473401,33621363,44260956];
   const equity=[345186142,353233775,391687603,424313255];
-  const history=c.rows.slice(-3);
+  const history=annual.slice(-3);
   const nonOp=median(history.map((r,i)=>pre[i]/100-r[2]));
-  const tax=median(history.map((r,i)=>1-r[3]*100/pre[i]));
+  // 2023~25 effective rates (median 8.2%) came from low-profit years with large credits. The
+  // 3Q report states the expected average annual rate for 2026 (note 22): 23.0%.
+  const tax=0.23;
   const parent=median(history.map((r,i)=>owner[i]/100/r[3]));
   const roe=median(owner.map((n,i)=>200*n/(equity[i]+equity[i+1])));
-  const cogs=2022355.13,sg=877693.74,materials=1029926.21;
-  const pay=(37094712+1798189-9243455-383010)/100;
-  const depreciation=(38101542+2243754)/100;
-  const staff=(9243455+383010)/100,rd=377403.92,ads=60033.5;
-  const amort=(1739289+813976)/100;
+  // Note 18 (by nature) and note 19 (판관비), split the same way as the 2025 notes before.
+  const cogs=E([164148387,59989357]),sg=E([82312045,27823370]),materials=E([80829962,28951035]);
+  const pay=E([57079134,20996652])+E([2332964,402730])-E([9639604,3213535])-E([593454,82352]);
+  const depreciation=E([35482069,11888700])+E([2654854,874089]);
+  const staff=E([9639604,3213535])+E([593454,82352]);
+  // 경상연구개발비 = 판관비 합계 − 경상연구개발비를 제외한 소계.
+  const rd=E([82312045-40525304,27823370-13398635]),ads=E([3583601,1223671]);
+  const amort=E([1400718,465075])+E([701282,232851]);
   const other=sg-staff-rd-ads-amort;
   const costRatios=history.map((x,i)=>[180388580,186562268,202235513][i]/100/x[1]);
   const remaining=[71979938-8324562-299369-28339724-5213896-1649335-688786,
    81582674-8647408-453164-34998142-5428555-1689079-716646,other*100];
   const changes=a=>a.slice(1).map((x,i)=>rate(x,a[i]));
-  const sales=c.rows.at(-1)[1];
+  // Note 23: 지배주주 이익을 보통주와 우선주로 나눈 금액. Shares outstanding at 2026-09-30 (note 15).
   return {sales,op,cogs,sg,materials,pay,depreciation,factory:cogs-materials-pay-depreciation,
-   staff,ads,rd,amort,other,nonOp,tax,parent,roe,normal:median(c.rows.map(r=>r[2]/r[1])),
-   ordinary:389014.77,preferred:53594.79,parentProfit:442609.56,
-   ordinaryShares:5827808935,preferredShares:802371203,ordinaryEquity:null,
-   histories:{sales:changes(c.rows.map(x=>x[1])),material:changes(costRatios),
+   staff,ads,rd,amort,other,nonOp,tax,parent,roe,normal:median(annual.map(r=>r[2]/r[1])),
+   ordinary:E([169961497,65986917]),preferred:E([23617295,9221217]),parentProfit:E([193578792,75208134]),
+   ordinaryShares:5718607814,preferredShares:802371203,ordinaryEquity:null,
+   histories:{sales:changes(annual.map(x=>x[1])),material:changes(costRatios),
     rd:changes([28339724,34998142,37740392]),other:changes(remaining).map((x,i)=>x-[2.3,2.1][i])}};
  }
  function suggest(f,k,dir){
@@ -232,7 +246,7 @@ const SamsungSimple=(()=>{
   ].sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
   return {...o,...next,normal,bps,parts,used,values,effects};
  }
- return {version,sources,methods,fields,initial,valid,validStore,sample,suggest,inputOK,sequence,valuationSteps,
+ return {version,basis,inflation,wage,sources,methods,fields,initial,valid,validStore,sample,suggest,inputOK,sequence,valuationSteps,
   split,drive,fromVolume,operating,earnings,value,evaluate,calculate,applied,needsTotal,needsDriver,isLegacy};
 })();
 if(typeof module!=='undefined')module.exports=SamsungSimple;

@@ -87,7 +87,7 @@ function analysis(c){
  const allowed=c.rows.slice(1).map(r=>r[0]);if(!allowed.includes(year))year=allowed.at(-1);
  const rows=c.rows.filter(r=>r[0]<=year),b=rows.at(-1),a=rows.at(-2),e=effects(a,b);
  return companyTitle(c,dropdown('yearSelect',allowed.reverse().map(y=>[y,y+'년 연간']),year,'calendar','기준 연도')+noteBtn(c))+
- metrics(rows)+`<div class="overview">
+ metrics(rows)+latestCard(c)+`<div class="overview">
  <section class="card trend"><div class="row"><h2>실적 추이</h2>${rows.length>3?`<div class="seg">${[3,5].map(n=>`<button data-action="span" data-value="${n}" aria-pressed="${span===n}">${Math.min(n,rows.length)}년</button>`).join('')}</div>`:''}</div>
  <div class="legend"><span><i class="square"></i>${dropdown('barSelect',[[1,'매출액'],[2,'영업이익'],[3,'당기순이익']],bar,'','막대 지표')}</span><span><i class="linekey"></i>영업이익률</span><small id="units"></small></div>
  <div id="chart" class="chart"></div></section>
@@ -96,6 +96,20 @@ function analysis(c){
  ${financials(c,rows)}
  ${industryCard(c)}
  ${state.notes[c.id]?`<h2 class="subheading">내 분석 노트</h2>${noteCard(c)}`:''}`;
+}
+// Newest filing (latest.js) next to the same months a year earlier, the base-year estimate,
+// and any 잠정실적 filed after it. Shown only for companies the collector covers.
+function latestCard(c){
+ const s=typeof FinoteLatest!=='undefined'&&FinoteLatest.summary(c);
+ if(!s)return '';
+ const names={sales:'매출액',op:'영업이익',net:'당기순이익'},e=c.estimate,p=s.prelim[0];
+ const change=r=>r.change==null?'전년 동기 비교 불가':'전년 동기 '+signed(r.change);
+ return `<section class="card latest" aria-labelledby="latest-title"><div class="row"><h2 id="latest-title">최신 공시 · ${esc(s.period)}</h2><a class="link" href="${s.link}" target="_blank" rel="noopener noreferrer">${icon('doc',16)}${esc(s.report)} 원문</a></div>
+ <p class="caption">${esc(s.filed)} 공시 · ${s.fs==='OFS'?'별도':'연결'} · 전년 동기는 작년 같은 기간 · 다트 확인 ${esc(s.built)}${s.stale?' · 최근 확인에 실패해 이전 자료를 보여 줘요':''}</p>
+ <div class="latestgrid">${s.rows.map(r=>`<div><span>${names[r.key]}</span><b>${krw(r.now)}</b><small>${change(r)}</small></div>`).join('')}</div>
+ ${e?`<p class="latestest"><b>${esc(e.label)}</b> 매출 ${krw(e.row[1])} · 영업이익 ${krw(e.row[2])}<br><small>${esc(e.rule)}이에요. 간단 분석은 이 값에서 ${e.year+1}년을 물어요.</small></p>`:''}
+ ${p?`<p class="latestnew">새 잠정실적 공시가 있어요. <a href="${p.link}" target="_blank" rel="noopener noreferrer">${esc(p.title)} (${esc(p.filed)})</a> 확정 보고서가 나오면 반영돼요.</p>`:''}
+ </section>`;
 }
 function breakdown({x,y,d,opposed,sx,sy},a,b){
  const row=(label,cl,v,ratio)=>`<div class="contrib"><span><i class="dot ${cl}"></i>${label}</span><strong>${cash(v,2,true)}원</strong>${!opposed&&d?`<small>${pct(ratio*100)}</small>`:''}</div>`;
