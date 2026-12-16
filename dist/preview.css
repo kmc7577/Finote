@@ -1,0 +1,39 @@
+.head nav .brief{display:none}
+.head .actions .btn{padding:0 16px}
+@media(max-width:1130px){.head{gap:20px}.head nav{gap:18px}.head .search{width:42px;justify-content:center}.head .search span:nth-child(2),.head kbd{display:none}}
+@media(max-width:860px){
+ .head{height:auto;display:grid;grid-template-columns:1fr auto;grid-template-rows:60px 43px;gap:0}
+ .head .actions{grid-column:2;grid-row:1}.head nav{grid-column:1/-1;gap:0;justify-content:space-between}
+}
+@media(max-width:500px){.head nav .long{display:none}.head nav .brief{display:inline}.head .actions .btn{padding:0 10px}.head nav button{padding:0;font-size:.84rem}}
+.bridge,.homebar,.firm,.paths>*{display:flex;align-items:center;gap:14px}
+.bridge,.homebar,.footlinks,footer.shell{flex-wrap:wrap}
+.bridge{justify-content:space-between;color:var(--muted);font-size:.91rem}
+.homecols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:var(--gap)}
+.desk{min-width:0}
+.desk h2{margin-bottom:12px}
+.firm{width:100%;text-align:left;min-height:77px;padding:12px 0}
+.firm+.firm,.draft+.draft,.paths>*+*{border-top:1px solid var(--line)}
+.firm:hover,.draft:hover{color:var(--deep)}
+.firm small,.draft small{display:block;color:var(--muted);margin-top:5px}
+.firm span:last-child{text-align:right;min-width:96px}
+.homeSpark{width:20%;max-width:105px;margin-left:auto}
+.draft{display:block;color:inherit;text-align:left;padding:14px 0;width:100%}
+.draft small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.desk>.btn{margin-top:12px;width:100%}
+.paths>*{color:var(--ink);text-align:left;padding:17px 3px;width:100%;line-height:1.5}
+.paths>*:hover,.paths svg{color:var(--deep);text-decoration:none}
+.paths small{display:block;color:var(--muted);margin-top:4px;font-size:.875rem}
+.practice h3{font-size:1.15rem;line-height:1.5;margin:12px 0}
+.practice p{line-height:1.6}
+.practice .options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}
+.practice .footbtn{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.practice .btn{min-height:44px;white-space:normal}
+.practice input{font-size:1rem;padding:10px;border:1px solid var(--border);border-radius:10px;width:100%}
+.practice .math{margin:16px 0;background:var(--soft);padding:18px;border-radius:14px}
+.practice .math strong{color:var(--deep);font-size:1.18rem}
+.practice summary{cursor:pointer;color:var(--deep);padding:10px 0}
+.practice .link{min-height:38px}
+footer.shell{padding-bottom:76px}
+@media(max-width:850px){.homecols{grid-template-columns:1fr}.homeSpark{display:none}.firm span:last-child{margin-left:auto}.firm{gap:9px}.firm b{font-size:.9rem}}
+@media(max-width:365px){.practice .options{grid-template-columns:1fr}.firm .logo{--sz:32px!important}}
