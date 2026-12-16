@@ -3,8 +3,9 @@
 // Collects the public data sources named in the planning doc into dist/data/public-data.js.
 //
 //   OpenDART      listed companies' annual results          needs DART_API_KEY
-//   한국은행 ECOS  기업경영분석 industry ratios, KOSPI PER     ECOS_API_KEY, or the public
-//                                                            'sample' key for a small subset
+//   한국은행 ECOS  기업경영분석 industry ratios, quantiles,   ECOS_API_KEY, or the public
+//                 manufacturing cost mix, KOSPI PER, rates,   'sample' key for a small subset
+//                 FX, CPI, GDP growth
 //   KOSIS         한국거래소 index and sector PER·PBR         needs KOSIS_API_KEY
 //
 // Keys are read from environment variables only. They are never written to the output
@@ -12,13 +13,18 @@
 // data (if any) and is marked as needing a key.
 //
 // Run from the repository root:
-//   node scripts/collect-public-data.cjs            (behind an HTTPS proxy: NODE_USE_ENV_PROXY=1)
+//   node scripts/collect-public-data.cjs                  (behind an HTTPS proxy: NODE_USE_ENV_PROXY=1)
+//   node scripts/collect-public-data.cjs --only=ecos      (refresh one source; the others keep their file values)
+//   --only takes a comma list of: ecos, kosis, dart
 
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 
 const OUT = path.join(__dirname, '..', 'dist', 'data', 'public-data.js');
+// --only=ecos,kosis,dart limits the run to those sources; the others keep what the file already holds.
+const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
+const wants = name => !ONLY.length || ONLY.includes(name);
 const SECRET = [process.env.DART_API_KEY, process.env.ECOS_API_KEY, process.env.KOSIS_API_KEY].filter(Boolean);
 const mask = s => SECRET.reduce((t, k) => t.split(k).join('***'), String(s));
 const log = (...a) => console.log(mask(a.join(' ')));
@@ -124,8 +130,21 @@ function mapIndustry(ksic, industries) {
 // ---------- 한국은행 ECOS ----------
 
 const ECOS = 'https://ecos.bok.or.kr/api';
+// [key, table, account code, label]. The first four are what the app screens read today; the rest are
+// stored for the planned features (기획서 01 P02·P12, 18 2-5).
 const ECOS_ACCOUNTS = [['sales', '501Y005', '506', '매출액증가율'], ['opm', '501Y006', '611', '매출액영업이익률'],
-  ['npm', '501Y006', '610', '매출액순이익률'], ['roe', '501Y006', '606', '자기자본순이익률']];
+  ['npm', '501Y006', '610', '매출액순이익률'], ['roe', '501Y006', '606', '자기자본순이익률'],
+  ['assets', '501Y005', '501', '총자산증가율'], ['equity', '501Y005', '505', '자기자본증가율'],
+  ['roa', '501Y006', '602', '총자산순이익률'], ['ebitda', '501Y006', '6204', 'EBITDA대매출액'],
+  ['rnd', '501Y006', '615', '연구개발비대매출액'], ['labor', '501Y006', '616', '인건비대매출액'],
+  ['rate', '501Y006', '623', '차입금평균이자율'], ['cover', '501Y006', '627', '이자보상비율'],
+  ['payout', '501Y006', '631', '배당성향'], ['eqr', '501Y007', '701', '자기자본비율'],
+  ['debt', '501Y007', '707', '부채비율'], ['borrow', '501Y007', '710', '차입금의존도']];
+// 분위수 표(501Y086, 기업규모 종합): 계정 → 키. 분위 A1000·A2000(중위수)·A3000을 [1분위, 중위수, 3분위]로 저장한다.
+const ECOS_QUANTILE_ACCOUNTS = [['sales', '506'], ['opm', '611'], ['npm', '610'], ['debt', '707'], ['cover', '627'], ['borrow', '710']];
+const ECOS_QUANTILES = ['A1000', 'A2000', 'A3000'];
+// 제조원가명세서(501Y003): 당기총제조비용 대비 재료비·노무비·경비·감가상각비. 기획서 18 2-5 '업종 평균 구성'.
+const ECOS_COST = [['total', '310000'], ['material', '311000'], ['labor', '312000'], ['overhead', '313000'], ['depreciation', '313040']];
 // With the public sample key (10 rows a call) only these are collected: all industries,
 // manufacturing, and the industries of the built-in companies.
 const SAMPLE_INDUSTRIES = ['ZZZ00', 'C', 'C26', 'C262', 'J', 'J63'];
@@ -138,10 +157,26 @@ function ecosRows(json) {
   throw new Error(`ECOS ${code} ${json.RESULT?.MESSAGE || ''}`.trim());
 }
 
+// ECOS blocks a key for 30 minutes after 300 calls in 3 minutes (ERROR-602). All ECOS calls go through one gate
+// that spaces them out (default 750 ms, ≈ 80 a minute) and stops everything once the block shows up.
+const ECOS_GAP = +(process.env.ECOS_GAP_MS || 750);
+let ecosNext = 0, ecosStop = '';
+async function ecosRequest(url) {
+  if (ecosStop) throw new Error(ecosStop);
+  const at = Math.max(Date.now(), ecosNext);
+  ecosNext = at + ECOS_GAP;
+  if (at > Date.now()) await sleep(at - Date.now());
+  if (ecosStop) throw new Error(ecosStop);
+  const json = await request(url);
+  const code = json.RESULT?.CODE || '';
+  if (/^ERROR-60[0-9]$/.test(code)) { ecosStop = `ECOS ${code} ${json.RESULT?.MESSAGE || ''}`.trim(); throw new Error(ecosStop); }
+  return json;
+}
+
 async function ecosItems(key, stat) {
   const per = key === 'sample' ? 10 : 1000, rows = [];
   for (let s = 1; ; s += per) {
-    const json = await request(`${ECOS}/StatisticItemList/${key}/json/kr/${s}/${s + per - 1}/${stat}`);
+    const json = await ecosRequest(`${ECOS}/StatisticItemList/${key}/json/kr/${s}/${s + per - 1}/${stat}`);
     const got = ecosRows(json);
     rows.push(...got);
     if (got.length < per || rows.length >= (json.StatisticItemList?.list_total_count || 0)) break;
@@ -150,8 +185,63 @@ async function ecosItems(key, stat) {
 }
 
 async function ecosSearch(key, stat, cycle, from, to, items) {
-  return ecosRows(await request(`${ECOS}/StatisticSearch/${key}/json/kr/1/${key === 'sample' ? 10 : 1000}/${stat}/${cycle}/${from}/${to}/${items.join('/')}`));
+  return ecosRows(await ecosRequest(`${ECOS}/StatisticSearch/${key}/json/kr/1/${key === 'sample' ? 10 : 1000}/${stat}/${cycle}/${from}/${to}/${items.join('/')}`));
 }
+
+const ecosNumber = r => { const v = Number(r.DATA_VALUE); return r.DATA_VALUE != null && String(r.DATA_VALUE).trim() !== '' && Number.isFinite(v) ? v : null; };
+
+// ECOS rows for one industry → { '2025': { opm: 14.03, … } }. Missing or non-numeric values are left out, never 0.
+function accountYears(rows, accounts) {
+  const years = {};
+  for (const r of rows) {
+    const hit = accounts.find(([, , code]) => code === r.ITEM_CODE3);
+    const v = hit && ecosNumber(r);
+    if (v != null) (years[r.TIME] ||= {})[hit[0]] = v;
+  }
+  return years;
+}
+
+// 501Y086 rows → { '2025': { opm: [q1, median, q3] } }. A year or account missing any of the three quantiles is dropped.
+function quantileYears(rows) {
+  const raw = {};
+  for (const r of rows) {
+    const acc = ECOS_QUANTILE_ACCOUNTS.find(([, code]) => code === r.ITEM_CODE3), qi = ECOS_QUANTILES.indexOf(r.ITEM_CODE4);
+    const v = ecosNumber(r);
+    if (acc && qi >= 0 && v != null) (((raw[r.TIME] ||= {})[acc[0]] ||= [null, null, null])[qi] = v);
+  }
+  const years = {};
+  for (const [y, byKey] of Object.entries(raw)) for (const [k, q] of Object.entries(byKey)) if (q.every(v => v != null)) (years[y] ||= {})[k] = q;
+  return years;
+}
+
+// 501Y003 rows → { '2025': { material, labor, overhead, depreciation } } as % of 당기총제조비용 (백만원 amounts).
+function costShares(rows) {
+  const raw = {};
+  for (const r of rows) {
+    const hit = ECOS_COST.find(([, code]) => code === r.ITEM_CODE3), v = ecosNumber(r);
+    if (hit && v != null) (raw[r.TIME] ||= {})[hit[0]] = v;
+  }
+  const years = {};
+  for (const [y, v] of Object.entries(raw)) {
+    if (!(v.total > 0) || [v.material, v.labor, v.overhead].some(x => x == null)) continue;
+    years[y] = { material: round(v.material / v.total * 100, 2), labor: round(v.labor / v.total * 100, 2), overhead: round(v.overhead / v.total * 100, 2),
+      depreciation: v.depreciation == null ? null : round(v.depreciation / v.total * 100, 2) };
+  }
+  return years;
+}
+
+// Price index series [[period, index]] → year-over-year % [[period, %]]. lag 12 for monthly, 1 for annual.
+function yoy(series, lag) {
+  const out = [];
+  for (let i = lag; i < series.length; i++) if (series[i][1] != null && series[i - lag][1] > 0) out.push([series[i][0], round((series[i][1] / series[i - lag][1] - 1) * 100, 2)]);
+  return out;
+}
+
+const pairs = rows => rows.map(r => [r.TIME, ecosNumber(r)]).filter(r => r[1] != null).sort((a, b) => a[0].localeCompare(b[0]));
+const mean = v => v.reduce((a, b) => a + b, 0) / v.length;
+const ymd = d => d.toISOString().slice(0, 10).replace(/-/g, '');
+const ymOf = d => d.getUTCFullYear() * 100 + d.getUTCMonth() + 1;
+const iso = t => /^\d{8}$/.test(t) ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6)}` : t;
 
 async function collectEcos(key) {
   const sample = key === 'sample';
@@ -162,15 +252,43 @@ async function collectEcos(key) {
   const industries = {};
   await pool(wanted, sample ? 1 : 3, async it => {
     const years = {};
-    for (const [k, stat, account] of ECOS_ACCOUNTS) {
-      for (const r of await ecosSearch(key, stat, 'A', first, last, [it.code, 'A', account])) {
-        const v = Number(r.DATA_VALUE);
-        if (r.DATA_VALUE != null && r.DATA_VALUE !== '' && Number.isFinite(v)) (years[r.TIME] ||= {})[k] = v;
+    const merge = part => { for (const [y, v] of Object.entries(part)) Object.assign(years[y] ||= {}, v); };
+    if (sample) {
+      // The sample key returns 10 rows a call, so ask for one account at a time (the four the screens use).
+      for (const [k, stat, account] of ECOS_ACCOUNTS.slice(0, 4)) {
+        merge(accountYears(await ecosSearch(key, stat, 'A', first, last, [it.code, 'A', account]), [[k, stat, account]]));
+        await sleep(120);
       }
-      await sleep(120);
+    } else {
+      // One call a table returns every account; keep the whitelisted ones.
+      for (const stat of [...new Set(ECOS_ACCOUNTS.map(a => a[1]))]) {
+        merge(accountYears(await ecosSearch(key, stat, 'A', first, last, [it.code, 'A']), ECOS_ACCOUNTS.filter(a => a[1] === stat)));
+        await sleep(120);
+      }
     }
     industries[it.code] = { label: it.label, name: splitLabel(it.label).name, years };
   });
+
+  // 분위수 (501Y086) — 65 industries, 기업규모 종합. 기획서 P12: 중앙값과 중간 50% 구간.
+  const quantiles = {};
+  if (!sample) {
+    const qItems = (await ecosItems(key, '501Y086')).filter(x => x.GRP_NAME === '업종코드').map(x => x.ITEM_CODE);
+    await pool(qItems, 3, async code => {
+      const years = quantileYears(await ecosSearch(key, '501Y086', 'A', first, last, [code, 'A']));
+      if (Object.keys(years).length) quantiles[code] = years;
+      await sleep(120);
+    });
+  }
+
+  // 제조원가 구성 (501Y003) — manufacturing industries only; the others come back empty.
+  const costs = {};
+  if (!sample) {
+    await pool(all.filter(x => x.code.startsWith('C')), 3, async it => {
+      const years = costShares(await ecosSearch(key, '501Y003', 'A', first, last, [it.code, 'A']));
+      if (Object.keys(years).length) costs[it.code] = years;
+      await sleep(120);
+    });
+  }
 
   // KOSPI PER (주가이익비율) — monthly for two years and annual for ten.
   const now = new Date(), ym = d => d.getUTCFullYear() * 100 + d.getUTCMonth() + 1;
@@ -185,14 +303,71 @@ async function collectEcos(key) {
   const annual = (await ecosSearch(key, '901Y014', 'A', now.getUTCFullYear() - 10, now.getUTCFullYear(), ['1110000']))
     .map(r => [r.TIME, Number(r.DATA_VALUE)]);
 
+  const macro = sample ? null : await collectMacro(key);
+
   return {
     name: '한국은행 ECOS', status: sample ? 'partial' : 'ok', extracted: today(),
     note: sample ? `체험용 공개 키로 ${wanted.length}개 업종만 받았어요. 개인 인증키를 넣으면 ${all.length}개 업종을 모두 받아요.` : `${all.length}개 업종`,
-    tables: { industry: '501Y005 성장성 지표 · 501Y006 손익 지표 (제11차 한국표준산업분류, 기업규모 종합)', market: '901Y014 주식시장(월,년) · KOSPI 주가이익비율' },
+    tables: { industry: '501Y005 성장성 지표 · 501Y006 손익 지표 · 501Y007 자산/자본 지표 (제11차 한국표준산업분류, 기업규모 종합)', market: '901Y014 주식시장(월,년) · KOSPI 주가이익비율',
+      quantiles: '501Y086 분위수 (1분위·중위수·3분위)', costs: '501Y003 제조원가명세서 (당기총제조비용 대비 %)',
+      macro: '722Y001 기준금리 · 721Y001·817Y002 시장금리 · 731Y004·731Y001 원/달러 · 901Y009 소비자물가지수 · 902Y015 경제성장률' },
+    accounts: Object.fromEntries(ECOS_ACCOUNTS.map(([k, stat, code, label]) => [k, { table: stat, code, label, unit: '%' }])),
     industryList: all.map(({ code, label }) => [code, label]),
-    years: [first, last], industries,
+    years: [first, last], industries, quantiles, costs,
     market: { kospiPer: { monthly: monthly.filter(r => Number.isFinite(r[1])), annual: annual.filter(r => Number.isFinite(r[1])) } },
+    ...(macro ? { macro } : {}),
   };
+}
+
+// Rates, FX, prices and growth for discount-rate, inflation and currency defaults (기획서 01 P12, 18 2-2·2-3·R6).
+// Every series is [[period, value]]; periods are 'YYYYMM', 'YYYY' or 'YYYYMMDD'.
+async function collectMacro(key) {
+  const now = new Date(), year = now.getUTCFullYear();
+  const monthFrom = (year - 3) * 100 + 1, monthTo = ymOf(now);
+  const monthly = (stat, items, from = monthFrom) => ecosSearch(key, stat, 'M', from, monthTo, items).then(pairs);
+  const annual = (stat, items, n = 10) => ecosSearch(key, stat, 'A', year - n, year, items).then(pairs);
+  const out = {};
+
+  const policy = ['722Y001', ['0101000']];
+  out.policyRate = { name: '한국은행 기준금리', unit: '연%', table: policy[0], monthly: await monthly(...policy), annual: await annual(...policy) };
+
+  const bonds = [['gov1', '5030000', '국고채(1년)'], ['gov3', '5020000', '국고채(3년)'], ['gov5', '5040000', '국고채(5년)'], ['gov10', '5050000', '국고채(10년)'],
+    ['cd91', '2010000', 'CD(91일)'], ['corpAA', '7020000', '회사채(3년, AA-)'], ['corpBBB', '7030000', '회사채(3년, BBB-)']];
+  out.marketRates = { unit: '연%', table: '721Y001', series: {} };
+  for (const [k, code, name] of bonds) {
+    out.marketRates.series[k] = { name, monthly: await monthly('721Y001', [code]), annual: await annual('721Y001', [code]) };
+    await sleep(120);
+  }
+  // Latest daily close (817Y002) for the discount-rate picker.
+  const daily = [['gov3', '010200000'], ['gov10', '010210000'], ['corpAA', '010300000'], ['corpBBB', '010320000']];
+  out.latestRates = { unit: '연%', table: '817Y002', series: {} };
+  const from = ymd(new Date(now.getTime() - 14 * 864e5)), to = ymd(now);
+  for (const [k, code] of daily) {
+    const rows = pairs(await ecosSearch(key, '817Y002', 'D', from, to, [code]));
+    if (rows.length) { const [date, value] = rows.at(-1); out.latestRates.series[k] = { date: iso(date), value }; }
+    await sleep(120);
+  }
+
+  // 원/달러 환율: 월평균·연평균과 최근 영업일 값. '지금 값(최근 한 달 평균)'은 최근 30일 일별 종가의 단순평균.
+  out.usdKrw = { name: '원/미국달러(매매기준율)', unit: '원', table: '731Y004 · 731Y001',
+    monthly: await monthly('731Y004', ['0000001', '0000100']), annual: await annual('731Y004', ['0000001', '0000100']) };
+  const fxDaily = pairs(await ecosSearch(key, '731Y001', 'D', ymd(new Date(now.getTime() - 35 * 864e5)), to, ['0000001']));
+  if (fxDaily.length) {
+    const cut = ymd(new Date(now.getTime() - 30 * 864e5)), win = fxDaily.filter(r => r[0] > cut);
+    out.usdKrw.latest = { date: iso(fxDaily.at(-1)[0]), value: fxDaily.at(-1)[1] };
+    out.usdKrw.avg30 = { from: iso(win[0][0]), to: iso(win.at(-1)[0]), days: win.length, value: round(mean(win.map(r => r[1])), 2) };
+  }
+
+  // 소비자물가: ECOS publishes the index (2020=100). Year-over-year is computed here, not published by ECOS.
+  const cpiM = await monthly('901Y009', ['0'], (year - 4) * 100 + 1), cpiA = await annual('901Y009', ['0'], 12);
+  out.cpi = { name: '소비자물가지수(총지수)', unit: '2020=100', table: '901Y009', basis: '전년 동기 대비 상승률은 ECOS 지수에서 계산한 값',
+    indexMonthly: cpiM.slice(-37), indexAnnual: cpiA, yoyMonthly: yoy(cpiM, 12).slice(-36), yoyAnnual: yoy(cpiA, 1) };
+
+  // 경제성장률(한국, 902Y015): 연간과 최근 분기.
+  const gdpA = await annual('902Y015', ['KOR'], 15);
+  const gdpQ = pairs(await ecosSearch(key, '902Y015', 'Q', `${year - 3}Q1`, `${year}Q4`, ['KOR']));
+  out.gdpGrowth = { name: '한국 경제성장률', unit: '%', table: '902Y015', annual: gdpA, quarterly: gdpQ };
+  return { extracted: today(), series: out };
 }
 
 // ---------- KOSIS (한국거래소 통계) ----------
@@ -367,6 +542,29 @@ function peerStats(companies) {
   return out;
 }
 
+// ---------- 기획서 기재값 ----------
+
+// Numbers written in the planning documents (Google Docs 01, 18) that the app will need as defaults. They are
+// not fetched: Bank of Korea outlooks are published as releases, not ECOS series. Update `outlook` when the
+// next 경제전망 comes out (Feb, May, Aug, Nov) and re-run. `verified: false` = not yet checked against the primary release.
+const PLAN = {
+  version: 1,
+  note: '기획서에 적힌 값이에요. 한국은행 발표 원문과 아직 대조하지 않았어요. 화면에 쓸 때는 출처와 발표일을 함께 표시하세요.',
+  inflationOutlook: { source: '한국은행 경제전망', announced: '2026-11-26', unit: '%', verified: false, doc: '기획서 18 2-3',
+    cpi: { 2026: 2.7, 2027: 2.4, 2028: 2.1 }, previous: { announced: '2026-08', cpi: { 2027: 2.3 } },
+    target: { value: 2, label: '물가안정목표', use: '평가법 V1 장기 성장의 ‘물가만큼’' } },
+  wageDefault: { doc: '기획서 18 2-6', verified: false, unit: '%', year: 2027, value: 3.0,
+    formula: '내년 물가 전망 + 최근 3년 실질임금 상승분(전국 임금 상승률 − 물가의 가운데 값)',
+    inputs: { cpi: 2.4, realWage: 0.6, wageGrowth: { 2023: 2.8, 2024: 2.9, 2025: 2.9 }, cpiActual: { 2023: 3.6, 2024: 2.3, 2025: 2.1 } },
+    source: '고용노동부 사업체노동력조사(한국경영자총협회 분석)' },
+  defaults: { doc: '기획서 18 2-2·2-4', verified: false,
+    level: 0, ratio: '최근 3년 가운데 값', costFollowsInflation: '내년 물가 전망만큼', fx: '지금 값(최근 한 달 평균)', oneOff: 0,
+    newProduct: { 'little': 1, 'quite': 3, 'very': 5, unit: '% of 올해 매출' } },
+  thresholds: { doc: '기획서 18 1-1', verified: false, note: '시험값이에요. 화장품 3사 시험 뒤 조정해요.', epsChange: 2, itemShare: 20, tenPercentShock: 10 },
+  benchmark: { doc: '기획서 01 P12, 02 P1-10', verified: false, minFull: 5, individualOnly: [3, 4], hold: 2, note: '5개사 이상은 중앙값과 중간 50% 구간, 3~4개사는 개별 값만, 2개사 이하는 비교 보류' },
+  theoreticalPer: { doc: '기획서 01', verified: false, formula: '(1 − g ÷ ROE) ÷ (r − g)', example: { roe: 10, r: 9, g: 3, per: 11.67 }, guard: 'r ≤ g 또는 ROE ≤ g이면 적용하지 않음' },
+};
+
 // ---------- output ----------
 
 function readPrevious() {
@@ -384,16 +582,19 @@ async function main() {
 
   const ecosKey = process.env.ECOS_API_KEY || 'sample';
   // Without a personal key, do not replace an earlier ECOS block with a new sample pull.
-  if (!process.env.ECOS_API_KEY && prev.ecos?.industryList?.length) { data.ecos = prev.ecos; log('ECOS 개인 키 없음: 이전 자료 유지'); }
-  else try { data.ecos = await collectEcos(ecosKey); log(`ECOS 업종 ${Object.keys(data.ecos.industries).length}개`); }
+  if (!wants('ecos')) { data.ecos = prev.ecos; log('ECOS 건너뜀(--only): 이전 자료 유지'); }
+  else if (!process.env.ECOS_API_KEY && prev.ecos?.industryList?.length) { data.ecos = prev.ecos; log('ECOS 개인 키 없음: 이전 자료 유지'); }
+  else try { data.ecos = await collectEcos(ecosKey); log(`ECOS 업종 ${Object.keys(data.ecos.industries).length}개 · 분위수 ${Object.keys(data.ecos.quantiles || {}).length}개 · 제조원가 ${Object.keys(data.ecos.costs || {}).length}개 · 거시 ${Object.keys(data.ecos.macro?.series || {}).length}종`); }
   catch (e) { log('ECOS 실패:', e.message); data.ecos = prev.ecos; }
 
-  if (process.env.KOSIS_API_KEY) {
+  if (!wants('kosis')) { data.kosis = prev.kosis; log('KOSIS 건너뜀(--only): 이전 자료 유지'); }
+  else if (process.env.KOSIS_API_KEY) {
     try { data.kosis = await collectKosis(process.env.KOSIS_API_KEY); log(`KOSIS 표 ${Object.keys(data.kosis.tables).length}개`); }
     catch (e) { log('KOSIS 실패:', e.message); data.kosis = prev.kosis; }
   } else data.kosis = prev.kosis?.status === 'ok' ? prev.kosis : needsKey('KOSIS · 한국거래소', 'KOSIS_API_KEY', 'kosis.kr 공유서비스에서 인증키를 발급받아 환경 변수에 넣으면 코스피·코스닥 PER·PBR과 산업별 투자지표를 받아요.');
 
-  if (process.env.DART_API_KEY) {
+  if (!wants('dart')) { data.dart = prev.dart; data.peers = prev.peers; log('DART 건너뜀(--only): 이전 자료 유지'); }
+  else if (process.env.DART_API_KEY) {
     try {
       data.dart = await collectDart(process.env.DART_API_KEY, data.ecos?.industryList?.map(([code, label]) => ({ code, label })) || []);
       data.peers = peerStats(data.dart.companies);
@@ -404,6 +605,8 @@ async function main() {
     data.peers = prev.peers;
   }
 
+  data.plan = PLAN;
+
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   const body = JSON.stringify(data);
   for (const k of SECRET) if (body.includes(k)) throw new Error('key found in output; not writing');
@@ -411,5 +614,5 @@ async function main() {
   log(`저장: ${path.relative(process.cwd(), OUT)} (${(body.length / 1024).toFixed(0)} KB)`);
 }
 
-module.exports = { splitLabel, coverage, section, mapIndustry, unzipFirst, parseCorpCodes, amount, pickAccounts, pickEps, toRows, peerStats, ecosRows, kosisRows };
+module.exports = { PLAN, accountYears, quantileYears, costShares, yoy, splitLabel, coverage, section, mapIndustry, unzipFirst, parseCorpCodes, amount, pickAccounts, pickEps, toRows, peerStats, ecosRows, kosisRows };
 if (require.main === module) main().catch(e => { console.error(mask(e.stack || e)); process.exit(1); });

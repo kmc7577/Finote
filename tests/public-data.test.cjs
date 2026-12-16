@@ -200,3 +200,88 @@ test('회사 업종을 한국거래소 산업별 배수에 대응하고 0배 PER
   ctx.state.ind = { g: 'J63' }; // 내가 고른 업종이 DART 업종코드보다 우선
   assert.match(line({ id: 'g', market: 'KOSDAQ', ksic: '264', ecos: 'C264' }), /IT 서비스/);
 });
+
+// ---- ECOS 확장 수집 (기업경영분석 전체 지표, 분위수, 제조원가 구성, 거시 지표, 기획서 기재값) ----
+
+test('ECOS 업종 행에서 필요한 계정만 연도별로 모으고 빈 값은 0으로 바꾸지 않는다', () => {
+  const rows = [
+    { ITEM_CODE3: '611', TIME: '2025', DATA_VALUE: '14.03' },
+    { ITEM_CODE3: '611', TIME: '2024', DATA_VALUE: '-0.6' }, // 음수 유지
+    { ITEM_CODE3: '610', TIME: '2025', DATA_VALUE: '0' }, // 0 유지
+    { ITEM_CODE3: '606', TIME: '2025', DATA_VALUE: '' }, // 빈 값은 뺀다
+    { ITEM_CODE3: '606', TIME: '2024', DATA_VALUE: '-' }, // 숫자가 아닌 값도 뺀다
+    { ITEM_CODE3: '999', TIME: '2025', DATA_VALUE: '5' }, // 목록에 없는 계정
+  ];
+  const years = P.accountYears(rows, [['opm', '501Y006', '611'], ['npm', '501Y006', '610'], ['roe', '501Y006', '606']]);
+  assert.deepEqual(years, { 2025: { opm: 14.03, npm: 0 }, 2024: { opm: -0.6 } });
+});
+
+test('분위수는 1분위·중위수·3분위가 모두 있을 때만 [q1, 중위수, q3]로 저장한다', () => {
+  const q = (acc, code, t, v) => ({ ITEM_CODE3: acc, ITEM_CODE4: code, TIME: t, DATA_VALUE: String(v) });
+  const years = P.quantileYears([
+    q('611', 'A0000', '2025', 9), // 평균값은 쓰지 않는다
+    q('611', 'A1000', '2025', 1.5), q('611', 'A2000', '2025', 4.2), q('611', 'A3000', '2025', 8.8),
+    q('506', 'A1000', '2025', -3), q('506', 'A2000', '2025', 2), // 3분위 없음 → 제외
+    q('707', 'A3000', '2024', 210), q('707', 'A1000', '2024', 40), q('707', 'A2000', '2024', 95), // 순서가 달라도 같은 자리
+  ]);
+  assert.deepEqual(years, { 2025: { opm: [1.5, 4.2, 8.8] }, 2024: { debt: [40, 95, 210] } });
+});
+
+test('제조원가 구성은 당기총제조비용 대비 %이고 재료비·노무비·경비 합이 100이다', () => {
+  const r = (code, v) => ({ ITEM_CODE3: code, TIME: '2025', DATA_VALUE: String(v) });
+  const shares = P.costShares([r('310000', 1000), r('311000', 440), r('312000', 100), r('313000', 460), r('313040', 80)]);
+  assert.deepEqual(shares, { 2025: { material: 44, labor: 10, overhead: 46, depreciation: 8 } });
+  const { material, labor, overhead } = shares[2025];
+  assert.equal(material + labor + overhead, 100);
+  assert.deepEqual(P.costShares([r('310000', 0), r('311000', 1), r('312000', 1), r('313000', 1)]), {}); // 총액 0
+  assert.deepEqual(P.costShares([r('310000', 100), r('311000', 60)]), {}); // 노무비·경비 누락
+});
+
+test('물가지수에서 전년 동기 대비를 계산한다 (월별은 12개월, 연간은 1년 전)', () => {
+  assert.deepEqual(P.yoy([['2024', 114.18], ['2025', 116.61]], 1), [['2025', 2.13]]); // 한국은행 2025년 연간 2.1%
+  const periods = ['202501', '202502', '202503', '202504', '202505', '202506', '202507', '202508', '202509', '202510', '202511', '202512', '202601', '202602'];
+  const monthly = periods.map((t, i) => [t, i < 12 ? 100 : i === 12 ? 110 : 121]);
+  assert.deepEqual(P.yoy(monthly, 12), [['202601', 10], ['202602', 21]]);
+  assert.deepEqual(P.yoy([['2024', 100]], 1), []); // 비교 기간이 없으면 만들지 않는다
+  assert.deepEqual(P.yoy([['2024', 0], ['2025', 5]], 1), []); // 기준이 0이면 계산하지 않는다
+});
+
+test('기획서 기재값: 물가 전망, 급여 기본값, 이론 PER 예시가 서로 맞는다', () => {
+  const { inflationOutlook: o, wageDefault: w, theoreticalPer: t } = P.PLAN;
+  assert.deepEqual(o.cpi, { 2026: 2.7, 2027: 2.4, 2028: 2.1 });
+  assert.equal(o.target.value, 2);
+  // 급여 기본값 = 내년 물가 + 최근 3년 실질임금 상승분의 가운데 값. 2027년 2.4 + 0.6 = 3.0
+  const real = [2023, 2024, 2025].map(y => +(w.inputs.wageGrowth[y] - w.inputs.cpiActual[y]).toFixed(1)).sort((a, b) => a - b);
+  assert.deepEqual(real, [-0.8, 0.6, 0.8]);
+  assert.equal(+(o.cpi[2027] + real[1]).toFixed(1), w.value);
+  assert.equal(w.inputs.cpi, o.cpi[2027]);
+  // 이론 선행 PER (1 − g/ROE) ÷ (r − g): ROE 10%, r 9%, g 3% → 약 11.67배
+  const { roe, r, g, per } = t.example;
+  assert.ok(Math.abs((1 - g / roe) / ((r - g) / 100) / 100 * 100 - per) < 0.01);
+  assert.ok(Object.values(P.PLAN).filter(v => v && typeof v === 'object' && 'verified' in v).every(v => v.verified === false)); // 원문 대조 전
+});
+
+test('저장된 공공 자료 파일의 ECOS 블록이 약속한 모양이다', () => {
+  const text = readFileSync(join(__dirname, '..', 'dist', 'data', 'public-data.js'), 'utf8');
+  const data = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+  for (const k of ['ECOS_API_KEY', 'DART_API_KEY', 'KOSIS_API_KEY']) assert.ok(!text.includes(process.env[k] || '\u0000no-key'), `${k} 값이 파일에 없어야 한다`);
+  assert.equal(data.plan.inflationOutlook.cpi[2027], 2.4);
+  const ecos = data.ecos;
+  assert.ok(ecos.industryList.length > 0);
+  for (const [code, ind] of Object.entries(ecos.industries)) for (const [y, v] of Object.entries(ind.years)) {
+    assert.ok(+y >= ecos.years[0] && +y <= ecos.years[1], `${code} ${y}`);
+    for (const x of Object.values(v)) assert.ok(Number.isFinite(x), `${code} ${y} 숫자가 아님`);
+  }
+  if (ecos.status !== 'ok') return; // 체험 키로 받은 파일은 여기까지만 확인한다
+  assert.equal(Object.keys(ecos.industries).length, ecos.industryList.length); // 129개 업종 전부
+  for (const [code, byYear] of Object.entries(ecos.quantiles)) for (const [y, v] of Object.entries(byYear)) for (const [k, q] of Object.entries(v)) {
+    assert.ok(q.length === 3 && q[0] <= q[1] && q[1] <= q[2], `${code} ${y} ${k} 분위 순서 ${q}`);
+  }
+  for (const [code, byYear] of Object.entries(ecos.costs)) for (const [y, c] of Object.entries(byYear)) {
+    assert.ok(Math.abs(c.material + c.labor + c.overhead - 100) < 0.05, `${code} ${y} 제조원가 구성 합`);
+  }
+  const m = ecos.macro.series;
+  for (const k of ['policyRate', 'marketRates', 'latestRates', 'usdKrw', 'cpi', 'gdpGrowth']) assert.ok(m[k], k);
+  assert.ok(m.usdKrw.avg30.value > 0 && m.usdKrw.avg30.days >= 10);
+  assert.ok(m.cpi.yoyAnnual.length >= 8);
+});
