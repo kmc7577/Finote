@@ -68,13 +68,13 @@ test('09 연습 흐름에서 방향만 선택하면 폭은 미정이다. 비교 
 });
 for(const [index,hash,expected] of [['index.html','','삼성전자'],['trend/index.html','#ss','삼성전자'],['simple/index.html','#virtual','가상 A사']]){
  test('정적 파일과 스크립트 초기화 '+index,()=>{
-  const nodes={};
+  const nodes={},saved={};
   function element(id){
-   return nodes[id]??={dataset:{},style:{},classList:{add(){},remove(){}},innerHTML:'',textContent:'',clientWidth:0,querySelector:element,querySelectorAll:()=>[],addEventListener(){},removeEventListener(){},focus(){},prepend(){},append(){},insertAdjacentHTML(){},showModal(){},setAttribute(){}};
+   return nodes[id]??={dataset:{},style:{},classList:{add(){},remove(){}},innerHTML:'',textContent:'',clientWidth:0,querySelector:element,querySelectorAll:()=>[],addEventListener(){},removeEventListener(){},focus(){},prepend(){},append(){},insertAdjacentHTML(){},close(){},showModal(){},setAttribute(){}};
   }
   const ctx=vm.createContext({
    document:{body:element('body'),getElementById:id=>element('#'+id),querySelector:element,querySelectorAll:()=>[],createElement:element,addEventListener(){}},
-   window:null,addEventListener(){},scrollTo(){},localStorage:{getItem(){return null},setItem(){}},
+   window:null,addEventListener(){},scrollTo(){},localStorage:{getItem(k){return saved[k]??null},setItem(k,v){saved[k]=v}},
    location:{hash,pathname:'/'},history:{replaceState(){}},ResizeObserver:class{observe(){} disconnect(){}},requestAnimationFrame(){},cancelAnimationFrame(){},setTimeout(){},clearTimeout(){},
   });
   ctx.window=ctx;
@@ -82,9 +82,57 @@ for(const [index,hash,expected] of [['index.html','','삼성전자'],['trend/ind
   for(const [,file] of read(index).matchAll(/<script src="([^"]+)"/g))vm.runInContext(read(join(dirname(index),file)),ctx,{filename:file});
   assert.ok(nodes['#main'].innerHTML.includes(expected));
   if(index==='index.html'){
-   vm.runInContext('guidePopup()',ctx);
-   assert.match(nodes['#dialog'].innerHTML,/삼성전자 추세 보기/);
+   const run=src=>vm.runInContext(src,ctx);
+   const html=()=>nodes['#main'].innerHTML;
+   const act=(q,value='')=>run('questionView.action(active(),'+JSON.stringify({q,value})+')');
+   run('guidePopup()');
+   assert.match(html(),/제품 하나/);
+   assert.doesNotMatch(html(),/추세 모드|%|영업이익|달라질 부분/);
+   assert.equal((html().match(/data-q="pick"/g)||[]).length,6);
+   assert.match(html(),/data-q="next"[^>]*disabled/);
+   act('pick','1');
+   assert.doesNotMatch(html(),/%|영업이익/);
+   act('next');
+   assert.match(html(),/그 가격이면/);
+   act('pick','0');
+   assert.match(html(),/8.09%/);
+   assert.doesNotMatch(html(),/영업이익 변화|조 원/);
+   act('next');
+   act('pick','unsure');
+   assert.match(html(),/0.96원/);
+   act('next');
+   assert.match(html(),/영업이익 변화/);
+   const initial=html();
+   act('compare','cost');
+   assert.match(html(),/원래 예상으로/);
+   act('compare');
+   assert.equal(html(),initial);
+   run("navigate(6,'nv')");
+   assert.match(html(),/광고 한 건/);
+   act('pick','-1');
+   run("navigate(6,'ss')");
+   assert.equal(html(),initial);
+   act('go','price');act('pick','-2');act('next');act('pick','1');
+   act('next');assert.match(html(),/모두 합치면/);
+   act('pick','0');act('next');act('next');
+   assert.match(html(),/영업이익 변화/);
+   const json=JSON.parse(saved['finote-preview-03']);
+   assert.equal(json.questions.nv.answers.price,'-1');
+   assert.equal(json.questions.ss.answers.total,'0');
+   assert.equal(json.questions.ss.at,'result');
+   assert.equal(run('webBackup.decode(webBackup.encode(state)).questions.ss.at'),'result');
+   run("navigate(5)");assert.match(html(),/이어서 답하기/);
+   run("location.hash='#simple';navigate(routePage())");
+   assert.match(html(),/내 답으로 본 삼성전자/);
    assert.equal(vm.runInContext('parseNum("8,5")',ctx),NaN);
   }
  });
 }
+
+test('이전 모드의 일반 웹 주소와 기업별 즐겨찾기를 새 질문으로 보낸다',()=>{
+ for(const [name,hash,expected] of [['simple','','../#simple'],['trend','#sk','../#simple/sk'],['trend','','../#simple']]){
+  let redirect='';
+  vm.runInNewContext(read(name+'/app.js'),{location:{protocol:'https:',hash,replace:v=>{redirect=v}},window:{}});
+  assert.equal(redirect,expected);
+ }
+});

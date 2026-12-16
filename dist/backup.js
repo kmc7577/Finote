@@ -1,5 +1,5 @@
 'use strict';
-// Schema 2 prevents legacy V2 clients from accepting and then dropping new fields.
+// Use schema 3 for question drafts so that older clients cannot silently drop them.
 const webBackup = (() => {
   const record = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
   const string = (x) => typeof x === 'string';
@@ -84,13 +84,15 @@ const webBackup = (() => {
       })
     )
       return false;
+    if (!map('questions', (d) => FinoteQuestions.valid(d))) return false;
     return fields(v, ['savedAt'], Number.isFinite)
       && fields(v, ['ind'], x => record(x) && Object.entries(x).every(([id, code]) => ids.has(id) && string(code)))
       && fields(v, ['recent'], x => Array.isArray(x) && x.every(id => ids.has(id)));
   }
   function decode(text) {
     const v = JSON.parse(text);
-    if (![1, 2].includes(v?.version) || !validate(v))
+    const supported = [1, 2].includes(v?.version) || (v?.version === 3 && record(v.questions));
+    if (!supported || !validate(v))
       throw Error('백업 형식 또는 값을 확인해 주세요.');
     const { custom, notes, benchmarks = {}, reports = {}, scenarios = {}, savedAt } = v;
     const current = catalog().concat(custom).some((c) => c.id === v.current) ? v.current : 'ss';
@@ -98,6 +100,7 @@ const webBackup = (() => {
       custom,
       notes,
       current,
+      questions: v.questions || {},
       ind: v.ind || {}, recent: v.recent || [],
       benchmarks,
       reports,
@@ -105,6 +108,6 @@ const webBackup = (() => {
       ...(savedAt === undefined ? {} : { savedAt }),
     };
   }
-  const encode = (v) => JSON.stringify({ ...v, version: 2 });
+  const encode = (v) => JSON.stringify({ ...v, version: Object.keys(v.questions || {}).length ? 3 : 2 });
   return { validate, decode, encode };
 })();

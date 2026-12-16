@@ -1,6 +1,12 @@
 /* Finote S2 추세 모드 화면. 계산은 model.js(window.FinoteTrend)에만 있다. */
 (function () {
   'use strict';
+  // Only previous records and the import screen still use the old flow.
+  if (!['#archive', '#report'].includes(location.hash) && /^https?:$/.test(location.protocol) && window.initialPart===undefined) {
+    const company = ['#ss','#sk','#nv'].includes(location.hash) ? '/'+location.hash.slice(1) : '';
+    location.replace('../#simple'+company);
+    return;
+  }
   const T = window.FinoteTrend;
   const S = window.FinoteSimple;
   const KEY = T.STORAGE_KEY;
@@ -1182,6 +1188,6 @@
     if(state?.company===requested)view.screen='company';
     else actions.pick({dataset:{id:requested}});
   }
-  if(requested)history.replaceState(null,'',location.pathname);
+  if(requested)history.replaceState(null,'',location.pathname+'#archive');
   render();
 })();

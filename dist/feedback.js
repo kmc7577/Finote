@@ -24,11 +24,11 @@
   el('#fb-copy').textContent='전체 복사 ('+items.length+')';
  }
  el('.fb-open').onclick=()=>{
-  if(!note.value) section=document.querySelector('nav [aria-current="page"]')?.getAttribute('aria-label') || (document.title.includes('추세')?'추세 모드 · ':'간단 모드 · ')+(document.querySelector('nav [aria-current="step"]')?.textContent||'시작 및 설정');
+  if(!note.value) section=(document.querySelector('.q-step')?.textContent&&document.title+' · '+document.querySelector('.q-step').textContent) || document.querySelector('nav [aria-current="page"]')?.getAttribute('aria-label') || (document.title.includes('추세')?'추세 모드 · ':'간단 모드 · ')+(document.querySelector('nav [aria-current="step"]')?.textContent||'시작 및 설정');
   el('#fb-where').textContent=section;
   status.textContent='';read();modal.showModal();note.focus();
  };
- function entry(){return '[0.3 · '+section+' · '+innerWidth+'×'+innerHeight+'] '+note.value.trim()}
+ function entry(){return '[0.4 · '+section+' · '+innerWidth+'×'+innerHeight+'] '+note.value.trim()}
  el('#fb-save').onclick=()=>{
   if(!note.value.trim()){note.focus();return}
   read();if(!ready)return;

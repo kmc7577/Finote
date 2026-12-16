@@ -228,9 +228,9 @@ function render(){
  observer.disconnect();const c=active();
  $('nav').innerHTML=[0,1,2,3,4].map(i=>`<button data-action="page" data-value="${i}" ${i===page?'aria-current="page"':''} aria-label="${tabs[i]}"><span class="long">${tabs[i]}</span><span class="brief">${["기업 분석","기업 비교","밸류에이션","노트","리포트"][i]}</span></button>`).join('');
  document.title=`${c.name} · ${tabs[page]} | Finote`;
- main.innerHTML=[analysis,compare,valuation,notes,reportPage,previewHome][page](c);
+ main.innerHTML=[analysis,compare,valuation,notes,reportPage,previewHome,questionView.view][page](c);
  if([2,4].includes(page))main.insertAdjacentHTML('afterbegin',modeLinks(c));
- if(page===5)document.title='Finote · 0.3 프리뷰';
+ if(page===5)document.title='Finote · 0.4 프리뷰';
  if(!$('h1',main))main.insertAdjacentHTML('afterbegin',`<h1 class="sr">${esc(c.name)} ${tabs[page]}</h1>`);
  scrollRegions();
  if(page===0){chart();observer.observe($('#chart'))}
@@ -248,7 +248,6 @@ function scrollRegions(){
 let scrollTick=0;
 addEventListener('resize',()=>{cancelAnimationFrame(scrollTick);scrollTick=requestAnimationFrame(scrollRegions)});
 function navigate(p,id){
- if(p===6){guidePopup();return}
  if(p===0)rememberCompany(id||state.current);
  if(p!==2||id)fastCo=null;
  if(id&&get(id)?.dart)state.recent=[id,...(state.recent||[]).filter(x=>x!==id)].slice(0,12);
@@ -316,7 +315,7 @@ function editCompany(c){
  const id=c?.id||'u'+crypto.randomUUID();
  const newc={name,code,industry:d.get('sector').trim(),rows,eps,id};
  if(c)state.custom=state.custom.map(x=>x.id===c.id?newc:x);else state.custom.push(newc);
- delete scenarios[id];fastCo=null;state.current=id;year=null;save('기업 실적을 저장했어요.');navigate(page===2?2:0)
+ delete scenarios[id];fastCo=null;state.current=id;year=null;save('기업 실적을 저장했어요.');navigate([2,6].includes(page)?page:0)
  };
 }
 function ask(title,message,done){
@@ -344,9 +343,9 @@ function editNote(c,addText=''){
  }
 }
 function backup(){
- popup('백업 및 복원',`<p>추가한 기업, 분석 노트, 밸류에이션 가정과 내 리포트는 현재 브라우저에 보관돼요. 기기를 바꿀 때 백업을 옮겨 복원할 수 있어요.</p><div class="footbtn">${button('download','백업 파일 저장','db','primary')}${button('copybackup','백업 내용 복사','copy')}<label for="upload" class="btn">${icon('restore')}백업 파일 복원</label><input type="file" id="upload" accept=".json,application/json" hidden></div>
+ popup('백업 및 복원',`<p>추가한 기업, 간단 분석 답변, 분석 노트, 밸류에이션 가정과 내 리포트는 현재 브라우저에 보관돼요. 기기를 바꿀 때 백업을 옮겨 복원할 수 있어요.</p><div class="footbtn">${button('download','백업 파일 저장','db','primary')}${button('copybackup','백업 내용 복사','copy')}<label for="upload" class="btn">${icon('restore')}백업 파일 복원</label><input type="file" id="upload" accept=".json,application/json" hidden></div>
  <details class="restorebox"><summary>복사해 둔 백업 내용으로 복원</summary><textarea id="pasted" rows="4" placeholder="복사해 둔 백업 내용을 붙여넣으세요." aria-label="백업 내용"></textarea>${button('pasterestore','붙여넣은 내용으로 복원','restore','soft tiny')}</details>
- <p class="caption">간단 모드와 추세 모드는 각 화면의 저장·불러오기에서 따로 백업하세요. 파일 저장이 막힌 화면에서는 백업 내용을 복사해 메모 앱 등에 보관하세요. 복원하면 현재 기록이 교체돼요. 웹 백업 형식 2는 구버전에서 열 수 없어요. 이전 형식 1도 여기에서 복원할 수 있어요.</p><p class="error" role="alert"></p>`);
+ <p class="caption">이전 리포트의 백업은 <a href="./simple/#archive">이전 간단 분석</a> 또는 <a href="./trend/#archive">이전 추세 분석</a>에서 열 수 있어요. 파일 저장이 막힌 화면에서는 백업 내용을 복사해 메모 앱 등에 보관하세요. 복원하면 현재 기록이 교체돼요. 간단 분석 답변이 있으면 백업 형식 3을 사용해요. 이전 형식 1과 2도 여기서 복원할 수 있어요.</p><p class="error" role="alert"></p>`);
  $('#upload').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{restoreText(await f.text())}catch{$('.error',dlg).textContent='파일을 읽지 못했어요.'}finally{e.target.value=''}}
 }
 function restoreText(text){
@@ -354,7 +353,7 @@ function restoreText(text){
  try{next=webBackup.decode(text)}
  catch{$('.error',dlg).textContent='지원하는 웹 백업 파일인지 확인해 주세요. 기존 기록은 그대로예요.';return}
  const count=k=>Object.keys(next[k]).length;
- ask('백업 복원',`현재 기록 전체를 교체합니다. 먼저 기존 기록을 백업하세요. 추가 기업 ${next.custom.length}개 · 노트 ${count('notes')}개 · 가정 ${count('scenarios')}개 · 리포트 ${count('reports')}개를 복원할까요?`,()=>{
+ ask('백업 복원',`현재 기록 전체를 교체합니다. 먼저 기존 기록을 백업하세요. 추가 기업 ${next.custom.length}개 · 간단 분석 ${count('questions')}개 · 노트 ${count('notes')}개 · 가정 ${count('scenarios')}개 · 리포트 ${count('reports')}개를 복원할까요?`,()=>{
   try{localStorage.setItem(key,JSON.stringify(next))}
   catch{toast('저장하지 못해 복원을 중단했어요. 기존 기록은 그대로예요.');return}
   state=next;storageBlocked=false;scenarios={};keptKey=null;pending=null;fastCo=null;
@@ -370,23 +369,14 @@ document.addEventListener('click',async e=>{
  const {action,id,value}=el.dataset,c=get(id)||active();
  switch(action){
  case 'home':navigate(0);break;
- case 'guides':guidePopup();break;
+ case 'guides':navigate(6,id);break;
+ case 'qa':if(page===6)questionView.action(c,el.dataset);break;
  case 'practice':startPractice();break;
- case 'toSimple':{
-  const source=get(state.current)||companies[0];
-  const row=source.rows.find(r=>r[0]===year)||source.rows.at(-1);
-  if(!row)break;
-  try{
-   sessionStorage.setItem('finote-03-input',JSON.stringify({name:source.name,year:row[0],sales:row[1]}));
-   location.assign('./simple/#company');
-  }catch{toast('브라우저 저장 설정을 확인해 주세요.')}
-  break;
- }
  case 'reportFor':navigate(4,id);break;
  case 'page':navigate(+value);break;
  case 'search':search();break;
  case 'close':dlg.close();break;
- case 'pick':navigate(page===2||page===4?page:0,id);break;
+ case 'pick':navigate([2,4,6].includes(page)?page:0,id);break;
  case 'openCompany':navigate(0,id);break;
  case 'span':span=+value;render();break;
  case 'formula':formula();break;
@@ -398,7 +388,7 @@ document.addEventListener('click',async e=>{
  $('#rows').insertAdjacentHTML('beforeend',inputLine([Number($('input',lines.at(-1)).value)+1]));$('.error',dlg).textContent='';break
  }
  case 'removeRow':if($$('#rows .inputline').length>2){el.closest('.inputline').remove();$('.error',dlg).textContent=''}else $('.error',dlg).textContent='최소 2개 연도가 필요해요.';break;
- case 'deleteCompany':if(c.custom)ask('기업 삭제',`${c.name} 실적과 해당 분석 노트, 리포트를 삭제할까요?`,()=>{state.custom=state.custom.filter(x=>x.id!==c.id);delete state.ind?.[c.id];delete state.notes[c.id];delete state.scenarios?.[c.id];delete state.reports?.[c.id];delete scenarios[c.id];delete state.benchmarks?.[c.id];state.current='ss';year=null;save('기업을 삭제했어요.');navigate(0)});break;
+ case 'deleteCompany':if(c.custom)ask('기업 삭제',`${c.name} 실적과 해당 분석 노트, 간단 분석 답변, 리포트를 삭제할까요?`,()=>{state.custom=state.custom.filter(x=>x.id!==c.id);delete state.ind?.[c.id];delete state.questions?.[c.id];delete state.notes[c.id];delete state.scenarios?.[c.id];delete state.reports?.[c.id];delete scenarios[c.id];delete state.benchmarks?.[c.id];state.current='ss';year=null;save('기업을 삭제했어요.');navigate(0)});break;
  case 'write':editNote(c);break;
  case 'deleteNote':ask('노트 삭제',`${get(noteTarget).name} 분석 노트를 삭제할까요?`,()=>{delete state.notes[noteTarget];save('노트를 삭제했어요.');render()});break;
  case 'usequestion':{let t=$('textarea[name=todo]');const q=$('.prompt p').textContent;if(!t.value.includes(q))t.value=[t.value,q].filter(Boolean).join('\n');t.focus();break}
@@ -446,14 +436,14 @@ main.addEventListener('input',e=>{
  updateModel()
 });
 main.addEventListener('submit',e=>{if(e.target.id==='quickVal'){e.preventDefault();applySentence($('#sentence').value)}if(e.target.id==='rtodo'){e.preventDefault();reportAction('rtodoadd',active())}});
-window.addEventListener('hashchange',()=>navigate(routePage()));
+window.addEventListener('hashchange',()=>navigate(routePage(),location.hash.match(/^#simple\/(ss|sk|nv)$/)?.[1]));
 document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dlg.open){e.preventDefault();search()}
  if(e.key==='Escape'&&$('.tooltip'))$('.tooltip').hidden=true;
 });
 dlg.addEventListener('click',e=>{if(e.target===dlg&&!$('form',dlg))dlg.close()});
 if(location.hash==='#from-simple')transferSimple();
-render();
+if(page===6&&location.hash.startsWith('#simple/'))navigate(6,location.hash.split('/')[1]);else render();
 if(location.hash==='#practice')startPractice();
 if(location.hash==='#guides')guidePopup();
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});

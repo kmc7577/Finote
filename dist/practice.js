@@ -69,7 +69,7 @@ const practice = (()=>{
    const title=isShop&&index===1?`한 개에 ${fmt(applied(0))}원을 받아도 올해만큼 팔릴까요?`:q[1];
    display(`<p class="caption">${index+1} / ${qs.length} &nbsp;·&nbsp; ${q[0]}</p>${prior}<h3>${title}</h3><p>${q[2]}</p>
    <div class="options">${['down','same','up','unsure'].map(k=>btn(k,labels[k])).join('')}</div>
-   <div class="row">${index?btn('back','이전'):btn('menu','분석 목록')}${btn('skip','건너뛰기','soft')}</div>`);
+   <div class="row">${index?btn('back','이전'):btn('menu','간단 분석')}${btn('skip','건너뛰기','soft')}</div>`);
   }
   function proposal(edit=false){
    const q=qs[index],up=answers[index].dir==='up',n=q[up?4:5];
@@ -98,7 +98,7 @@ const practice = (()=>{
    ${why}${changed?`<div class="footbtn">${btn('toggle',reset?'원래 답으로 돌아가기':qs[last][0]+'만 올해 값으로','soft')}</div>`:''}
    ${reset?`<p>${isShop?'한 개에 '+fmt(values[0])+'원으로 1만 개를 팔면':'거래액 '+fmt(values[1])+'억 원에 1만 원당 1,000원을 받으면'} 내 답과 비교한 차이는 ${delta(now[key]-orig[key])}입니다.</p>`:''}
    <h3>내가 고른 답</h3>${qs.map((q,i)=>`<p>${q[0]} · ${origin(i)}</p>`).join('')}
-   <div class="footbtn">${btn('back','마지막 답 바꾸기')}${btn('again','처음부터')}${btn('switch',isShop?'구독과 중개 연습':'가상 상점 연습','primary')}</div><button class="link" data-trial="menu">분석 목록</button>`);
+   <div class="footbtn">${btn('back','마지막 답 바꾸기')}${btn('again','처음부터')}${btn('switch',isShop?'구독과 중개 연습':'가상 상점 연습','primary')}</div><button class="link" data-trial="menu">간단 분석</button>`);
   }
   question();
  }

@@ -23,21 +23,28 @@ const base=process.env.FINOTE_URL||'http://127.0.0.1:3000/';
  }
  await page.click('.brand');
  await page.click('header [data-action="guides"]');
+ await page.waitForSelector('.q-choices');
+ const step=async(q,value)=>page.click('[data-q="'+q+'"]'+(value?'[data-value="'+value+'"]':''));
+ assert.doesNotMatch(await page.innerText('#main'),/추세 모드|%/);
+ await step('pick','1');await step('next');await step('pick','0');
+ assert.match(await page.innerText('#main'),/8.09%/);
+ await step('edit');await page.fill('#q-edit input','10');await page.click('#q-edit button[type=submit]');
+ await step('next');await step('pick','0');await step('next');
+ assert.match(await page.innerText('#main'),/영업이익 변화/);
+ await page.reload();
+ assert.match(await page.innerText('#main'),/직접 입력/);
+ for(const width of [820,390,320]){
+  await page.setViewportSize({width,height:820});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+ }
+ await page.click('footer [data-action="page"][data-value="5"]');
  await page.click('[data-action="practice"]');
  for(const action of ['up','example','down','example','toggle'])await page.click('[data-trial="'+action+'"]');
  assert.match(await page.innerText('#dialog'),/220만 원/);
  await page.click('[data-trial="menu"]');
- await page.click('[data-action="toSimple"]');
- assert.equal(await page.inputValue('#f-name'),'삼성전자');
- assert.equal(await page.inputValue('#f-year'),'2025');
- assert.equal(await page.inputValue('#f-seg-s1-sales'),'3336059.38');
- await page.click('a.brand');
- await page.evaluate(()=>localStorage.removeItem('finote-preview-03-simple'));
- await page.reload();
  await page.click('.fb-open');await page.fill('#fb-note','테스트');await page.click('#fb-save');await page.keyboard.press('Escape');
  await page.click(".brand");
- await page.click('header [data-action="guides"]');
- await page.click('a[href="./simple/"]');
+ await page.goto(new URL('./simple/#archive',base).href);
  await page.click('#act-virtual');
  await page.click('#step-report');
  await page.click('a[href="../#from-simple"]');

@@ -17,7 +17,7 @@ for key, parent in [('app',root),('simple',root/'simple'),('trend',root/'trend')
             src=src.replace('location.hash','window.initialPart')
             src=re.sub(r'if\((requested|window\.initialPart)\)history\.replaceState\([^\n]+;', '', src)
         else:
-            src=src.replace("window.addEventListener('hashchange',()=>navigate(routePage()));","window.addEventListener('hashchange',()=>{if(!location.hash.startsWith('#@')) navigate(routePage())});")
+            src=src.replace("()=>navigate(routePage(),", "()=>!location.hash.startsWith('#@')&&navigate(routePage(),")
         return '<script>'+src+'</script>'
     html=re.sub(r'<script src="([^"]+)"></script>',inline,html)
     html=re.sub(r'<link rel="stylesheet" href="([^"]+)">',lambda m:'<style>'+(parent/m[1]).read_text()+'</style>',html)

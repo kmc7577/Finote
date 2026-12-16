@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const context = vm.createContext({});
-for (const path of ['shared/engine.js', 'finance.js', 'estimate.js', 'backup.js']) {
+for (const path of ['shared/engine.js', 'finance.js', 'estimate.js', 'questions.js', 'backup.js']) {
   vm.runInContext(readFileSync(join(__dirname, '..', 'dist', path), 'utf8'), context, {
     filename: path,
   });
@@ -55,4 +55,15 @@ test('통합 웹 백업은 업종 선택과 최근 목록을 보존한다',()=>{
  assert.equal(decode(encode(data)).ind.ss,'C26');
  assert.equal(decode(encode(data)).recent[0],'ss');
  assert.throws(()=>decode(encode({...data,ind:{ss:54}})));
+});
+
+test('11 · 간단 분석 답변이 있을 때만 백업 형식 3을 사용한다',()=>{
+ const answer={base:'[]',at:'price',answers:{price:'1'},edits:{sales:{type:'manual',value:1.5}}};
+ const saved=encode({...extended,questions:{ss:answer}});
+ assert.equal(JSON.parse(saved).version,3);
+ assert.equal(decode(saved).questions.ss.edits.sales.value,1.5);
+ for(const patch of [{at:'oops'},{answers:{price:'bad'}},{edits:{sales:{type:'manual',value:'3'}}}]){
+  assert.throws(()=>decode(encode({...extended,questions:{ss:{...answer,...patch}}})));
+ }
+ assert.throws(()=>decode(encode({...extended,questions:{uMissing:answer}})));
 });

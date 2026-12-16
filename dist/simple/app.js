@@ -1,6 +1,12 @@
 /* Finote S1 간단 모드 화면. 계산은 model.js(window.FinoteSimple)에만 있다. */
 (function () {
   'use strict';
+  // Only previous records and the import screen still use the old flow.
+  if (!['#archive', '#report'].includes(location.hash) && /^https?:$/.test(location.protocol) && window.initialPart===undefined) {
+    const company = ['#ss','#sk','#nv'].includes(location.hash) ? '/'+location.hash.slice(1) : '';
+    location.replace('../#simple'+company);
+    return;
+  }
   const S = window.FinoteSimple;
   const KEY = S.STORAGE_KEY;
   const WORK = ['input', 'check', 'questions', 'multiples', 'results', 'report'];
@@ -1105,6 +1111,6 @@
       }
     }catch{view.msg={kind:'bad',text:'기업 정보를 불러오지 못했어요.'}}
   }
-  if(location.hash)history.replaceState(null,'',location.pathname);
+  if(location.hash)history.replaceState(null,'',location.pathname+'#archive');
   render();
 })();

@@ -10,7 +10,7 @@ try {
 } catch (err) {
   playwright = null;
 }
-const URL_ = new URL('simple/', process.env.FINOTE_URL||'http://127.0.0.1:3000/').href;
+const URL_ = new URL('simple/#archive', process.env.FINOTE_URL||'http://127.0.0.1:3000/').href;
 const skip = playwright ? false : 'Playwright가 없어 화면 테스트를 건너뜀';
 
 async function open(browser, viewport) {
