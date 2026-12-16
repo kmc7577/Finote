@@ -16,6 +16,8 @@
 //   node scripts/collect-public-data.cjs                  (behind an HTTPS proxy: NODE_USE_ENV_PROXY=1)
 //   node scripts/collect-public-data.cjs --only=ecos      (refresh one source; the others keep their file values)
 //   --only takes a comma list of: ecos, kosis, dart
+//   --refresh                                             (pull the ECOS annual tables again even if the file already has the latest year)
+//   ECOS_CACHE_DIR=/some/dir                              (keep ECOS answers on disk; a rerun then sends no request for them)
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -25,23 +27,27 @@ const OUT = path.join(__dirname, '..', 'dist', 'data', 'public-data.js');
 // --only=ecos,kosis,dart limits the run to those sources; the others keep what the file already holds.
 const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 const wants = name => !ONLY.length || ONLY.includes(name);
+const REFRESH = process.argv.includes('--refresh');
 const SECRET = [process.env.DART_API_KEY, process.env.ECOS_API_KEY, process.env.KOSIS_API_KEY].filter(Boolean);
 const mask = s => SECRET.reduce((t, k) => t.split(k).join('***'), String(s));
 const log = (...a) => console.log(mask(a.join(' ')));
 const today = () => new Date().toISOString().slice(0, 10);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// Optional resume cache (DART_CACHE_DIR): responses are stored by a hash of the URL, never the URL itself.
-const CACHE = process.env.DART_CACHE_DIR;
-const cachePath = url => path.join(CACHE, require('node:crypto').createHash('sha256').update(url).digest('hex'));
+// Optional resume cache: DART_CACHE_DIR for OpenDART, ECOS_CACHE_DIR for ECOS. Responses are stored by a hash of
+// the URL (which carries the key), never the URL itself. A cache hit sends no request, so it does not count against
+// ECOS's 300-calls-in-3-minutes limit. Delete the directory to force a fresh pull. Failed or empty answers are not cached.
+const cacheDirFor = url => url.includes('opendart.fss.or.kr') ? process.env.DART_CACHE_DIR : url.includes('ecos.bok.or.kr') ? process.env.ECOS_CACHE_DIR : '';
+const cachePath = (dir, url) => path.join(dir, require('node:crypto').createHash('sha256').update(url).digest('hex'));
+const cacheable = (url, out, kind) => kind !== 'json' || (url.includes('ecos.bok.or.kr') ? !!(out.StatisticSearch || out.StatisticItemList) : out.status === '000' || out.status === '013');
 async function request(url, kind = 'json', tries = kind === 'json' ? 3 : 2) {
-  if (CACHE && url.includes('opendart.fss.or.kr')) {
-    fs.mkdirSync(CACHE, { recursive: true });
-    const f = cachePath(url);
+  const dir = cacheDirFor(url);
+  if (dir) {
+    fs.mkdirSync(dir, { recursive: true });
+    const f = cachePath(dir, url);
     if (fs.existsSync(f)) { const b = fs.readFileSync(f); return kind === 'json' ? JSON.parse(b) : b; }
     const out = await requestOnce(url, kind, tries);
-    const ok = kind !== 'json' || out.status === '000' || out.status === '013';
-    if (ok) fs.writeFileSync(f, kind === 'json' ? JSON.stringify(out) : out);
+    if (cacheable(url, out, kind)) fs.writeFileSync(f, kind === 'json' ? JSON.stringify(out) : out);
     return out;
   }
   return requestOnce(url, kind, tries);
@@ -159,12 +165,12 @@ function ecosRows(json) {
 
 // ECOS blocks a key for 30 minutes after 300 calls in 3 minutes (ERROR-602). All ECOS calls go through one gate
 // that spaces them out (default 750 ms, ≈ 80 a minute) and stops everything once the block shows up.
-const ECOS_GAP = +(process.env.ECOS_GAP_MS || 750);
+const ecosGap = () => +(process.env.ECOS_GAP_MS ?? 750);
 let ecosNext = 0, ecosStop = '';
 async function ecosRequest(url) {
   if (ecosStop) throw new Error(ecosStop);
   const at = Math.max(Date.now(), ecosNext);
-  ecosNext = at + ECOS_GAP;
+  ecosNext = at + ecosGap();
   if (at > Date.now()) await sleep(at - Date.now());
   if (ecosStop) throw new Error(ecosStop);
   const json = await request(url);
@@ -184,8 +190,41 @@ async function ecosItems(key, stat) {
   return rows;
 }
 
-async function ecosSearch(key, stat, cycle, from, to, items) {
-  return ecosRows(await ecosRequest(`${ECOS}/StatisticSearch/${key}/json/kr/1/${key === 'sample' ? 10 : 1000}/${stat}/${cycle}/${from}/${to}/${items.join('/')}`));
+// One request returns up to `max` rows; keep asking until list_total_count rows are in. If the server refuses a large
+// range, retry in pages of 1,000. A '?' in an item position means "all" (checked for the last item; see collectEcos).
+async function ecosSearch(key, stat, cycle, from, to, items, max = key === 'sample' ? 10 : 100000) {
+  const rows = [];
+  let total = Infinity, start = 1;
+  try {
+    while (rows.length < total) {
+      const json = await ecosRequest(`${ECOS}/StatisticSearch/${key}/json/kr/${start}/${start + max - 1}/${stat}/${cycle}/${from}/${to}/${items.join('/')}`);
+      const got = ecosRows(json);
+      if (!got.length) break;
+      total = json.StatisticSearch.list_total_count;
+      rows.push(...got);
+      start += got.length;
+    }
+  } catch (e) {
+    if (ecosStop || max <= 1000) throw e;
+    log(`ECOS ${stat} 큰 범위 요청 실패(${mask(e.message)}): 1,000건씩 다시 받음`);
+    return ecosSearch(key, stat, cycle, from, to, items, 1000);
+  }
+  return rows;
+}
+
+const groupBy = (rows, field) => rows.reduce((m, r) => ((m[r[field]] ||= []).push(r), m), {});
+
+// All industries in as few calls as possible: item 1 = '?' returns every industry at once. If that returns nothing
+// (the wildcard is refused), fall back to one call per industry. → { 업종코드: [rows] }
+async function ecosByIndustry(key, stat, cycle, from, to, tail, codes) {
+  let rows = [];
+  try { rows = await ecosSearch(key, stat, cycle, from, to, ['?', ...tail]); }
+  catch (e) { if (ecosStop) throw e; log(`ECOS ${stat} 업종 일괄 요청 실패(${mask(e.message)})`); }
+  if (rows.length) return groupBy(rows, 'ITEM_CODE1');
+  log(`ECOS ${stat} 일괄 요청 결과 없음: 업종별 ${codes.length}번 요청으로 전환`);
+  const out = {};
+  for (const code of codes) out[code] = await ecosSearch(key, stat, cycle, from, to, [code, ...tail]);
+  return out;
 }
 
 const ecosNumber = r => { const v = Number(r.DATA_VALUE); return r.DATA_VALUE != null && String(r.DATA_VALUE).trim() !== '' && Number.isFinite(v) ? v : null; };
@@ -243,63 +282,55 @@ const ymd = d => d.toISOString().slice(0, 10).replace(/-/g, '');
 const ymOf = d => d.getUTCFullYear() * 100 + d.getUTCMonth() + 1;
 const iso = t => /^\d{8}$/.test(t) ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6)}` : t;
 
-async function collectEcos(key) {
+// prev: the ECOS block already in the file. Annual tables change once a year, so if prev already holds the latest year
+// (and the same accounts) it is reused and only the monthly and daily series are pulled again. refresh forces a full pull.
+async function collectEcos(key, prev = null, refresh = false) {
   const sample = key === 'sample';
   const items = await ecosItems(key, '501Y006');
   const all = items.filter(x => x.GRP_NAME === '업종코드').map(x => ({ code: x.ITEM_CODE, label: x.ITEM_NAME.trim(), end: +x.END_TIME }));
   const last = Math.max(...all.map(x => x.end)), first = last - 4;
   const wanted = sample ? all.filter(x => SAMPLE_INDUSTRIES.includes(x.code)) : all;
-  const industries = {};
-  await pool(wanted, sample ? 1 : 3, async it => {
-    const years = {};
-    const merge = part => { for (const [y, v] of Object.entries(part)) Object.assign(years[y] ||= {}, v); };
-    if (sample) {
-      // The sample key returns 10 rows a call, so ask for one account at a time (the four the screens use).
+  const codes = wanted.map(x => x.code);
+  const sameAccounts = prev?.accounts && Object.keys(prev.accounts).join() === ECOS_ACCOUNTS.map(a => a[0]).join();
+  const reuse = !sample && !refresh && prev?.status === 'ok' && sameAccounts && prev.years?.[1] === last && prev.quantiles && prev.costs
+    && Object.keys(prev.industries || {}).length === all.length;
+  let industries = {}, quantiles = {}, costs = {};
+
+  if (reuse) {
+    ({ industries, quantiles, costs } = prev);
+    log(`ECOS 업종 자료는 ${last}년까지 이미 있어 다시 받지 않음(--refresh로 강제)`);
+  } else if (sample) {
+    // The sample key returns 10 rows a call, so ask for one industry and one account at a time (the four the screens use).
+    await pool(wanted, 1, async it => {
+      const years = {};
       for (const [k, stat, account] of ECOS_ACCOUNTS.slice(0, 4)) {
-        merge(accountYears(await ecosSearch(key, stat, 'A', first, last, [it.code, 'A', account]), [[k, stat, account]]));
-        await sleep(120);
+        for (const [y, v] of Object.entries(accountYears(await ecosSearch(key, stat, 'A', first, last, [it.code, 'A', account]), [[k, stat, account]]))) Object.assign(years[y] ||= {}, v);
       }
-    } else {
-      // One call a table returns every account; keep the whitelisted ones.
-      for (const stat of [...new Set(ECOS_ACCOUNTS.map(a => a[1]))]) {
-        merge(accountYears(await ecosSearch(key, stat, 'A', first, last, [it.code, 'A']), ECOS_ACCOUNTS.filter(a => a[1] === stat)));
-        await sleep(120);
-      }
+      industries[it.code] = { label: it.label, name: splitLabel(it.label).name, years };
+    });
+  } else {
+    // One call a table returns every industry and every account (about 40,000 rows); keep the whitelisted accounts.
+    const years = Object.fromEntries(codes.map(c => [c, {}]));
+    for (const stat of [...new Set(ECOS_ACCOUNTS.map(a => a[1]))]) {
+      const by = await ecosByIndustry(key, stat, 'A', first, last, ['A'], codes);
+      for (const c of codes) for (const [y, v] of Object.entries(accountYears(by[c] || [], ECOS_ACCOUNTS.filter(a => a[1] === stat)))) Object.assign(years[c][y] ||= {}, v);
     }
-    industries[it.code] = { label: it.label, name: splitLabel(it.label).name, years };
-  });
+    for (const it of wanted) industries[it.code] = { label: it.label, name: splitLabel(it.label).name, years: years[it.code] };
 
-  // 분위수 (501Y086) — 65 industries, 기업규모 종합. 기획서 P12: 중앙값과 중간 50% 구간.
-  const quantiles = {};
-  if (!sample) {
-    const qItems = (await ecosItems(key, '501Y086')).filter(x => x.GRP_NAME === '업종코드').map(x => x.ITEM_CODE);
-    await pool(qItems, 3, async code => {
-      const years = quantileYears(await ecosSearch(key, '501Y086', 'A', first, last, [code, 'A']));
-      if (Object.keys(years).length) quantiles[code] = years;
-      await sleep(120);
-    });
+    // 분위수 (501Y086) — 65 industries, 기업규모 종합. 기획서 P12: 중앙값과 중간 50% 구간.
+    const qCodes = (await ecosItems(key, '501Y086')).filter(x => x.GRP_NAME === '업종코드').map(x => x.ITEM_CODE);
+    const qBy = await ecosByIndustry(key, '501Y086', 'A', first, last, ['A'], qCodes);
+    for (const c of qCodes) { const y = quantileYears(qBy[c] || []); if (Object.keys(y).length) quantiles[c] = y; }
+
+    // 제조원가 구성 (501Y003) — manufacturing industries only; the others come back empty.
+    const cBy = await ecosByIndustry(key, '501Y003', 'A', first, last, ['A'], codes.filter(c => c.startsWith('C')));
+    for (const c of codes) { const y = costShares(cBy[c] || []); if (Object.keys(y).length) costs[c] = y; }
   }
 
-  // 제조원가 구성 (501Y003) — manufacturing industries only; the others come back empty.
-  const costs = {};
-  if (!sample) {
-    await pool(all.filter(x => x.code.startsWith('C')), 3, async it => {
-      const years = costShares(await ecosSearch(key, '501Y003', 'A', first, last, [it.code, 'A']));
-      if (Object.keys(years).length) costs[it.code] = years;
-      await sleep(120);
-    });
-  }
-
-  // KOSPI PER (주가이익비율) — monthly for two years and annual for ten.
+  // KOSPI PER (주가이익비율) — monthly for two years and annual for ten, one call each.
   const now = new Date(), ym = d => d.getUTCFullYear() * 100 + d.getUTCMonth() + 1;
-  const end = ym(now), start = ym(new Date(Date.UTC(now.getUTCFullYear() - 2, now.getUTCMonth(), 1)));
-  const monthly = [];
-  for (let s = start; s <= end;) {
-    const y = Math.floor(s / 100), m = s % 100, e = Math.min(end, ym(new Date(Date.UTC(y, m - 1 + 9, 1))));
-    for (const r of await ecosSearch(key, '901Y014', 'M', s, e, ['1110000'])) monthly.push([r.TIME, Number(r.DATA_VALUE)]);
-    s = ym(new Date(Date.UTC(y, m - 1 + 10, 1)));
-    await sleep(120);
-  }
+  const monthly = (await ecosSearch(key, '901Y014', 'M', ym(new Date(Date.UTC(now.getUTCFullYear() - 2, now.getUTCMonth(), 1))), ym(now), ['1110000']))
+    .map(r => [r.TIME, Number(r.DATA_VALUE)]);
   const annual = (await ecosSearch(key, '901Y014', 'A', now.getUTCFullYear() - 10, now.getUTCFullYear(), ['1110000']))
     .map(r => [r.TIME, Number(r.DATA_VALUE)]);
 
@@ -320,38 +351,37 @@ async function collectEcos(key) {
 }
 
 // Rates, FX, prices and growth for discount-rate, inflation and currency defaults (기획서 01 P12, 18 2-2·2-3·R6).
-// Every series is [[period, value]]; periods are 'YYYYMM', 'YYYY' or 'YYYYMMDD'.
+// Every series is [[period, value]]; periods are 'YYYYMM', 'YYYY' or 'YYYYMMDD'. About a dozen calls: tables with several
+// series are pulled once with '?' for the series position and split here.
 async function collectMacro(key) {
   const now = new Date(), year = now.getUTCFullYear();
   const monthFrom = (year - 3) * 100 + 1, monthTo = ymOf(now);
-  const monthly = (stat, items, from = monthFrom) => ecosSearch(key, stat, 'M', from, monthTo, items).then(pairs);
-  const annual = (stat, items, n = 10) => ecosSearch(key, stat, 'A', year - n, year, items).then(pairs);
+  const one = (stat, cycle, from, to, items) => ecosSearch(key, stat, cycle, from, to, items).then(pairs);
+  const many = async (stat, cycle, from, to, codes) => {
+    const by = groupBy(await ecosSearch(key, stat, cycle, from, to, ['?']), 'ITEM_CODE1');
+    return Object.fromEntries(codes.map(c => [c, pairs(by[c] || [])]));
+  };
   const out = {};
 
-  const policy = ['722Y001', ['0101000']];
-  out.policyRate = { name: '한국은행 기준금리', unit: '연%', table: policy[0], monthly: await monthly(...policy), annual: await annual(...policy) };
+  out.policyRate = { name: '한국은행 기준금리', unit: '연%', table: '722Y001',
+    monthly: await one('722Y001', 'M', monthFrom, monthTo, ['0101000']), annual: await one('722Y001', 'A', year - 10, year, ['0101000']) };
 
   const bonds = [['gov1', '5030000', '국고채(1년)'], ['gov3', '5020000', '국고채(3년)'], ['gov5', '5040000', '국고채(5년)'], ['gov10', '5050000', '국고채(10년)'],
     ['cd91', '2010000', 'CD(91일)'], ['corpAA', '7020000', '회사채(3년, AA-)'], ['corpBBB', '7030000', '회사채(3년, BBB-)']];
-  out.marketRates = { unit: '연%', table: '721Y001', series: {} };
-  for (const [k, code, name] of bonds) {
-    out.marketRates.series[k] = { name, monthly: await monthly('721Y001', [code]), annual: await annual('721Y001', [code]) };
-    await sleep(120);
-  }
+  const codes721 = bonds.map(b => b[1]);
+  const m721 = await many('721Y001', 'M', monthFrom, monthTo, codes721), a721 = await many('721Y001', 'A', year - 10, year, codes721);
+  out.marketRates = { unit: '연%', table: '721Y001', series: Object.fromEntries(bonds.map(([k, code, name]) => [k, { name, monthly: m721[code], annual: a721[code] }])) };
+
   // Latest daily close (817Y002) for the discount-rate picker.
   const daily = [['gov3', '010200000'], ['gov10', '010210000'], ['corpAA', '010300000'], ['corpBBB', '010320000']];
+  const d817 = await many('817Y002', 'D', ymd(new Date(now.getTime() - 14 * 864e5)), ymd(now), daily.map(d => d[1]));
   out.latestRates = { unit: '연%', table: '817Y002', series: {} };
-  const from = ymd(new Date(now.getTime() - 14 * 864e5)), to = ymd(now);
-  for (const [k, code] of daily) {
-    const rows = pairs(await ecosSearch(key, '817Y002', 'D', from, to, [code]));
-    if (rows.length) { const [date, value] = rows.at(-1); out.latestRates.series[k] = { date: iso(date), value }; }
-    await sleep(120);
-  }
+  for (const [k, code] of daily) if (d817[code].length) { const [date, value] = d817[code].at(-1); out.latestRates.series[k] = { date: iso(date), value }; }
 
-  // 원/달러 환율: 월평균·연평균과 최근 영업일 값. '지금 값(최근 한 달 평균)'은 최근 30일 일별 종가의 단순평균.
+  // 원/달러 환율: 월평균·연평균과 최근 영업일 값. '지금 값(최근 한 달 평균)'은 최근 30일 일별 값의 단순평균.
   out.usdKrw = { name: '원/미국달러(매매기준율)', unit: '원', table: '731Y004 · 731Y001',
-    monthly: await monthly('731Y004', ['0000001', '0000100']), annual: await annual('731Y004', ['0000001', '0000100']) };
-  const fxDaily = pairs(await ecosSearch(key, '731Y001', 'D', ymd(new Date(now.getTime() - 35 * 864e5)), to, ['0000001']));
+    monthly: await one('731Y004', 'M', monthFrom, monthTo, ['0000001', '0000100']), annual: await one('731Y004', 'A', year - 10, year, ['0000001', '0000100']) };
+  const fxDaily = await one('731Y001', 'D', ymd(new Date(now.getTime() - 35 * 864e5)), ymd(now), ['0000001']);
   if (fxDaily.length) {
     const cut = ymd(new Date(now.getTime() - 30 * 864e5)), win = fxDaily.filter(r => r[0] > cut);
     out.usdKrw.latest = { date: iso(fxDaily.at(-1)[0]), value: fxDaily.at(-1)[1] };
@@ -359,14 +389,13 @@ async function collectMacro(key) {
   }
 
   // 소비자물가: ECOS publishes the index (2020=100). Year-over-year is computed here, not published by ECOS.
-  const cpiM = await monthly('901Y009', ['0'], (year - 4) * 100 + 1), cpiA = await annual('901Y009', ['0'], 12);
+  const cpiM = await one('901Y009', 'M', (year - 4) * 100 + 1, monthTo, ['0']), cpiA = await one('901Y009', 'A', year - 12, year, ['0']);
   out.cpi = { name: '소비자물가지수(총지수)', unit: '2020=100', table: '901Y009', basis: '전년 동기 대비 상승률은 ECOS 지수에서 계산한 값',
     indexMonthly: cpiM.slice(-37), indexAnnual: cpiA, yoyMonthly: yoy(cpiM, 12).slice(-36), yoyAnnual: yoy(cpiA, 1) };
 
   // 경제성장률(한국, 902Y015): 연간과 최근 분기.
-  const gdpA = await annual('902Y015', ['KOR'], 15);
-  const gdpQ = pairs(await ecosSearch(key, '902Y015', 'Q', `${year - 3}Q1`, `${year}Q4`, ['KOR']));
-  out.gdpGrowth = { name: '한국 경제성장률', unit: '%', table: '902Y015', annual: gdpA, quarterly: gdpQ };
+  out.gdpGrowth = { name: '한국 경제성장률', unit: '%', table: '902Y015', annual: await one('902Y015', 'A', year - 15, year, ['KOR']),
+    quarterly: await one('902Y015', 'Q', `${year - 3}Q1`, `${year}Q4`, ['KOR']) };
   return { extracted: today(), series: out };
 }
 
@@ -584,7 +613,7 @@ async function main() {
   // Without a personal key, do not replace an earlier ECOS block with a new sample pull.
   if (!wants('ecos')) { data.ecos = prev.ecos; log('ECOS 건너뜀(--only): 이전 자료 유지'); }
   else if (!process.env.ECOS_API_KEY && prev.ecos?.industryList?.length) { data.ecos = prev.ecos; log('ECOS 개인 키 없음: 이전 자료 유지'); }
-  else try { data.ecos = await collectEcos(ecosKey); log(`ECOS 업종 ${Object.keys(data.ecos.industries).length}개 · 분위수 ${Object.keys(data.ecos.quantiles || {}).length}개 · 제조원가 ${Object.keys(data.ecos.costs || {}).length}개 · 거시 ${Object.keys(data.ecos.macro?.series || {}).length}종`); }
+  else try { data.ecos = await collectEcos(ecosKey, prev.ecos, REFRESH); log(`ECOS 업종 ${Object.keys(data.ecos.industries).length}개 · 분위수 ${Object.keys(data.ecos.quantiles || {}).length}개 · 제조원가 ${Object.keys(data.ecos.costs || {}).length}개 · 거시 ${Object.keys(data.ecos.macro?.series || {}).length}종`); }
   catch (e) { log('ECOS 실패:', e.message); data.ecos = prev.ecos; }
 
   if (!wants('kosis')) { data.kosis = prev.kosis; log('KOSIS 건너뜀(--only): 이전 자료 유지'); }
@@ -614,5 +643,5 @@ async function main() {
   log(`저장: ${path.relative(process.cwd(), OUT)} (${(body.length / 1024).toFixed(0)} KB)`);
 }
 
-module.exports = { PLAN, accountYears, quantileYears, costShares, yoy, splitLabel, coverage, section, mapIndustry, unzipFirst, parseCorpCodes, amount, pickAccounts, pickEps, toRows, peerStats, ecosRows, kosisRows };
+module.exports = { collectEcos, groupBy, ecosByIndustry, ecosSearch, request, PLAN, accountYears, quantileYears, costShares, yoy, splitLabel, coverage, section, mapIndustry, unzipFirst, parseCorpCodes, amount, pickAccounts, pickEps, toRows, peerStats, ecosRows, kosisRows };
 if (require.main === module) main().catch(e => { console.error(mask(e.stack || e)); process.exit(1); });

@@ -285,3 +285,78 @@ test('저장된 공공 자료 파일의 ECOS 블록이 약속한 모양이다', 
   assert.ok(m.usdKrw.avg30.value > 0 && m.usdKrw.avg30.days >= 10);
   assert.ok(m.cpi.yoyAnnual.length >= 8);
 });
+
+// ---- 효율적인 ECOS 수집: 일괄 요청, 쪽 나누기, 업종별 대체, 캐시, 차단 시 중단 (가짜 서버, 실제 요청 없음) ----
+// 마지막 시험이 ECOS 차단 상태(모듈 전체에 남음)를 만들므로 이 묶음은 파일 맨 끝에 둔다.
+
+const os = require('node:os');
+const fs = require('node:fs');
+process.env.ECOS_GAP_MS = '0';
+const search = rows => ({ StatisticSearch: { list_total_count: rows.length, row: rows } });
+function fakeServer(handler) {
+  const calls = [];
+  global.fetch = async url => { calls.push(String(url)); return { ok: true, json: async () => handler(String(url), calls.length) }; };
+  return calls;
+}
+const row = (code, acc, t, v) => ({ ITEM_CODE1: code, ITEM_CODE2: 'A', ITEM_CODE3: acc, TIME: t, DATA_VALUE: String(v) });
+
+test('전 업종을 한 번 요청해서 업종별로 나눈다', async () => {
+  const calls = fakeServer(() => search([row('C26', '611', '2025', 14.03), row('J63', '611', '2025', 8.1), row('C26', '610', '2025', 11)]));
+  const by = await P.ecosByIndustry('k', '501Y006', 'A', 2021, 2025, ['A'], ['C26', 'J63']);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /501Y006\/A\/2021\/2025\/\?\/A$/);
+  assert.deepEqual(Object.keys(by).sort(), ['C26', 'J63']);
+  assert.equal(by.C26.length, 2);
+});
+
+test('서버가 한 번에 주는 건수가 적으면 이어서 요청해 모두 모은다', async () => {
+  const all = Array.from({ length: 5 }, (_, i) => row('C' + i, '611', '2025', i));
+  const calls = fakeServer(url => {
+    const [, s, e] = url.match(/\/kr\/(\d+)\/(\d+)\//).map(Number);
+    return { StatisticSearch: { list_total_count: all.length, row: all.slice(s - 1, Math.min(e, s - 1 + 2)) } }; // 서버는 2건만 준다
+  });
+  const rows = await P.ecosSearch('k', '501Y006', 'A', 2025, 2025, ['?', 'A', '611']);
+  assert.equal(rows.length, 5);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(rows.map(r => r.DATA_VALUE), ['0', '1', '2', '3', '4']);
+});
+
+test('일괄 요청에 자료가 없으면 업종별 요청으로 바꾼다', async () => {
+  const calls = fakeServer(url => url.includes('/?/') ? { RESULT: { CODE: 'INFO-200', MESSAGE: '해당하는 데이터가 없습니다.' } } : search([row(url.split('/').at(-2), '611', '2025', 1)]));
+  const by = await P.ecosByIndustry('k', '501Y006', 'A', 2025, 2025, ['A'], ['C26', 'J63']);
+  assert.equal(calls.length, 3); // 일괄 1번 + 업종 2번
+  assert.deepEqual(Object.keys(by), ['C26', 'J63']);
+  assert.equal(by.J63[0].ITEM_CODE1, 'J63');
+});
+
+test('큰 범위를 거부하면 1,000건씩 다시 요청한다', async () => {
+  const calls = fakeServer(url => /\/kr\/1\/100000\//.test(url) ? { RESULT: { CODE: 'ERROR-100', MESSAGE: '요청 건수 오류' } } : search([row('C26', '611', '2025', 1)]));
+  const rows = await P.ecosSearch('k', '501Y006', 'A', 2025, 2025, ['C26', 'A', '611']);
+  assert.equal(rows.length, 1);
+  assert.match(calls[1], /\/kr\/1\/1000\//);
+});
+
+test('캐시: 같은 요청은 다시 보내지 않고, 실패·빈 응답은 저장하지 않는다', async () => {
+  const dir = fs.mkdtempSync(join(os.tmpdir(), 'ecos-cache-'));
+  process.env.ECOS_CACHE_DIR = dir;
+  try {
+    const calls = fakeServer(url => url.includes('/EMPTY/') ? { RESULT: { CODE: 'INFO-200', MESSAGE: '없음' } } : search([row('C26', '611', '2025', 14.03)]));
+    await P.request('https://ecos.bok.or.kr/api/StatisticSearch/k/json/kr/1/5/501Y006/A/2025/2025/C26/A/611/');
+    const again = await P.request('https://ecos.bok.or.kr/api/StatisticSearch/k/json/kr/1/5/501Y006/A/2025/2025/C26/A/611/');
+    assert.equal(calls.length, 1);
+    assert.equal(again.StatisticSearch.row[0].DATA_VALUE, '14.03');
+    await P.request('https://ecos.bok.or.kr/api/StatisticSearch/k/json/kr/1/5/EMPTY/A/2025/2025/');
+    await P.request('https://ecos.bok.or.kr/api/StatisticSearch/k/json/kr/1/5/EMPTY/A/2025/2025/');
+    assert.equal(calls.length, 3); // 빈 응답은 저장되지 않아 다시 요청한다
+    assert.equal(fs.readdirSync(dir).length, 1);
+    for (const f of fs.readdirSync(dir)) assert.ok(!fs.readFileSync(join(dir, f), 'utf8').includes('/k/json')); // 주소(키 포함)를 저장하지 않는다
+  } finally { delete process.env.ECOS_CACHE_DIR; fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('과다 호출(ERROR-602)이 오면 이후 요청을 보내지 않고 바로 멈춘다', async () => {
+  const calls = fakeServer(() => ({ RESULT: { CODE: 'ERROR-602', MESSAGE: '과도한 OpenAPI호출 (3분간 300회 이상)로 이용이 제한되었습니다. 30분 후 이용해주시기 바랍니다.' } }));
+  await assert.rejects(P.ecosSearch('k', '501Y006', 'A', 2025, 2025, ['?', 'A']), /ERROR-602/);
+  const n = calls.length;
+  await assert.rejects(P.ecosSearch('k', '501Y005', 'A', 2025, 2025, ['?', 'A']), /ERROR-602/);
+  assert.equal(calls.length, n); // 두 번째는 요청 없이 실패
+});
