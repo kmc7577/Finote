@@ -12,6 +12,8 @@ function pubCompanies(){
  if(pubCache)return pubCache;
  const d=PUB.dart;
  pubCache=d?.status==='ok'&&Array.isArray(d.companies)?d.companies.map(([code,name,market,ksic,ecos,eps,fs,rcept,rows])=>({id:'d'+code,name,code,market,ksic,ecos,ecosBy:ecos?'dart':'',eps:Number.isFinite(eps)?eps:null,rows,industry:industryName(ecos)||'업종 미분류',dart:{fs,rcept,year:d.year,extracted:d.extracted}})).filter(c=>validateRows(c.rows)):[];
+ // Newest quarterly filing and the base-year estimate, as for the built-in companies (scripts/collect-latest.cjs).
+ if(typeof FinoteLatest==='object'&&FinoteLatest)FinoteLatest.attach(pubCache);
  return pubCache;
 }
 // Industry chosen by the user first, then DART's 업종코드 mapping or Finote's choice for built-ins.

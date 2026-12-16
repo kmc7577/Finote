@@ -7,7 +7,8 @@ const FinoteLatest=(()=>{
  const data=typeof FinoteLatestData!=='undefined'?FinoteLatestData:null;
  const keys=['sales','op','net'];
  const ok=n=>Number.isFinite(n);
- const info=c=>c&&!c.custom&&!c.demo?data?.companies?.[c.id]||null:null;
+ // Built-in companies under companies, DART-listed KOSPI companies (ids 'd'+종목코드) under market.
+ const info=c=>c&&!c.custom&&!c.demo?data?.companies?.[c.id]||data?.market?.companies?.[c.id]||null:null;
  const period=x=>x.quarter===4?x.year+'년 연간':x.year+'년 '+(x.quarter===1?'1분기':'1~'+x.quarter+'분기');
  const link=rcept=>'https://dart.fss.or.kr/dsaf001/main.do?rcpNo='+encodeURIComponent(rcept);
  // A filed 사업보고서 newer than the rows becomes a row. Older or equal years are never rewritten.

@@ -1,8 +1,10 @@
 # Finote 공시 자료 갱신
 #
 # 매일 아침 다트의 새 정기보고서·잠정실적을 확인하고, 바뀐 자료가 있으면 검산을 통과한 뒤
-# 새 브랜치에 커밋하고 main으로 향하는 PR을 만든다. main에 직접 쓰지 않는다. 병합은 사람이 한다.
-# 한국은행·KOSIS를 포함한 공공 자료 전체는 매월 2일과 수동 실행 때만 받는다.
+# main으로 향하는 자료 갱신 PR에 올린다. main에 직접 쓰지 않는다. 병합은 사람이 한다.
+# 대상은 기본 3사와, 공공 자료(public-data.js)에 다트 상장사 목록이 들어온 뒤로는 코스피 상장사 전체다.
+# 아직 병합하지 않은 자료 갱신 PR이 열려 있으면 새 PR을 만들지 않고 그 PR에 커밋을 더한다(강제 푸시 없음).
+# 한국은행·KOSIS·다트 상장사 목록을 포함한 공공 자료 전체는 매월 2일과 수동 실행 때만 받는다.
 #
 # 필요한 설정 (저장소 Settings):
 #   Secrets and variables → Actions: DART_API_KEY, ECOS_API_KEY, KOSIS_API_KEY
@@ -34,7 +36,8 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 매월 공공 자료 전체(다트 상장사 수천 건 호출)가 가장 오래 걸린다.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -42,7 +45,22 @@ jobs:
         with:
           node-version: 22
 
-      - name: 다트 최신 정기보고서와 잠정실적
+      - name: 열린 자료 갱신 PR 확인
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq '[.[] | select(.head.repo.full_name == env.GITHUB_REPOSITORY and (.head.ref | startswith("data/update-")))][0].head.ref // ""')
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          if [ -n "$branch" ]; then
+            git fetch --no-tags --depth=1 origin "+refs/heads/$branch:refs/remotes/origin/$branch"
+            # 최신 공시 자료만 열린 PR에서 이어받는다. 나머지 자료는 main 것을 쓴다.
+            git checkout "origin/$branch" -- dist/data/latest-data.js
+            echo "열린 PR($branch)의 최신 공시 자료에서 이어서 받아요."
+          fi
+
+      - name: 다트 최신 정기보고서와 잠정실적 (기본 3사, 코스피 상장사)
         env:
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
         run: node scripts/collect-latest.cjs
@@ -70,21 +88,35 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         run: |
           node --test tests/latest.test.cjs tests/samsung.test.cjs tests/questions.test.cjs \
-            tests/public-data.test.cjs tests/ecos-use.test.cjs tests/backup.test.cjs tests/cross-mode.test.cjs
+            tests/latest-market.test.cjs tests/public-data.test.cjs tests/ecos-use.test.cjs tests/backup.test.cjs tests/cross-mode.test.cjs
           node tests/finance.test.cjs
 
-      - name: 새 브랜치와 PR
+      - name: 자료 갱신 PR (열린 PR이 있으면 커밋만 더함)
         if: steps.diff.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          OPEN: ${{ steps.pr.outputs.branch }}
         run: |
-          branch="data/update-$(date -u +%Y%m%d)-${GITHUB_RUN_ID}"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git switch -c "$branch"
-          git add dist/data
-          git commit -m "공시 자료 갱신 $(date -u +%F)" -m "scripts/collect-latest.cjs 자동 실행. 검산 통과."
-          git push origin "$branch"
-          gh pr create --base main --head "$branch" \
-            --title "공시 자료 갱신 $(date -u +%F)" \
-            --body "GitHub Actions가 다트에서 받은 새 자료예요. 검산(tests)을 통과했어요. dist/data의 변경만 들어 있어요. 숫자를 확인한 뒤 병합해 주세요. 이전에 열린 자료 갱신 PR이 있으면 이 PR이 더 최신이에요."
+          day=$(date -u +%F)
+          if [ -n "$OPEN" ]; then
+            tmp=$(mktemp -d)
+            cp -R dist/data/. "$tmp/"
+            git checkout -f -B "$OPEN" "origin/$OPEN"
+            cp -R "$tmp/." dist/data/
+            git add dist/data
+            if git diff --cached --quiet; then echo "열린 PR과 같은 자료예요."; exit 0; fi
+            git commit -m "공시 자료 갱신 $day" -m "scripts/collect-latest.cjs 자동 실행. 검산 통과."
+            git push origin "HEAD:refs/heads/$OPEN"
+            echo "열린 PR($OPEN)에 커밋을 더했어요."
+          else
+            branch="data/update-$(date -u +%Y%m%d)-${GITHUB_RUN_ID}"
+            git switch -c "$branch"
+            git add dist/data
+            git commit -m "공시 자료 갱신 $day" -m "scripts/collect-latest.cjs 자동 실행. 검산 통과."
+            git push origin "$branch"
+            gh pr create --base main --head "$branch" \
+              --title "공시 자료 갱신 ($day부터)" \
+              --body "GitHub Actions가 다트에서 받은 새 자료예요. 검산(tests)을 통과했어요. dist/data의 변경만 들어 있어요. 병합하기 전까지는 다음 실행들이 새 PR을 만들지 않고 이 PR에 커밋을 더해요. 숫자를 확인한 뒤 병합해 주세요."
+          fi

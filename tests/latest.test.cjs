@@ -55,17 +55,26 @@ test('수집기 · 아직 끝나지 않은 기간은 묻지 않고 최신 보고
  assert.deepEqual(list.slice(0,5),[[2026,'11011'],[2026,'11014'],[2026,'11012'],[2026,'11013'],[2025,'11011']]);
 });
 
-test('2026년 3분기까지 공시된 세 회사 · 추정 = 누적 + 3분기 한 번 더, 연간 행은 그대로',()=>{
+// The collected file changes with every new filing (GitHub Actions runs these tests on it), so the
+// rule is checked on whatever it holds and the 2026-11-16 figures only while that report is the newest.
+test('수집 파일의 세 회사 · 추정 = 누적 + 마지막 분기 × 남은 분기 수, 연간 행은 그대로',()=>{
  const {companies,FinoteLatest:L}=load();
  for(const id of ['ss','sk','nv']){
-  const c=companies.find(x=>x.id===id),i=L.info(c).latest;
-  assert.equal(c.rows.at(-1)[0],2025);
-  assert.equal(c.estimate.year,2026);assert.equal(c.estimate.rest,1);
-  for(const [k,n] of [['sales',1],['op',2],['net',3]])close(c.estimate.row[n],i.cum[k]+i.last[k]);
-  assert.match(c.estimate.rule,/1~3분기 실적에 남은 1개 분기를 3분기와 같다고/);
+  const c=companies.find(x=>x.id===id),i=L.info(c).latest,last=c.rows.at(-1)[0];
+  if(i.quarter===4||i.year!==last+1){assert.equal(c.estimate,undefined);continue}
+  const rest=4-i.quarter;
+  assert.equal(c.estimate.year,i.year);assert.equal(c.estimate.rest,rest);
+  for(const [k,n] of [['sales',1],['op',2],['net',3]])close(c.estimate.row[n],i.cum[k]+i.last[k]*rest);
+  assert.match(c.estimate.rule,new RegExp(`남은 ${rest}개 분기를 ${i.quarter}분기와 같다고`));
   assert.deepEqual(L.base(c),c.estimate.row);
  }
+});
+test('2026년 3분기보고서 기준 삼성전자 값 (그 보고서가 최신일 때)',()=>{
+ const {companies,FinoteLatest:L}=load();
  const ss=companies.find(x=>x.id==='ss');
+ if(L.info(ss).latest.rcept!=='20261116001482')return;
+ assert.equal(ss.rows.at(-1)[0],2025);
+ assert.match(ss.estimate.rule,/1~3분기 실적에 남은 1개 분기를 3분기와 같다고/);
  close(ss.estimate.row[1],6958793.32);close(ss.estimate.row[2],3616061.73);
  const demo=companies.find(x=>x.id==='demo');
  assert.equal(demo.estimate,undefined);assert.equal(L.summary(demo),null);
