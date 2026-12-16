@@ -45,13 +45,13 @@ DART_API_KEY=… ECOS_API_KEY=… KOSIS_API_KEY=… node scripts/collect-public-
 | `industryList` | 업종코드와 이름 129개 (제11차 한국표준산업분류) | P12 업종 후보 |
 | `industries[업종].years[연도]` | 아래 16개 지표 | P12 비교선 |
 | `quantiles[업종][연도][지표]` | `[1분위, 중위수, 3분위]` — 65개 업종, 지표는 sales·opm·npm·debt·cover·borrow | 01 P12 · 02 P1-10 ‘중앙값과 중간 50% 구간’ |
-| `costs[업종][연도]` | `material`·`labor`·`overhead`·`depreciation`: 당기총제조비용 대비 % (제조업 C로 시작하는 업종만) | 18 2-5 ‘업종 평균 구성’ |
+| `costs[업종][연도]` | `material`·`labor`·`overhead`·`depreciation`: 당기총제조비용 대비 % (제조원가명세서를 내는 업종만. 제조업 C 계열 외에 전산업·광업 등 66개 업종에도 있으나 비제조 업종의 구성은 제조업 평균으로 쓰지 않는다) | 18 2-5 ‘업종 평균 구성’ |
 | `macro.series.policyRate` | 한국은행 기준금리: `monthly`(최근 3년+), `annual` | 02 할인율 재료 |
 | `macro.series.marketRates.series` | 국고채 1·3·5·10년, CD 91일, 회사채 3년 AA-·BBB-: `monthly`, `annual` | 02 ‘국고채 금리(ECOS)’, 18 V2·N2 |
 | `macro.series.latestRates.series` | 국고채 3·10년, 회사채 AA-·BBB-의 가장 최근 일별 값 `{date, value}` | 할인율 도움말 |
 | `macro.series.usdKrw` | 원/달러 매매기준율: `monthly`·`annual` 평균, `latest`, `avg30`(최근 30일 일별 값의 단순평균, 일수 포함) | 18 R6 · 2-2 환율은 ‘지금 값(최근 한 달 평균)’ |
 | `macro.series.cpi` | 소비자물가지수(2020=100): `indexMonthly`, `indexAnnual`, **계산한** 전년 동기 대비 `yoyMonthly`·`yoyAnnual` | 18 2-3 · 7장 ‘물가를 뺀 과거 변화’ |
-| `macro.series.gdpGrowth` | 한국 경제성장률 `annual`, `quarterly` | 장기 성장 참고 |
+| `macro.series.gdpGrowth` | 한국 경제성장률 `annual`, `quarterly` (분기는 전기 대비로 보이나 미확인, `basis` 참고) | 장기 성장 참고 |
 | `accounts` | 지표 키 → 통계표·계정코드·이름 | |
 
 `industries[업종].years[연도]` 지표 키: `sales` 매출액증가율(501Y005·506), `assets` 총자산증가율(501), `equity` 자기자본증가율(505), `opm` 매출액영업이익률(501Y006·611), `npm` 매출액순이익률(610), `roe` 자기자본순이익률(606), `roa` 총자산순이익률(602), `ebitda` EBITDA대매출액(6204), `rnd` 연구개발비대매출액(615), `labor` 인건비대매출액(616), `rate` 차입금평균이자율(623), `cover` 이자보상비율(627), `payout` 배당성향(631), `eqr` 자기자본비율(501Y007·701), `debt` 부채비율(707), `borrow` 차입금의존도(710). 앞의 네 개(`sales`·`opm`·`npm`·`roe`)만 지금 화면이 읽는다.

@@ -394,7 +394,8 @@ async function collectMacro(key) {
     indexMonthly: cpiM.slice(-37), indexAnnual: cpiA, yoyMonthly: yoy(cpiM, 12).slice(-36), yoyAnnual: yoy(cpiA, 1) };
 
   // 경제성장률(한국, 902Y015): 연간과 최근 분기.
-  out.gdpGrowth = { name: '한국 경제성장률', unit: '%', table: '902Y015', annual: await one('902Y015', 'A', year - 15, year, ['KOR']),
+  out.gdpGrowth = { name: '한국 경제성장률', unit: '%', table: '902Y015',
+    basis: '분기 값은 크기로 보아 전기 대비로 보이나 통계표 주석으로 확인하지 않았어요. 연간 값과 같은 기준으로 비교하지 마세요.', annual: await one('902Y015', 'A', year - 15, year, ['KOR']),
     quarterly: await one('902Y015', 'Q', `${year - 3}Q1`, `${year}Q4`, ['KOR']) };
   return { extracted: today(), series: out };
 }
