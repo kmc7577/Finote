@@ -24,4 +24,4 @@
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-브라우저에서 http://127.0.0.1:8000 을 엽니다. 최신 공시 자료(`dist/data/latest-data.js`)는 `DART_API_KEY`가 있을 때 `node scripts/collect-latest.cjs`로 갱신합니다. 자동 갱신과 2026년 추정 기준은 [docs/latest-data.md](docs/latest-data.md)에 있습니다. 기본 검산은 Node.js 20 이상에서 `node tests/finance.test.cjs`로 실행합니다.
+브라우저에서 http://127.0.0.1:8000 을 엽니다. 최신 공시 자료(`dist/data/latest-data.js`)는 `DART_API_KEY`가 있을 때 `node scripts/collect-latest.cjs`로 갱신합니다. 자동 갱신과 2026년 추정 기준은 [docs/latest-data.md](docs/latest-data.md)에, 한국은행 ECOS 자료를 화면에 쓰는 방식은 [docs/ecos-use.md](docs/ecos-use.md)에 있습니다. 기본 검산은 Node.js 20 이상에서 `node tests/finance.test.cjs`로 실행합니다.

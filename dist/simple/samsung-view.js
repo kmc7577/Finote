@@ -5,6 +5,8 @@ const samsungFlow=(()=>{
  const ss=companies.find(c=>c.id==='ss'),f=S.sample(ss);
  // Base year and the next year asked about. B is the filing the base comes from.
  const B=S.basis,base=B.label,next=B.year+1,infl=S.inflation,wageText=(+S.wage.toFixed(1))+'%';
+ // 한국은행 ECOS 참고 문구(public.js). 계산에는 쓰지 않고, 자료가 없으면 빈 문자열.
+ const ref=(name,...a)=>typeof globalThis[name]==='function'?' '+globalThis[name](...a):'';
  // A filing newer than the base (collected by latest.js) is named, never applied silently.
  function newer(){
   const i=typeof FinoteLatest!=='undefined'?FinoteLatest.info(ss):null;
@@ -28,16 +30,16 @@ const samsungFlow=(()=>{
  const method={PER:'이익으로 보기 · PER',PBR:'순자산으로 보기 · PBR',RIM:'순자산과 내년 이익 · RIM',directPER:'직접 정한 PER',directPBR:'직접 정한 PBR'};
  const kinds={manual:'직접 입력',proposal:'앱 제안 선택',same:'내 판단',unsure:'판단 유보',skip:'건너뜀 · 정하지 않음'};
  const explain=d=>({
-  sales:['내년 삼성전자 매출은 어떻게 될 것 같나요?',`반도체와 스마트폰, TV, 가전을 모두 합친 회사 전체 매출을 생각해 주세요. ${base} 매출은 ${krw(f.sales)}이에요. ${next}년 물가 전망은 ${infl}%지만 매출에 자동으로 더하지 않아요.`],
+  sales:['내년 삼성전자 매출은 어떻게 될 것 같나요?',`반도체와 스마트폰, TV, 가전을 모두 합친 회사 전체 매출을 생각해 주세요. ${base} 매출은 ${krw(f.sales)}이에요. ${next}년 물가 전망은 ${infl}%지만 매출에 자동으로 더하지 않아요.${ref('fxNote',B.year)}`],
   driver:[`매출이 ${(d.answers.sales?.value??0)>0?'늘어나는':'줄어드는'} 건 주로 무엇 때문일까요?`,'제품 가격 때문인지, 팔리는 개수 때문인지에 따라 재료비가 달라져요. 개수가 달라지면 재료비도 함께 달라지고, 가격만 달라지면 재료비는 그대로예요. 잘 모르겠으면 반반으로 계산해요.'],
   price:['같은 제품 하나를 팔 때 받는 돈은 어떻게 달라질까요?',`반도체와 스마트폰 등을 함께 생각해 주세요. ${next}년 물가 전망은 ${infl}%예요. 판매 가격에 자동으로 더하지 않아요.`],
   volume:['그 가격이면 판매량은 어떻게 달라질까요?','같은 제품을 몇 개나 팔 수 있을지 생각해 보세요.'],
   total:['가격과 판매량을 합치면 전체 매출은 어떻게 될까요?','가격 변화는 유지하고 나머지를 판매량에 반영해요. 모르면 두 답의 변화를 곱해요.'],
   material:['제품 하나에 들어가는 재료값은 어떻게 달라질까요?','판매량에 따라 달라지는 재료비는 따로 계산해요. 공장 인건비와 설비 비용은 다시 곱하지 않아요.'],
   rd:['새 기술과 제품 개발에 쓰는 돈은 어떻게 될까요?',`${base} 연구개발비는 ${krw(f.rd)}이에요. 회사 전체의 1년 예산을 생각해 보세요.`],
-  other:['그 밖의 비용은 물가보다 더 늘까요, 덜 늘까요?',`급여와 광고비, 연구개발비, 감가상각·상각비를 뺀 연간 비용이에요. ${base} ${krw(f.other)}이에요.`],
-  g:['앞으로 10년 넘게 이익은 매년 얼마나 달라질까요?',`장기 물가 목표 2%와 비교해 보세요. ${next}년 한 해의 성장률과는 달라요.`],
-  r:['삼성전자에 투자하면 1년에 최소 몇 %를 벌고 싶나요?','정하지 않아도 실적과 리포트는 남길 수 있어요. 직접 정한 배수에는 이 값이 필요 없어요.'],
+  other:['그 밖의 비용은 물가보다 더 늘까요, 덜 늘까요?',`급여와 광고비, 연구개발비, 감가상각·상각비를 뺀 연간 비용이에요. ${base} ${krw(f.other)}이에요. ${next}년 물가 전망은 ${infl}%(한국은행 2026-11-26)예요.${ref('cpiNote')}`],
+  g:['앞으로 10년 넘게 이익은 매년 얼마나 달라질까요?',`장기 물가 목표 2%와 비교해 보세요. ${next}년 한 해의 성장률과는 달라요.${ref('gdpNote')}`],
+  r:['삼성전자에 투자하면 1년에 최소 몇 %를 벌고 싶나요?','정하지 않아도 실적과 리포트는 남길 수 있어요. 직접 정한 배수에는 이 값이 필요 없어요.'+ref('rateNote')],
   roe:['자본 100원으로 해마다 얼마를 벌 수 있을까요?',`최근 3개 연도의 수익률을 낮은 순서로 놓으면 가운데 값은 100원당 ${nf(f.roe,2)}원이에요.`],
   per:['한 주당 이익의 몇 배로 볼까요?','직접 정한 배수를 선택한 이익에 곱해요.'],
   pbr:['한 주당 순자산의 몇 배로 볼까요?','보통주에 배분할 순자산이 확인되기 전까지 값은 보류해요.']

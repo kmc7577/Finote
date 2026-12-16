@@ -17,11 +17,13 @@ const questionView=(()=>{
   nv:'광고뿐 아니라 쇼핑과 콘텐츠 등 다른 사업까지 합친 회사 전체 매출을 생각해 보세요.',
   generic:'상품 가격이 오르거나 더 많이 팔리면 매출이 늘어요. 둘을 합친 회사 전체 매출을 생각해 보세요.'
  };
+ // 해외 매출 비중이 큰 기본 기업. 매출 질문에 환율 참고(한국은행 ECOS)를 붙인다.
+ const exporters=['ss','sk'];
  function prompts(c,a){
   const p=profile[c.id]||profile.generic;
   const rise=+a.price>0;
   return {
-   sales:['내년 '+c.name+' 매출은 어떻게 될 것 같나요?',salesHelp[c.id]||salesHelp.generic],
+   sales:['내년 '+c.name+' 매출은 어떻게 될 것 같나요?',(salesHelp[c.id]||salesHelp.generic)+(exporters.includes(c.id)&&typeof fxNote==='function'?' '+fxNote(Q.baseRow(c)[0]):'')],
    price:[p[0],p[1]],
    volume:[rise?(c.id==='nv'?'광고 단가가 오르면 유료 광고 건수는 어떻게 될까요?':'그 가격이면 판매량은 어떻게 달라질까요?'):p[2],p[3]],
    total:['모두 합치면 회사 전체 매출은 어떻게 달라질까요?',c.id==='nv'?'광고 외에 쇼핑, 콘텐츠 등 다른 사업도 포함해요.':'가격과 수량을 함께 생각해 보세요.'],
@@ -81,7 +83,7 @@ const questionView=(()=>{
   const [question,help]=prompts(c,d.answers)[m.at];
   const chosen=v=>trigger('pick',`<span>${labels[v]}</span>${a===v?icon('check',19):''}`,v==='unsure'?'q-unsure':'q-choice',v,`aria-pressed="${a===v}"`);
   return `<div class="q-step">${i+1}번째 질문 <span>·</span> ${names(c)[m.at]}</div>
-  <h1 id="q-title" tabindex="-1">${question}</h1><p class="q-help">${help}</p>${m.at==='sales'||m.at==='price'?baseLine(c):''}
+  <h1 id="q-title" tabindex="-1">${question}</h1><p class="q-help">${help}</p>${m.at==='sales'||m.at==='price'?baseLine(c):''}${m.at==='cost'&&typeof costNote==='function'?costNote(c):''}
   <div class="q-choices" role="group" aria-labelledby="q-title">${Q.choices.map(chosen).join('')}</div>
   ${note(c,d,m)}
   <div class="q-footer">${i?trigger('back','이전','btn'):button('page','기업 분석','','','data-value="0"')}

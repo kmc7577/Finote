@@ -191,7 +191,7 @@ function methodCard(c,s,v){
 function theoryPopup(c,s){
  popup('이론 PER 계산',`<form id="theory"><p class="caption">시장 배수가 없거나 비교기업이 적을 때 기준선으로 써요. 회사가 자본으로 버는 수익률(ROE), 기대 성장률(g), 내가 요구하는 수익률(r)로 계산해요.</p>
  <div class="quickFields three">${field('ROE (%)','roe','10','','inputmode="decimal"')}${field('요구수익률 r (%)','r','9','','inputmode="decimal"')}${field('성장률 g (%)','g','3','','inputmode="decimal"')}</div>
- <p class="caption">예시 값이에요. r은 무위험이자율 + 베타 × 주식위험프리미엄으로 정해요.</p>${industryRoe(c)}
+ <p class="caption">예시 값이에요. r은 무위험이자율 + 베타 × 주식위험프리미엄으로 정해요.</p>${typeof rateRef==='function'?rateRef():''}${industryRoe(c)}
  <div id="theoryout" class="math" role="status"></div>
  <div class="submitrow">${button('close','닫기')}<button class="btn primary" id="usetheory">적용 PER로 쓰기</button></div></form>`);
  const form=$('#theory');let res=null;

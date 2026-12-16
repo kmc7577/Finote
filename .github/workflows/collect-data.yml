@@ -70,7 +70,7 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         run: |
           node --test tests/latest.test.cjs tests/samsung.test.cjs tests/questions.test.cjs \
-            tests/public-data.test.cjs tests/backup.test.cjs tests/cross-mode.test.cjs
+            tests/public-data.test.cjs tests/ecos-use.test.cjs tests/backup.test.cjs tests/cross-mode.test.cjs
           node tests/finance.test.cjs
 
       - name: 새 브랜치와 PR

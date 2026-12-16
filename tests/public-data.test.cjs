@@ -200,3 +200,311 @@ test('회사 업종을 한국거래소 산업별 배수에 대응하고 0배 PER
   ctx.state.ind = { g: 'J63' }; // 내가 고른 업종이 DART 업종코드보다 우선
   assert.match(line({ id: 'g', market: 'KOSDAQ', ksic: '264', ecos: 'C264' }), /IT 서비스/);
 });
+
+// ---- ECOS 확장 수집 (기업경영분석 전체 지표, 분위수, 제조원가 구성, 거시 지표, 기획서 기재값) ----
+
+test('ECOS 업종 행에서 필요한 계정만 연도별로 모으고 빈 값은 0으로 바꾸지 않는다', () => {
+  const rows = [
+    { ITEM_CODE3: '611', TIME: '2025', DATA_VALUE: '14.03' },
+    { ITEM_CODE3: '611', TIME: '2024', DATA_VALUE: '-0.6' }, // 음수 유지
+    { ITEM_CODE3: '610', TIME: '2025', DATA_VALUE: '0' }, // 0 유지
+    { ITEM_CODE3: '606', TIME: '2025', DATA_VALUE: '' }, // 빈 값은 뺀다
+    { ITEM_CODE3: '606', TIME: '2024', DATA_VALUE: '-' }, // 숫자가 아닌 값도 뺀다
+    { ITEM_CODE3: '999', TIME: '2025', DATA_VALUE: '5' }, // 목록에 없는 계정
+  ];
+  const years = P.accountYears(rows, [['opm', '501Y006', '611'], ['npm', '501Y006', '610'], ['roe', '501Y006', '606']]);
+  assert.deepEqual(years, { 2025: { opm: 14.03, npm: 0 }, 2024: { opm: -0.6 } });
+});
+
+test('분위수는 1분위·중위수·3분위가 모두 있을 때만 [q1, 중위수, q3]로 저장한다', () => {
+  const q = (acc, code, t, v) => ({ ITEM_CODE3: acc, ITEM_CODE4: code, TIME: t, DATA_VALUE: String(v) });
+  const years = P.quantileYears([
+    q('611', 'A0000', '2025', 9), // 평균값은 쓰지 않는다
+    q('611', 'A1000', '2025', 1.5), q('611', 'A2000', '2025', 4.2), q('611', 'A3000', '2025', 8.8),
+    q('506', 'A1000', '2025', -3), q('506', 'A2000', '2025', 2), // 3분위 없음 → 제외
+    q('707', 'A3000', '2024', 210), q('707', 'A1000', '2024', 40), q('707', 'A2000', '2024', 95), // 순서가 달라도 같은 자리
+  ]);
+  assert.deepEqual(years, { 2025: { opm: [1.5, 4.2, 8.8] }, 2024: { debt: [40, 95, 210] } });
+});
+
+test('제조원가 구성은 당기총제조비용 대비 %이고 재료비·노무비·경비 합이 100이다', () => {
+  const r = (code, v) => ({ ITEM_CODE3: code, TIME: '2025', DATA_VALUE: String(v) });
+  const shares = P.costShares([r('310000', 1000), r('311000', 440), r('312000', 100), r('313000', 460), r('313040', 80)]);
+  assert.deepEqual(shares, { 2025: { material: 44, labor: 10, overhead: 46, depreciation: 8 } });
+  const { material, labor, overhead } = shares[2025];
+  assert.equal(material + labor + overhead, 100);
+  assert.deepEqual(P.costShares([r('310000', 0), r('311000', 1), r('312000', 1), r('313000', 1)]), {}); // 총액 0
+  assert.deepEqual(P.costShares([r('310000', 100), r('311000', 60)]), {}); // 노무비·경비 누락
+});
+
+test('물가지수에서 전년 동기 대비를 계산한다 (월별은 12개월, 연간은 1년 전)', () => {
+  assert.deepEqual(P.yoy([['2024', 114.18], ['2025', 116.61]], 1), [['2025', 2.13]]); // 한국은행 2025년 연간 2.1%
+  const periods = ['202501', '202502', '202503', '202504', '202505', '202506', '202507', '202508', '202509', '202510', '202511', '202512', '202601', '202602'];
+  const monthly = periods.map((t, i) => [t, i < 12 ? 100 : i === 12 ? 110 : 121]);
+  assert.deepEqual(P.yoy(monthly, 12), [['202601', 10], ['202602', 21]]);
+  assert.deepEqual(P.yoy([['2024', 100]], 1), []); // 비교 기간이 없으면 만들지 않는다
+  assert.deepEqual(P.yoy([['2024', 0], ['2025', 5]], 1), []); // 기준이 0이면 계산하지 않는다
+});
+
+test('기획서 기재값: 물가 전망, 급여 기본값, 이론 PER 예시가 서로 맞는다', () => {
+  const { inflationOutlook: o, wageDefault: w, theoreticalPer: t } = P.PLAN;
+  assert.deepEqual(o.cpi, { 2026: 2.7, 2027: 2.4, 2028: 2.1 });
+  assert.equal(o.target.value, 2);
+  // 급여 기본값 = 내년 물가 + 최근 3년 실질임금 상승분의 가운데 값. 2027년 2.4 + 0.6 = 3.0
+  const real = [2023, 2024, 2025].map(y => +(w.inputs.wageGrowth[y] - w.inputs.cpiActual[y]).toFixed(1)).sort((a, b) => a - b);
+  assert.deepEqual(real, [-0.8, 0.6, 0.8]);
+  assert.equal(+(o.cpi[2027] + real[1]).toFixed(1), w.value);
+  assert.equal(w.inputs.cpi, o.cpi[2027]);
+  // 이론 선행 PER (1 − g/ROE) ÷ (r − g): ROE 10%, r 9%, g 3% → 약 11.67배
+  const { roe, r, g, per } = t.example;
+  assert.ok(Math.abs((1 - g / roe) / ((r - g) / 100) / 100 * 100 - per) < 0.01);
+  assert.ok(Object.values(P.PLAN).filter(v => v && typeof v === 'object' && 'verified' in v).every(v => v.verified === false)); // 원문 대조 전
+});
+
+test('저장된 공공 자료 파일의 ECOS 블록이 약속한 모양이다', () => {
+  const text = readFileSync(join(__dirname, '..', 'dist', 'data', 'public-data.js'), 'utf8');
+  const data = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+  for (const k of ['ECOS_API_KEY', 'DART_API_KEY', 'KOSIS_API_KEY']) assert.ok(!text.includes(process.env[k] || '\u0000no-key'), `${k} 값이 파일에 없어야 한다`);
+  assert.equal(data.plan.inflationOutlook.cpi[2027], 2.4);
+  const ecos = data.ecos;
+  assert.ok(ecos.industryList.length > 0);
+  for (const [code, ind] of Object.entries(ecos.industries)) for (const [y, v] of Object.entries(ind.years)) {
+    assert.ok(+y >= ecos.years[0] && +y <= ecos.years[1], `${code} ${y}`);
+    for (const x of Object.values(v)) assert.ok(Number.isFinite(x), `${code} ${y} 숫자가 아님`);
+  }
+  if (ecos.status !== 'ok') return; // 체험 키로 받은 파일은 여기까지만 확인한다
+  assert.equal(Object.keys(ecos.industries).length, ecos.industryList.length); // 129개 업종 전부
+  for (const [code, byYear] of Object.entries(ecos.quantiles)) for (const [y, v] of Object.entries(byYear)) for (const [k, q] of Object.entries(v)) {
+    assert.ok(q.length === 3 && q[0] <= q[1] && q[1] <= q[2], `${code} ${y} ${k} 분위 순서 ${q}`);
+  }
+  for (const [code, byYear] of Object.entries(ecos.costs)) for (const [y, c] of Object.entries(byYear)) {
+    assert.ok(Math.abs(c.material + c.labor + c.overhead - 100) < 0.05, `${code} ${y} 제조원가 구성 합`);
+  }
+  const m = ecos.macro.series;
+  for (const k of ['policyRate', 'marketRates', 'latestRates', 'usdKrw', 'cpi', 'gdpGrowth']) assert.ok(m[k], k);
+  assert.ok(m.usdKrw.avg30.value > 0 && m.usdKrw.avg30.days >= 10);
+  assert.ok(m.cpi.yoyAnnual.length >= 8);
+});
+
+// ---- 효율적인 ECOS 수집: 일괄 요청, 쪽 나누기, 업종별 대체, 캐시, 차단 시 중단 (가짜 서버, 실제 요청 없음) ----
+// 마지막 시험이 ECOS 차단 상태(모듈 전체에 남음)를 만들므로 이 묶음은 파일 맨 끝에 둔다.
+
+const os = require('node:os');
+const fs = require('node:fs');
+process.env.ECOS_GAP_MS = '0';
+const search = rows => ({ StatisticSearch: { list_total_count: rows.length, row: rows } });
+function fakeServer(handler) {
+  const calls = [];
+  global.fetch = async url => { calls.push(String(url)); return { ok: true, json: async () => handler(String(url), calls.length) }; };
+  return calls;
+}
+const row = (code, acc, t, v) => ({ ITEM_CODE1: code, ITEM_CODE2: 'A', ITEM_CODE3: acc, TIME: t, DATA_VALUE: String(v) });
+
+test('전 업종을 한 번 요청해서 업종별로 나눈다', async () => {
+  const calls = fakeServer(() => search([row('C26', '611', '2025', 14.03), row('J63', '611', '2025', 8.1), row('C26', '610', '2025', 11)]));
+  const by = await P.ecosByIndustry('k', '501Y006', 'A', 2021, 2025, ['A'], ['C26', 'J63']);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /501Y006\/A\/2021\/2025\/\?\/A$/);
+  assert.deepEqual(Object.keys(by).sort(), ['C26', 'J63']);
+  assert.equal(by.C26.length, 2);
+});
+
+test('서버가 한 번에 주는 건수가 적으면 이어서 요청해 모두 모은다', async () => {
+  const all = Array.from({ length: 5 }, (_, i) => row('C' + i, '611', '2025', i));
+  const calls = fakeServer(url => {
+    const [, s, e] = url.match(/\/kr\/(\d+)\/(\d+)\//).map(Number);
+    return { StatisticSearch: { list_total_count: all.length, row: all.slice(s - 1, Math.min(e, s - 1 + 2)) } }; // 서버는 2건만 준다
+  });
+  const rows = await P.ecosSearch('k', '501Y006', 'A', 2025, 2025, ['?', 'A', '611']);
+  assert.equal(rows.length, 5);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(rows.map(r => r.DATA_VALUE), ['0', '1', '2', '3', '4']);
+});
+
+test('일괄 요청에 자료가 없으면 업종별 요청으로 바꾼다', async () => {
+  const calls = fakeServer(url => url.includes('/?/') ? { RESULT: { CODE: 'INFO-200', MESSAGE: '해당하는 데이터가 없습니다.' } } : search([row(url.split('/').at(-2), '611', '2025', 1)]));
+  const by = await P.ecosByIndustry('k', '501Y006', 'A', 2025, 2025, ['A'], ['C26', 'J63']);
+  assert.equal(calls.length, 3); // 일괄 1번 + 업종 2번
+  assert.deepEqual(Object.keys(by), ['C26', 'J63']);
+  assert.equal(by.J63[0].ITEM_CODE1, 'J63');
+});
+
+test('큰 범위를 거부하면 1,000건씩 다시 요청한다', async () => {
+  const calls = fakeServer(url => /\/kr\/1\/100000\//.test(url) ? { RESULT: { CODE: 'ERROR-100', MESSAGE: '요청 건수 오류' } } : search([row('C26', '611', '2025', 1)]));
+  const rows = await P.ecosSearch('k', '501Y006', 'A', 2025, 2025, ['C26', 'A', '611']);
+  assert.equal(rows.length, 1);
+  assert.match(calls[1], /\/kr\/1\/1000\//);
+});
+
+test('캐시: 같은 요청은 다시 보내지 않고, 실패·빈 응답은 저장하지 않는다', async () => {
+  const dir = fs.mkdtempSync(join(os.tmpdir(), 'ecos-cache-'));
+  process.env.ECOS_CACHE_DIR = dir;
+  try {
+    const calls = fakeServer(url => url.includes('/EMPTY/') ? { RESULT: { CODE: 'INFO-200', MESSAGE: '없음' } } : search([row('C26', '611', '2025', 14.03)]));
+    await P.request('https://ecos.bok.or.kr/api/StatisticSearch/k/json/kr/1/5/501Y006/A/2025/2025/C26/A/611/');
+    const again = await P.request('https://ecos.bok.or.kr/api/StatisticSearch/k/json/kr/1/5/501Y006/A/2025/2025/C26/A/611/');
+    assert.equal(calls.length, 1);
+    assert.equal(again.StatisticSearch.row[0].DATA_VALUE, '14.03');
+    await P.request('https://ecos.bok.or.kr/api/StatisticSearch/k/json/kr/1/5/EMPTY/A/2025/2025/');
+    await P.request('https://ecos.bok.or.kr/api/StatisticSearch/k/json/kr/1/5/EMPTY/A/2025/2025/');
+    assert.equal(calls.length, 3); // 빈 응답은 저장되지 않아 다시 요청한다
+    assert.equal(fs.readdirSync(dir).length, 1);
+    for (const f of fs.readdirSync(dir)) assert.ok(!fs.readFileSync(join(dir, f), 'utf8').includes('/k/json')); // 주소(키 포함)를 저장하지 않는다
+  } finally { delete process.env.ECOS_CACHE_DIR; fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// ---- DART 수집 순서: 100개사 묶음 → 자료 있는 회사만 기업개황 → 바뀐 회사만 EPS (가짜 서버, 실제 요청 없음) ----
+
+function zipOf(name, text) { // 압축 없이 담은 한 파일짜리 zip
+  const data = Buffer.from(text), n = Buffer.from(name), local = Buffer.alloc(30), cd = Buffer.alloc(46), end = Buffer.alloc(22);
+  local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(n.length, 26);
+  cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6); cd.writeUInt32LE(data.length, 20); cd.writeUInt32LE(data.length, 24); cd.writeUInt16LE(n.length, 28);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10); end.writeUInt32LE(46 + n.length, 12); end.writeUInt32LE(30 + n.length + data.length, 16);
+  return Buffer.concat([local, n, data, cd, n, end]);
+}
+const DKEY = 'SECRETDARTKEY';
+const corpXml = list => `<result>${list.map(([corp, name, stock]) => `<list><corp_code>${corp}</corp_code><corp_name>${name}</corp_name><stock_code>${stock}</stock_code></list>`).join('')}</result>`;
+// 가상 연도별 실적: 매출 = (연도-2000)×100억, 영업이익 = 매출/10, 순이익 = 매출/20
+const acct = (stock, y, rcept, fs = 'CFS', cur = 'KRW') => [['매출액', 1], ['영업이익', 10], ['당기순이익', 20]].map(([nm, d]) => ({
+  stock_code: stock, fs_div: fs, sj_div: 'IS', account_nm: nm, rcept_no: rcept, currency: cur,
+  thstrm_amount: String((y - 2000) * 100e8 / d), frmtrm_amount: String((y - 1 - 2000) * 100e8 / d), bfefrmtrm_amount: String((y - 2 - 2000) * 100e8 / d) }));
+function dartServer(opts = {}) {
+  const corps = opts.corps || [['00000001', 'A사', '000001'], ['00000002', 'B사', '000002'], ['00000003', 'C사', '000003'], ['00000009', '비상장', '']];
+  const zip = zipOf('CORPCODE.xml', corpXml(corps));
+  const calls = { corp: 0, finance: 0, company: 0, eps: 0 };
+  const rcept = opts.rcept || {}, stockOf = Object.fromEntries(corps.map(c => [c[0], c[2]]));
+  global.fetch = async url => {
+    url = String(url);
+    const q = new URL(url).searchParams, kind = url.match(/api\/([A-Za-z]+)\./)[1];
+    let body;
+    if (kind === 'corpCode') { calls.corp++; return { ok: true, arrayBuffer: async () => zip }; }
+    if (kind === 'fnlttMultiAcnt') {
+      calls.finance++;
+      const y = +q.get('bsns_year'), list = q.get('corp_code').split(',').filter(c => !['00000003'].includes(c) && stockOf[c]).flatMap(c =>
+        acct(stockOf[c], y, rcept[stockOf[c]] || `${y + 1}0001-${stockOf[c]}`, 'CFS', opts.foreign === stockOf[c] ? 'USD' : 'KRW'));
+      body = list.length ? { status: '000', list } : { status: '013', message: '조회된 데이타가 없습니다.' };
+    } else if (kind === 'company') {
+      calls.company++;
+      body = opts.companyLimit ? { status: '020', message: '사용한도를 초과하였습니다.' } : { status: '000', corp_cls: 'Y', induty_code: '261', stock_name: `${q.get('corp_code')}사` };
+    } else if (kind === 'fnlttSinglAcntAll') {
+      calls.eps++;
+      body = opts.epsLimit ? { status: '020', message: '사용한도를 초과하였습니다.' }
+        : { status: '000', list: [{ sj_div: 'IS', account_id: 'ifrs-full_BasicEarningsLossPerShare', account_nm: '기본주당이익', thstrm_amount: '1,234' }] };
+    }
+    return { ok: true, json: async () => body };
+  };
+  return calls;
+}
+async function quiet(fn) { const w = console.log; console.log = () => {}; try { return await fn(); } finally { console.log = w; } }
+
+test('DART: 처음엔 묶음 → 자료 있는 회사만 기업개황 → EPS 순서로 받는다', async () => {
+  const calls = dartServer();
+  const d = await quiet(() => P.collectDart(DKEY, INDUSTRIES, null, { year: 2025 }));
+  assert.deepEqual(calls, { corp: 1, finance: 2, company: 2, eps: 2 }); // 고유번호 1 + 100개사 묶음 2해 + 자료 있는 2사만 기업개황·EPS (자료 없는 C사는 호출 없음)
+  assert.deepEqual(d.companies.map(c => c[0]), ['000001', '000002']);
+  assert.equal(d.excluded.noData, 1);
+  const [code, name, market, ksic, ecos, eps, fs, rcept, rows] = d.companies[0];
+  assert.deepEqual([code, market, ksic, ecos, eps, fs, rcept], ['000001', 'KOSPI', '261', 'C262', 1234, 'CFS', '20260001-000001']);
+  assert.deepEqual(rows.map(r => r[0]), [2021, 2022, 2023, 2024, 2025]); // 두 해의 사업보고서로 5개년
+  assert.deepEqual(rows.at(-1), [2025, 2500, 250, 125]); // 매출 2,500억(= 25×100억), 영업이익 250억, 순이익 125억 — 원 단위 응답을 억 원으로 환산
+  assert.deepEqual(d.epsTodo, []);
+  assert.ok(!JSON.stringify(d).includes(DKEY));
+});
+
+test('DART: 다시 실행하면 접수번호가 같은 회사는 기업개황·EPS를 다시 받지 않는다', async () => {
+  dartServer();
+  const first = await quiet(() => P.collectDart(DKEY, INDUSTRIES, null, { year: 2025 }));
+  const calls = dartServer();
+  const again = await quiet(() => P.collectDart(DKEY, INDUSTRIES, first, { year: 2025 }));
+  assert.deepEqual(calls, { corp: 1, finance: 2, company: 0, eps: 0 });
+  assert.deepEqual(again.companies, first.companies);
+  assert.equal(again.stats.companyReused, 2); assert.equal(again.stats.epsReused, 2);
+});
+
+test('DART: 정정공시로 접수번호가 바뀐 회사만 EPS를 다시 받고, 기업개황은 재사용한다', async () => {
+  const first = await quiet(() => (dartServer(), P.collectDart(DKEY, INDUSTRIES, null, { year: 2025 })));
+  const calls = dartServer({ rcept: { '000002': '20260999-000002' } });
+  const again = await quiet(() => P.collectDart(DKEY, INDUSTRIES, first, { year: 2025 }));
+  assert.deepEqual(calls, { corp: 1, finance: 2, company: 0, eps: 1 });
+  assert.equal(again.companies[1][7], '20260999-000002');
+  assert.equal(again.companies[0][7], first.companies[0][7]);
+});
+
+test('DART: 새 사업연도이거나 --refresh면 이전 자료를 재사용하지 않는다', async () => {
+  const first = await quiet(() => (dartServer(), P.collectDart(DKEY, INDUSTRIES, null, { year: 2025 })));
+  let calls = dartServer();
+  await quiet(() => P.collectDart(DKEY, INDUSTRIES, first, { year: 2026 }));
+  assert.equal(calls.company, 2); assert.equal(calls.eps, 2);
+  calls = dartServer();
+  await quiet(() => P.collectDart(DKEY, INDUSTRIES, first, { year: 2025, reuse: false }));
+  assert.equal(calls.company, 2); assert.equal(calls.eps, 2);
+});
+
+test('DART: EPS를 건너뛰면 보류로 남기고, 다음 실행이 EPS만 채운다', async () => {
+  let calls = dartServer();
+  const skipped = await quiet(() => P.collectDart(DKEY, INDUSTRIES, null, { year: 2025, skipEps: true }));
+  assert.equal(calls.eps, 0);
+  assert.deepEqual(skipped.epsTodo, ['000001', '000002']);
+  assert.equal(skipped.companies[0][5], null); // 못 받은 값은 0이 아니라 비어 있음
+  assert.match(skipped.note, /EPS 2개사/);
+  calls = dartServer();
+  const filled = await quiet(() => P.collectDart(DKEY, INDUSTRIES, skipped, { year: 2025 }));
+  assert.deepEqual(calls, { corp: 1, finance: 2, company: 0, eps: 2 });
+  assert.deepEqual(filled.epsTodo, []);
+  assert.deepEqual(filled.companies.map(c => c[5]), [1234, 1234]);
+});
+
+test('DART: 하루 한도(020)가 EPS에서 오면 멈추고 남은 회사를 보류로 남긴다', async () => {
+  const many = Array.from({ length: 8 }, (_, i) => [String(10 + i).padStart(8, '0'), `S${i}`, String(100000 + i)]);
+  const calls = dartServer({ corps: many, epsLimit: true });
+  const d = await quiet(() => P.collectDart(DKEY, INDUSTRIES, null, { year: 2025 }));
+  assert.ok(calls.eps <= 4, `동시 4건 이후로는 호출하지 않는다: ${calls.eps}`);
+  assert.equal(d.epsTodo.length, 8);
+  assert.equal(d.companies.length, 8); // 실적 자료는 그대로 남는다
+  assert.ok(d.companies.every(c => c[5] === null));
+});
+
+test('DART: 기업개황에서 한도(020)가 오면 안내와 함께 실패한다', async () => {
+  dartServer({ companyLimit: true });
+  await assert.rejects(quiet(() => P.collectDart(DKEY, INDUSTRIES, null, { year: 2025 })), /하루 호출 한도/);
+});
+
+test('DART: 외화 보고서는 제외하고 사유를 센다', async () => {
+  dartServer({ foreign: '000002' });
+  const d = await quiet(() => P.collectDart(DKEY, INDUSTRIES, null, { year: 2025 }));
+  assert.deepEqual(d.companies.map(c => c[0]), ['000001']);
+  assert.equal(d.excluded.foreignCurrency, 1);
+});
+
+test('DART: 이미 받은 corpCode.zip 파일을 쓰면 목록을 내려받지 않는다', async () => {
+  const dir = fs.mkdtempSync(join(os.tmpdir(), 'corp-'));
+  const file = join(dir, 'corpCode.zip');
+  fs.writeFileSync(file, zipOf('CORPCODE.xml', corpXml([['00000001', 'A사', '000001']])));
+  process.env.DART_CORPCODE_FILE = file;
+  try {
+    const calls = dartServer();
+    const d = await quiet(() => P.collectDart(DKEY, INDUSTRIES, null, { year: 2025 }));
+    assert.equal(calls.corp, 0);
+    assert.equal(d.companies.length, 1);
+  } finally { delete process.env.DART_CORPCODE_FILE; fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('DART: 캐시를 켜면 같은 실행을 다시 해도 요청이 없고, 캐시에 키가 남지 않는다', async () => {
+  const dir = fs.mkdtempSync(join(os.tmpdir(), 'dart-cache-'));
+  process.env.DART_CACHE_DIR = dir;
+  try {
+    await quiet(() => (dartServer(), P.collectDart(DKEY, INDUSTRIES, null, { year: 2025 })));
+    const calls = dartServer();
+    await quiet(() => P.collectDart(DKEY, INDUSTRIES, null, { year: 2025 }));
+    assert.deepEqual(calls, { corp: 0, finance: 0, company: 0, eps: 0 });
+    for (const f of fs.readdirSync(dir)) assert.ok(!fs.readFileSync(join(dir, f)).includes(DKEY), '캐시 파일에 키가 있으면 안 된다');
+  } finally { delete process.env.DART_CACHE_DIR; fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('과다 호출(ERROR-602)이 오면 이후 요청을 보내지 않고 바로 멈춘다', async () => {
+  const calls = fakeServer(() => ({ RESULT: { CODE: 'ERROR-602', MESSAGE: '과도한 OpenAPI호출 (3분간 300회 이상)로 이용이 제한되었습니다. 30분 후 이용해주시기 바랍니다.' } }));
+  await assert.rejects(P.ecosSearch('k', '501Y006', 'A', 2025, 2025, ['?', 'A']), /ERROR-602/);
+  const n = calls.length;
+  await assert.rejects(P.ecosSearch('k', '501Y005', 'A', 2025, 2025, ['?', 'A']), /ERROR-602/);
+  assert.equal(calls.length, n); // 두 번째는 요청 없이 실패
+});

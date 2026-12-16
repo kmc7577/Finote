@@ -22,13 +22,24 @@ function industryOf(c){
 }
 const byText={me:'내가 고른 업종',dart:'DART 업종코드로 대응',finote:'Finote가 고른 업종 (DART 업종코드 확인 전)'};
 const p1=v=>v==null||!Number.isFinite(v)?'–':(v<0?'−':'')+nf(Math.abs(v),1)+'%';
+// 회사마다 계산한 비율을 줄 세운 분위수(501Y086): [1분위, 가운데 값, 3분위]. 표에 없는 업종(세분류 일부)은
+// 상위 업종 값으로 바꾸지 않고 null로 둔다. docs/public-data.md ‘쓸 때 주의’.
+function quantileOf(code,y,k){
+ const q=PUB.ecos?.quantiles?.[code]?.[y]?.[k];
+ return Array.isArray(q)&&q.length===3&&q.every(Number.isFinite)&&q[0]<=q[1]&&q[1]<=q[2]?q:null;
+}
+// 회사 값이 분위수의 어디에 있는지. 경계값은 위쪽 구간에 넣는다(3분위와 같으면 위쪽 25%).
+function quartileText(v,q){
+ if(!Number.isFinite(v)||!q)return '';
+ return v>=q[2]?'위쪽 25%에 들어요':v>=q[1]?'가운데 값보다 높고 위쪽 25%보다는 낮아요':v>=q[0]?'가운데 값보다 낮고 아래쪽 25%보다는 높아요':'아래쪽 25%에 들어요';
+}
 function industryCard(c){
  if(c.demo||c.quick||!PUB.ecos?.industries)return '';
  const {code,by}=industryOf(c),ind=PUB.ecos.industries[code],peer=PUB.peers?.[code];
  const opts=[['','업종 선택'],...Object.entries(PUB.ecos.industries).map(([k,v])=>[k,v.name])];
  const head=`<div class="row"><h2>업종과 비교</h2><span class="pubhead">${dropdown('industrySelect',opts,code,'','비교 업종')}<button aria-label="업종 통계 설명" class="infolink" data-action="pubinfo" data-value="industry">${icon('info',16)}</button></span></div>`;
  if(!ind)return `<section class="card pubcard">${head}<p class="caption">${code?`${esc(industryName(code)||code)} 업종 자료를 아직 받지 않았어요. 한국은행 인증키를 넣고 수집하면 모든 업종이 채워져요.`:'비교할 업종을 고르면 한국은행 기업경영분석의 업종 지표를 나란히 보여줘요.'}</p></section>`;
- const rows=c.rows,years=rows.map(r=>r[0]).filter(y=>ind.years[y]).slice(-5);
+ const rows=c.rows,years=rows.map(r=>r[0]).filter(y=>ind.years[y]).slice(-5),hasQ=years.some(y=>quantileOf(code,y,'opm'));
  if(!years.length)return `<section class="card pubcard">${head}<p class="caption">회사 실적 연도와 겹치는 업종 자료가 없어요. 업종 자료 ${PUB.ecos.years.join('~')}년</p></section>`;
  const row=y=>rows.find(r=>r[0]===y),prev=y=>rows.find(r=>r[0]===y-1);
  const co={sales:y=>prev(y)?growth(row(y)[1],prev(y)[1]):null,opm:y=>margin(row(y)),npm:y=>netMargin(row(y))};
@@ -37,19 +48,22 @@ function industryCard(c){
  const body=[
   line('매출 증가율',calc,co.sales),line('매출액증가율 · 업종',bok,y=>ind.years[y].sales,'ind'),
   line('영업이익률',calc,co.opm),line('영업이익률 · 업종',bok,y=>ind.years[y].opm,'ind'),
+  hasQ?line('영업이익률 · 업종 회사 가운데 값',bok,y=>quantileOf(code,y,'opm')?.[1],'ind'):'',
+  hasQ?`<tr class="ind"><th>영업이익률 · 업종 회사 중간 50%<span class="src bok">한국은행</span></th>${years.map(y=>{const q=quantileOf(code,y,'opm');return `<td>${q?p1(q[0])+'~'+p1(q[2]):'–'}</td>`}).join('')}</tr>`:'',
   peer?line('영업이익률 · 상장사 중앙값',dart,y=>peer[y]?.median,'ind'):'',
   line('순이익률',calc,co.npm),line('순이익률 · 업종',bok,y=>ind.years[y].npm,'ind'),
   line('자기자본순이익률(ROE) · 업종',bok,y=>ind.years[y].roe,'ind')].join('');
  const last=years.at(-1),before=years.at(-2),gap=y=>margin(row(y))-ind.years[y].opm;
- const now=gap(last),was=before!=null?gap(before):null;
+ const now=gap(last),was=before!=null?gap(before):null,ql=quantileOf(code,last,'opm');
  const say=`${last}년 영업이익률은 ${esc(c.name)} ${p1(margin(row(last)))}, 업종 ${p1(ind.years[last].opm)}로 업종보다 ${nf(Math.abs(now),1)}%p ${now>=0?'높아요':'낮아요'}.`+(was==null?'':` ${before}년 차이는 ${signed(was,1,'%p')}였어요.`);
  const ask=was==null?'':now>=0&&was<0?`${before}년엔 업종보다 낮던 이익률이 업종을 넘어섰어요. 개선이 일시적인지 사업보고서에서 확인해 볼까요?`:now<0&&was>=0?`${before}년엔 업종보다 높던 이익률이 업종 아래로 내려왔어요. 원가율과 판관비율 중 어느 쪽에서 차이가 생겼을까요?`:now>=0?(now>was?'업종보다 높은 이익률 격차가 커졌어요. 업종 이익률이 다시 낮아져도 이 격차를 지킬 근거가 있나요?':'업종보다 높지만 격차가 줄었어요. 경쟁사가 따라온 걸까요, 회사 원가가 오른 걸까요?'):(now<was?'업종보다 낮은 이익률 격차가 커졌어요. 원가율과 판관비율 중 어느 쪽에서 차이가 생겼을까요?':'업종보다 낮지만 격차가 줄었어요. 개선이 일시적인지 사업보고서에서 확인해 볼까요?');
  const peerNote=peer?.[last]?` · 상장사 표본 ${peer[last].n}개사${peer[last].excluded?`, 제외 ${peer[last].excluded}개`:''}`:'';
  return `<section class="card pubcard">${head}
  <p class="pubsay">${say}</p>
+ ${ql?`<p class="pubsay">${last}년 업종 회사들의 영업이익률은 가운데 값이 ${p1(ql[1])}, 중간 50%가 ${p1(ql[0])}~${p1(ql[2])}예요. ${esc(c.name)} ${p1(margin(row(last)))}는 ${quartileText(margin(row(last)),ql)}.</p>`:''}
  <div class="scrolltable"><table><thead><tr><th>항목</th>${years.map(y=>`<th>${y}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>
  ${ask?`<div class="prompt"><b>확인할 질문</b><p>${ask}</p></div>`:''}
- <p class="caption">업종 · 한국은행 기업경영분석 ${esc(ind.label)} · 기업규모 종합 · ${byText[by]||''}${peerNote} · 추출 ${esc(PUB.ecos.extracted)}</p></section>`;
+ <p class="caption">업종 · 한국은행 기업경영분석 ${esc(ind.label)} · 기업규모 종합 · ${byText[by]||''}${peerNote}${hasQ?'':' · 회사별 분위수는 이 업종에 없어요'} · 추출 ${esc(PUB.ecos.extracted)}</p></section>`;
 }
 // Market reference for the PER field. Shown apart from 내 가정.
 function marketLine(){
@@ -69,8 +83,9 @@ function pubInfo(kind){
  }
  popup('업종 통계 기준',`<p>한국은행 기업경영분석은 업종별 법인의 재무제표를 모아 계산한 비율이에요. 상장사뿐 아니라 비상장 법인도 포함돼요.</p>
  <p>회사 실적은 연결 기준인 경우가 많아 업종 통계와 기준이 달라요. 숫자를 그대로 맞대기보다 방향과 격차가 어떻게 변했는지 보는 참고값으로 쓰세요.</p>
+ <p>‘업종 회사 가운데 값’과 ‘중간 50%’는 회사마다 계산한 영업이익률을 낮은 순서로 줄 세운 값이에요(분위수). 업종 비율은 회사들의 합계로 계산해 큰 회사의 영향이 크기 때문에 두 값이 크게 다를 수 있어요. 분위수가 없는 세분류 업종은 상위 업종 값으로 바꾸지 않고 비워 둬요.</p>
  <p>‘상장사 중앙값’은 DART 사업보고서에서 같은 업종 상장사의 영업이익률을 Finote가 직접 계산한 값이에요. 매출이 0 이하인 회사는 제외하고 제외 수를 함께 적어요.</p>
- <p class="caption">${esc(PUB.ecos?.tables?.industry||'')}${PUB.ecos?.status==='partial'?' · '+esc(PUB.ecos.note):''}</p>`,true);
+ <p class="caption">${esc(PUB.ecos?.tables?.industry||'')}${PUB.ecos?.tables?.quantiles?' · '+esc(PUB.ecos.tables.quantiles):''}${PUB.ecos?.status==='partial'?' · '+esc(PUB.ecos.note):''}</p>`,true);
 }
 function kosisBlock(){
  const k=PUB.kosis;
@@ -135,7 +150,7 @@ function sourcesPopup(){
  const n=pubCompanies().length;
  popup('공공 자료 연결',`<p class="caption">기획서에 정한 공공 자료예요. 앱이 직접 접속하지 않고 미리 받아 둔 파일을 읽어요. 받은 날 ${esc(PUB.built||'없음')}</p>
  ${item(PUB.dart||{name:'OpenDART',status:'needs-key',env:'DART_API_KEY'},n?`상장사 ${nf(n)}개의 사업보고서 실적(매출액·영업이익·당기순이익, 기본 EPS)과 접수번호·연결/별도 구분.`:'상장사 사업보고서 실적(매출액·영업이익·당기순이익, 기본 EPS)과 접수번호·연결/별도 구분.')}
- ${item(PUB.ecos||{name:'한국은행 ECOS',status:'needs-key',env:'ECOS_API_KEY'},'기업경영분석 업종별 매출액증가율·영업이익률·순이익률·ROE와 KOSPI PER.')}
+ ${item(PUB.ecos||{name:'한국은행 ECOS',status:'needs-key',env:'ECOS_API_KEY'},'기업경영분석 업종 지표(매출액증가율·영업이익률·ROE 등 16개)와 회사별 분위수·제조원가 구성, KOSPI PER, 국고채·회사채 금리, 원/달러 환율, 소비자물가지수, 경제성장률.')}
  ${item(PUB.kosis||{name:'KOSIS · 한국거래소',status:'needs-key',env:'KOSIS_API_KEY'},'코스피·코스닥 PER·PBR과 산업별 투자지표.')}
  <p class="caption">공개 배포나 자료 재배포 전에는 출처별 이용 조건을 다시 확인해야 해요.</p>`,true);
 }
@@ -145,4 +160,70 @@ function industryRoe(c){
  if(!ind)return '';
  const ys=Object.keys(ind.years).filter(y=>ind.years[y].roe!=null).sort(),y=ys.at(-1);
  return y?`<p class="caption"><span class="src bok">한국은행</span> ${esc(ind.name)} 업종 ROE ${y}년 ${p1(ind.years[y].roe)} · 최근 ${ys.length}년 ${ys.map(k=>p1(ind.years[k].roe)).join(', ')}. 회사 ROE가 아니라 업종 집계값이에요.</p>`:'';
+}
+// ── 한국은행 ECOS 거시 자료: 금리·물가·환율·성장률 (docs/ecos-use.md) ──
+// 질문과 할인율 옆에 참고로만 보여 주고, 어떤 계산에도 자동으로 넣지 않는다. 자료가 없으면 빈 문자열.
+function macroRef(year){
+ const s=PUB.ecos?.macro?.series;
+ if(!s)return null;
+ const ok=Number.isFinite,lr=s.latestRates?.series||{};
+ const rate=k=>ok(lr[k]?.value)&&lr[k].date?{value:lr[k].value,date:String(lr[k].date)}:null;
+ const cpi=(s.cpi?.yoyMonthly||[]).filter(r=>ok(r[1])).at(-1);
+ const a=s.usdKrw?.avg30,ym=(s.usdKrw?.monthly||[]).filter(r=>String(r[0]).startsWith(String(year))&&ok(r[1]));
+ return {
+  gov10:rate('gov10'),corpAA:rate('corpAA'),
+  cpi:cpi?{month:String(cpi[0]),value:cpi[1]}:null,
+  usd:a&&ok(a.value)?{value:a.value,from:String(a.from||''),to:String(a.to||''),days:a.days}:null,
+  // 해당 연도 월평균 환율들의 단순평균. 일별 평균과 조금 다를 수 있다.
+  usdYear:year&&ym.length?{year:+year,from:+String(ym[0][0]).slice(4),to:+String(ym.at(-1)[0]).slice(4),value:ym.reduce((t,r)=>t+r[1],0)/ym.length}:null,
+  gdp:(s.gdpGrowth?.annual||[]).filter(r=>ok(r[1])).slice(-3).map(r=>[String(r[0]),r[1]])
+ };
+}
+// 바라는 수익률(r) 옆. 국고채보다 낮은 r을 막지는 않는다.
+function rateNote(){
+ const m=macroRef();
+ if(!m?.gov10)return '';
+ return `참고로 10년 만기 국고채 금리는 연 ${nf(m.gov10.value,2)}%${m.corpAA?`, 신용등급 AA− 회사채(3년)는 연 ${nf(m.corpAA.value,2)}%`:''}예요(한국은행, ${esc(m.gov10.date)}). 주식은 이보다 위험해서 바라는 수익률을 보통 더 높게 잡아요.`;
+}
+function rateRef(){
+ const m=macroRef();
+ if(!m?.gov10)return '';
+ return `<p class="caption"><span class="src bok">한국은행</span> 무위험이자율 참고: 국고채 10년 ${nf(m.gov10.value,3)}%${m.corpAA?` · 회사채 3년 AA− ${nf(m.corpAA.value,3)}%`:''} (${esc(m.gov10.date)}). 주식의 r은 보통 이보다 높아요.</p>`;
+}
+// 발표값이 아니라 지수에서 계산한 전년 같은 달 대비 상승률이라 소수 첫째 자리까지만 보인다.
+function cpiNote(){
+ const m=macroRef();
+ if(!m?.cpi)return '';
+ return `최근 실제 물가는 ${prdText(m.cpi.month)}에 1년 전보다 ${nf(m.cpi.value,1)}% 올랐어요(한국은행 소비자물가지수로 계산).`;
+}
+function gdpNote(){
+ const m=macroRef();
+ if(!m?.gdp.length)return '';
+ return `한국 경제성장률(물가를 뺀 실질)은 ${m.gdp[0][0]}~${m.gdp.at(-1)[0]}년 ${m.gdp.map(r=>(r[1]<0?'−':'')+nf(Math.abs(r[1]),1)+'%').join(', ')}였어요(한국은행).`;
+}
+// 해외 매출이 큰 회사의 매출 질문 옆. year는 기준 연도(예: 2026년 추정이면 2026).
+// 답하기 전 질문에는 변화율(%)을 보이지 않는다(docs/11-simple-questions.md). 원 단위 두 값과 방향만 말한다.
+function fxNote(year){
+ const m=macroRef(year);
+ if(!m?.usd)return '';
+ const y=m.usdYear,gap=y?100*(m.usd.value/y.value-1):null;
+ const cmp=!y?'이에요':Math.abs(gap)<0.05?`으로, ${y.year}년 ${y.from}~${y.to}월 월평균 ${nf(y.value,0)}원과 비슷해요`:
+  `으로, ${y.year}년 ${y.from}~${y.to}월 월평균 ${nf(y.value,0)}원보다 ${gap<0?'낮아요':'높아요'}`;
+ return `해외 매출이 많아 환율도 매출에 영향을 줘요. 원/달러 환율은 최근 한 달(${esc(m.usd.from)}~${esc(m.usd.to)}) 평균 ${nf(m.usd.value,0)}원${cmp}. 환율이 낮으면 같은 달러 매출도 원화로는 줄어요(한국은행).`;
+}
+// 일반 흐름 비용 질문 옆 업종 참고. 질문의 ‘100원당’ 표현에 맞춰 %가 아니라 100원당 원으로 보인다.
+// 제조원가 구성(당기총제조비용 대비 %)은 제조업(C 계열)에서만 보인다.
+function costNote(c){
+ if(!c||c.demo||c.quick)return '';
+ const {code}=industryOf(c),ind=PUB.ecos?.industries?.[code];
+ if(!ind)return '';
+ const y=Object.keys(ind.years).filter(k=>Number.isFinite(ind.years[k].opm)).sort().at(-1);
+ if(!y)return '';
+ const v=ind.years[y],won=x=>nf(x,1)+'원',parts=[`매출 100원당 비용 ${won(100-v.opm)}`];
+ if(Number.isFinite(v.labor))parts.push(`그중 인건비 ${won(v.labor)}`);
+ if(Number.isFinite(v.rnd))parts.push(`연구개발비 ${won(v.rnd)}`);
+ const k=/^C/.test(code)?PUB.ecos.costs?.[code]?.[y]:null;
+ const mix=k&&['material','labor','overhead'].every(x=>Number.isFinite(k[x]))?
+  ` 만드는 데 100원이 들면 재료비 ${won(k.material)}, 노무비 ${won(k.labor)}, 경비 ${won(k.overhead)}${Number.isFinite(k.depreciation)?`(그중 감가상각비 ${won(k.depreciation)})`:''}이에요.`:'';
+ return `<p class="q-basis">업종 참고 · ${esc(ind.name)} ${y}년(한국은행): ${parts.join(' · ')}.${mix} 사업 구성이 회사마다 달라 참고로만 봐요.</p>`;
 }
