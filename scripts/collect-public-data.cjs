@@ -25,11 +25,26 @@ const log = (...a) => console.log(mask(a.join(' ')));
 const today = () => new Date().toISOString().slice(0, 10);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function request(url, kind = 'json', tries = 3) {
+// Optional resume cache (DART_CACHE_DIR): responses are stored by a hash of the URL, never the URL itself.
+const CACHE = process.env.DART_CACHE_DIR;
+const cachePath = url => path.join(CACHE, require('node:crypto').createHash('sha256').update(url).digest('hex'));
+async function request(url, kind = 'json', tries = kind === 'json' ? 3 : 2) {
+  if (CACHE && url.includes('opendart.fss.or.kr')) {
+    fs.mkdirSync(CACHE, { recursive: true });
+    const f = cachePath(url);
+    if (fs.existsSync(f)) { const b = fs.readFileSync(f); return kind === 'json' ? JSON.parse(b) : b; }
+    const out = await requestOnce(url, kind, tries);
+    const ok = kind !== 'json' || out.status === '000' || out.status === '013';
+    if (ok) fs.writeFileSync(f, kind === 'json' ? JSON.stringify(out) : out);
+    return out;
+  }
+  return requestOnce(url, kind, tries);
+}
+async function requestOnce(url, kind, tries) {
   let last;
   for (let t = 0; t < tries; t++) {
     try {
-      const res = await fetch(url, { headers: { 'User-Agent': 'finote-data/1' } });
+      const res = await fetch(url, { headers: { 'User-Agent': 'finote-data/1' }, signal: AbortSignal.timeout(kind === 'json' ? 120000 : 900000) });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return kind === 'json' ? await res.json() : Buffer.from(await res.arrayBuffer());
     } catch (e) { last = e; await sleep(800 * (t + 1)); }
@@ -299,16 +314,18 @@ async function collectDart(key, industries) {
   log(`상장 회사 ${listed.length}개`);
 
   const reports = {};
-  for (const y of [year, year - 2]) {
-    for (let i = 0; i < listed.length; i += 100) {
-      const batch = listed.slice(i, i + 100);
-      const j = await request(`${DART}/fnlttMultiAcnt.json?crtfc_key=${key}&corp_code=${batch.map(c => c.corp).join(',')}&bsns_year=${y}&reprt_code=11011`);
-      if (j.status !== '000' && j.status !== '013') throw new Error(`DART ${j.status} ${j.message}`);
-      for (const r of j.list || []) ((reports[r.stock_code] ||= {})[y] ||= []).push(r);
-      await sleep(200);
-    }
-  }
+  const jobs = [];
+  for (const y of [year, year - 2]) for (let i = 0; i < listed.length; i += 100) jobs.push([y, listed.slice(i, i + 100)]);
+  let fetched = 0;
+  await pool(jobs, 3, async ([y, batch]) => {
+    const j = await request(`${DART}/fnlttMultiAcnt.json?crtfc_key=${key}&corp_code=${batch.map(c => c.corp).join(',')}&bsns_year=${y}&reprt_code=11011`);
+    if (j.status !== '000' && j.status !== '013') throw new Error(`DART ${j.status} ${j.message}`);
+    for (const r of j.list || []) ((reports[r.stock_code] ||= {})[y] ||= []).push(r);
+    log(`DART 주요계정 묶음 ${++fetched}/${jobs.length}`);
+    await sleep(200);
+  });
 
+  let done = 0;
   const companies = [], excluded = { noData: 0, missingAccount: 0, foreignCurrency: 0, shortHistory: 0 };
   await pool(listed, 4, async c => {
     const byYear = reports[c.stock];
@@ -323,6 +340,7 @@ async function collectDart(key, industries) {
     const j = await request(`${DART}/fnlttSinglAcntAll.json?crtfc_key=${key}&corp_code=${c.corp}&bsns_year=${year}&reprt_code=11011&fs_div=${latest.fs}`);
     if (j.status === '000') eps = pickEps(j.list || []);
     await sleep(60);
+    if (++done % 200 === 0) log(`DART EPS 진행 ${done}/${listed.length}`);
     const it = info[c.corp];
     companies.push([c.stock, it.name || c.name, MARKET[it.cls], it.ksic || '', mapIndustry(it.ksic, industries) || '', eps, latest.fs, latest.rcept, rows]);
   });
@@ -365,7 +383,9 @@ async function main() {
   const data = { version: 1, built: today() };
 
   const ecosKey = process.env.ECOS_API_KEY || 'sample';
-  try { data.ecos = await collectEcos(ecosKey); log(`ECOS 업종 ${Object.keys(data.ecos.industries).length}개`); }
+  // Without a personal key, do not replace an earlier ECOS block with a new sample pull.
+  if (!process.env.ECOS_API_KEY && prev.ecos?.industryList?.length) { data.ecos = prev.ecos; log('ECOS 개인 키 없음: 이전 자료 유지'); }
+  else try { data.ecos = await collectEcos(ecosKey); log(`ECOS 업종 ${Object.keys(data.ecos.industries).length}개`); }
   catch (e) { log('ECOS 실패:', e.message); data.ecos = prev.ecos; }
 
   if (process.env.KOSIS_API_KEY) {
