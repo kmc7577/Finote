@@ -17,9 +17,15 @@ jobs:
         env:
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
         run: node scripts/dart-seven.cjs
+      - name: Validate and build Finote
+        run: |
+          node scripts/apply-dart-seven.cjs
+          python3 scripts/offline.py Finote-DART.html
       - uses: actions/upload-artifact@v4
         with:
           name: finote-dart-seven
-          path: dart-seven.json
+          path: |
+            dart-seven.json
+            Finote-DART.html
           if-no-files-found: error
           retention-days: 3
