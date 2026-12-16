@@ -88,3 +88,18 @@ body:has(.q-shell) .fb-open{position:static;margin:0;background:none;box-shadow:
 .ss-range i{position:absolute;width:12px;height:12px;background:var(--blue);border-radius:50%;top:-3px;transform:translateX(-50%)}
 .ss .q-card>.link{display:inline-flex}
 .q-base{font-size:.89rem;color:#48566f;line-height:1.55;margin:10px 0 0;padding:10px 14px;border-radius:10px;background:var(--soft)}.q-base a{color:var(--deep);text-decoration:underline}.q-basis{margin:10px 0 0}
+
+.ss-report section {border-bottom:1px solid var(--line); padding-block:.5rem}
+.ss-report p {overflow-wrap:anywhere}
+.ss-horizon #ss-horizon-form {margin-block:.8rem}
+@page {size:A4; margin:16mm}
+@media print {
+ body:has(.ss-report) header, body:has(.ss-report) footer,
+ body:has(.ss-report) .q-top, body:has(.ss-report) .ss-report-actions {display:none}
+ body:has(.ss-report) #main, body:has(.ss-report) .q-shell {width:100%; max-width:none; margin:0; padding:0}
+ body:has(.ss-report) .q-card {border:0; box-shadow:none}
+ .ss-report section {break-inside:avoid}
+}
+.ss-compare {margin:12px 0}
+.ss-compare div {font-size:.9rem; margin:.35rem 0}
+.ss-compare meter {display:block; width:100%; height:11px; accent-color:var(--blue)}

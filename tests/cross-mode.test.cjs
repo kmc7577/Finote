@@ -86,7 +86,7 @@ for(const [index,hash,expected] of [['index.html','','삼성전자'],['trend/ind
    const html=()=>nodes['#main'].innerHTML;
    const act=(q,value='')=>run('questionView.action(active(),'+JSON.stringify({q,value})+')');
    run('guidePopup()');
-   assert.match(html(),/시작하기/);
+   assert.match(html(),/간단 분석 시작/);
    // 0.4에서 가격·판매량으로 답한 초안은 그 답과 화면, 결과 그대로 다시 열린다.
    run("state.questions={ss:Object.assign(FinoteQuestions.empty(active()),{at:'price',answers:{price:'1'}})}");
    run('navigate(7)');

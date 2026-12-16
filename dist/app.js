@@ -107,7 +107,7 @@ function latestCard(c){
  return `<section class="card latest" aria-labelledby="latest-title"><div class="row"><h2 id="latest-title">최신 공시 · ${esc(s.period)}</h2><a class="link" href="${s.link}" target="_blank" rel="noopener noreferrer">${icon('doc',16)}${esc(s.report)} 원문</a></div>
  <p class="caption">${esc(s.filed)} 공시 · ${s.fs==='OFS'?'별도':'연결'} · 전년 동기는 작년 같은 기간 · 다트 확인 ${esc(s.built)}${s.stale?' · 최근 확인에 실패해 이전 자료를 보여 줘요':''}</p>
  <div class="latestgrid">${s.rows.map(r=>`<div><span>${names[r.key]}</span><b>${krw(r.now)}</b><small>${change(r)}</small></div>`).join('')}</div>
- ${e?`<p class="latestest"><b>${esc(e.label)}</b> 매출 ${krw(e.row[1])} · 영업이익 ${krw(e.row[2])}<br><small>${esc(e.rule)}이에요. 간단 분석은 이 값에서 ${e.year+1}년을 물어요.</small></p>`:''}
+ ${e&&c.id!=='ss'?`<p class="latestest"><b>${esc(e.label)}</b> 매출 ${krw(e.row[1])} · 영업이익 ${krw(e.row[2])}<br><small>${esc(e.rule)}이에요. 간단 분석은 이 값에서 ${e.year+1}년을 물어요.</small></p>`:''}
  ${p?`<p class="latestnew">새 잠정실적 공시가 있어요. <a href="${p.link}" target="_blank" rel="noopener noreferrer">${esc(p.title)} (${esc(p.filed)})</a> 확정 보고서가 나오면 반영돼요.</p>`:''}
  </section>`;
 }
@@ -240,7 +240,9 @@ function notes(c){
 
 function render(){
  observer.disconnect();const c=active();
- $('nav').innerHTML=[0,1,2,3,4].map(i=>`<button data-action="page" data-value="${i}" ${i===page?'aria-current="page"':''} aria-label="${tabs[i]}"><span class="long">${tabs[i]}</span><span class="brief">${["기업 분석","기업 비교","밸류에이션","노트","리포트"][i]}</span></button>`).join('');
+ $('nav').innerHTML=page===6&&c.id==='ss'&&samsungFlow.modern()
+  ? ''
+  : [0,1,2,3,4].map(i=>`<button data-action="page" data-value="${i}" ${i===page?'aria-current="page"':''} aria-label="${tabs[i]}"><span class="long">${tabs[i]}</span><span class="brief">${["기업 분석","기업 비교","밸류에이션","노트","리포트"][i]}</span></button>`).join('');
  document.title=`${c.name} · ${tabs[page]} | Finote`;
  main.innerHTML=[analysis,compare,valuation,notes,reportPage,previewHome,c.id==='ss'?samsungFlow.view:questionView.view,questionView.view][page](c);
  if([2,4].includes(page))main.insertAdjacentHTML('afterbegin',modeLinks(c));
@@ -443,7 +445,7 @@ main.addEventListener('input',e=>{
   if(next)next.disabled=true;
   return;
  }
- if(e.target.id==='ss-memo'){state.samsung.draft.memo=e.target.value;quietSave();return}
+ if(e.target.id==='ss-memo'){if(state.samsung){state.samsung.draft.memo=e.target.value;quietSave()}return}
  if(e.target.id==='sentence'){pending=null;$('#sentencecheck').innerHTML='';$('#quickmsg').textContent='';return}
  if(e.target.dataset.report){reportInput(e.target);return}
  const t=e.target,k=t.dataset.range||t.dataset.model;if(!k)return;
@@ -457,7 +459,7 @@ main.addEventListener('input',e=>{
  $('#quickmsg').textContent='';$('#sentence').value='';$('#sentencecheck').innerHTML='';pending=null;
  updateModel()
 });
-main.addEventListener('submit',e=>{if(e.target.id==='ss-number'){e.preventDefault();samsungFlow.manual(e.target);return}if(e.target.id==='ss-pair'){e.preventDefault();samsungFlow.pair(e.target);return}if(e.target.id==='quickVal'){e.preventDefault();applySentence($('#sentence').value)}if(e.target.id==='rtodo'){e.preventDefault();reportAction('rtodoadd',active())}});
+main.addEventListener('submit',e=>{if(e.target.id==='ss-horizon-form'){e.preventDefault();samsungFlow.submit(e.target);return}if(e.target.id==='ss-number'){e.preventDefault();samsungFlow.manual(e.target);return}if(e.target.id==='ss-pair'){e.preventDefault();samsungFlow.pair(e.target);return}if(e.target.id==='quickVal'){e.preventDefault();applySentence($('#sentence').value)}if(e.target.id==='rtodo'){e.preventDefault();reportAction('rtodoadd',active())}});
 window.addEventListener('hashchange',()=>navigate(routePage(),location.hash.match(/^#simple\/(ss|sk|nv)$/)?.[1]));
 document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dlg.open){e.preventDefault();search()}

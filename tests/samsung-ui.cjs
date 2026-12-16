@@ -5,7 +5,16 @@ const base=process.env.FINOTE_URL||'http://127.0.0.1:8136/';
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM});
  const errors=[];
  try{
-  const p=await browser.newPage({hasTouch:true,viewport:{width:820,height:1180}});
+  async function legacyPage(options){
+   const page=await browser.newPage(options);
+   await page.addInitScript(()=>{
+    const key='finote-preview-03';
+    if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({custom:[],notes:{},current:'ss',
+     samsung:{draft:{at:'start',answers:{},methods:['PER'],allocation:null,basis:'normal',memo:''},saved:[],open:null}}));
+   });
+   return page;
+  }
+  const p=await legacyPage({hasTouch:true,viewport:{width:820,height:1180}});
   p.setDefaultTimeout(3000);
   p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
   const text=()=>p.innerText('#main');
@@ -73,14 +82,14 @@ const base=process.env.FINOTE_URL||'http://127.0.0.1:8136/';
   await p.click('nav [data-value="4"]');
   await click('load',2);assert.ok((await text()).includes(original.text.slice(0,45)));
   console.log('Samsung report restored',original.result.op,second.result.values.PER.won,after.saved[0].result.values.PER.won);
-  const page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));
+  const page=await legacyPage();page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base+'#simple');await page.click('[data-ss=go][data-value=sales]');
   for(let i=0;i<4;i++){await page.click('[data-ss=skip]');await page.click('[data-ss=next]')}
   await page.click('[data-ss=go][data-value=methods]');await page.click('[data-ss=go][data-value=g]');
   for(let i=0;i<3;i++){await page.click('[data-ss=unsure]');await page.click('[data-ss=next]')}
   await page.click('[data-ss=go][data-value=report]');await page.click('[data-ss=save]');await page.reload();
   assert.match(await page.innerText('main'),/실적 전망과 가정만/);
-  const q=await browser.newPage({viewport:{width:390,height:844}});
+  const q=await legacyPage({viewport:{width:390,height:844}});
   q.setDefaultTimeout(3000);
   q.on('pageerror',e=>errors.push(e.message));
   await q.goto(base+'#simple');
@@ -121,7 +130,7 @@ const base=process.env.FINOTE_URL||'http://127.0.0.1:8136/';
   assert.equal(current.values.PER.won,null);
   console.log('Sales answer, volume driver, no allocation',current.parts,current.cost);
   // 가격과 판매량이 서로 반대로 움직이는 경우는 첫 질문에서 따로 정한다.
-  const r=await browser.newPage({viewport:{width:390,height:844}});
+  const r=await legacyPage({viewport:{width:390,height:844}});
   r.setDefaultTimeout(3000);
   r.on('pageerror',e=>errors.push(e.message));
   await r.goto(base+'#simple');

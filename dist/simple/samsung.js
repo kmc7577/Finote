@@ -40,6 +40,7 @@ const SamsungSimple=(()=>{
  }
  function valid(d){
   return !!d&&(!d.edit||['result','forecast'].includes(d.edit))&&typeof d==='object'&&['start',...fields,'forecast','methods','result','report'].includes(d.at)
+   &&(d.horizon===undefined||validHorizon(d.horizon))
    &&[null,true,false].includes(d.allocation)&&['normal','next'].includes(d.basis)
    &&typeof d.memo==='string'&&d.memo.length<=3000&&Array.isArray(d.methods)&&d.methods.every(k=>methods.includes(k))
    &&d.answers&&typeof d.answers==='object'&&!Array.isArray(d.answers)
@@ -246,7 +247,87 @@ const SamsungSimple=(()=>{
   ].sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
   return {...o,...next,normal,bps,parts,used,values,effects};
  }
- return {version,basis,inflation,wage,sources,methods,fields,initial,valid,validStore,sample,suggest,inputOK,sequence,valuationSteps,
+ // Costs come from the consolidated statements for these exact receipts, in millions of won.
+ const filing={
+  current:'20261116001482', prior:'20260310002820', target:'2027-12-31',
+  cost:[202235513,152649117,164148387], selling:[87769374,63592059,82312045],
+  annual:'https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2025_4Q_Interim_Report.pdf',
+  quarter:'https://images.samsung.com/kdp/ir/financial-info/2026/2026_con_quarter03_all.pdf',
+  segments:[1527316.08,3563358.14,221758.54,127224.13,-433395.66],
+  eps:{parent:193578792, ordinary:169961497, weighted:5784810, diluted:170197945, dilutedWeighted:5866396}
+ };
+ const horizonVersion='SS-LTM/2027-v1';
+ function monthsBetween(start,end){
+  const parse=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)?new Date(s+'T00:00:00Z'):null;
+  const a=parse(start),b=parse(end);
+  if(!a||!b||!fixed(+a)||!fixed(+b)||a.toISOString().slice(0,10)!==start||b.toISOString().slice(0,10)!==end||b<=a)return null;
+  const monthEnd=d=>new Date(+d+86400000).getUTCDate()===1;
+  if(!monthEnd(a)||!monthEnd(b))return null;
+  return (b.getUTCFullYear()-a.getUTCFullYear())*12+b.getUTCMonth()-a.getUTCMonth();
+ }
+ function baseline(company,data){
+  const a=data?.annual,q=data?.latest;
+  const end=q?.end??null,months=monthsBetween(end,filing.target);
+  const result={receipt:q?.rcept??null,end,months,target:filing.target,filed:q?.filed??null,
+   quarterSales:fixed(q?.cum?.sales)?q.cum.sales:null,sales:null,cost:null,selling:null,op:null};
+  if(a?.rcept!==filing.prior||q?.rcept!==filing.current||a.fs!=='CFS'||q.fs!=='CFS'||
+   a.year!==2025||a.quarter!==4||q.year!==2026||q.quarter!==3||end!=='2026-09-30'||months===null)return result;
+  const rolling=k=>[a.cum?.[k],q.prevCum?.[k],q.cum?.[k]].every(fixed)?a.cum[k]-q.prevCum[k]+q.cum[k]:null;
+  const sales=rolling('sales'),op=rolling('op');
+  const [cost,selling]=[filing.cost,filing.selling].map(([annual,prior,current])=>(annual-prior+current)/100);
+  if(!(sales>0)||op===null||Math.abs(sales-cost-selling-op)>0.01)return result;
+  const history=company.rows.filter(row=>row[0]>=2021&&row[0]<=a.year);
+  const margins=history.filter(([,s,p])=>s>0&&fixed(p)).map(([,s,p])=>p/s);
+  const parentFactors=[14473401,33621363,44260956].map((n,i)=>{
+   const row=history.find(r=>r[0]===2023+i);
+   return row?.[2]>0?n/100/row[2]:null;
+  });
+  const normalNetConversion=parentFactors.every(fixed)?median(parentFactors):null;
+  return {...result,sales,cost,selling,op,normalNetConversion,normal:margins.length?median(margins):null,
+   history:history.flatMap(([y,s],i)=>i&&y===history[i-1][0]+1&&s>0&&history[i-1][1]>0?[rate(s,history[i-1][1])]:[]),
+   ordinaryRatio:filing.eps.ordinary/filing.eps.parent,shares:filing.eps.weighted*1000,
+   basic:Math.round(1000*filing.eps.ordinary/filing.eps.weighted),
+   diluted:Math.round(1000*filing.eps.diluted/filing.eps.dilutedWeighted)};
+ }
+ function annualMultiplier(g,months){
+  return fixed(g)&&g>=-100&&fixed(months)&&months>0?factor(g)**(months/12):null;
+ }
+ function magnitudes(history){
+  const sizes=history.filter(n=>fixed(n)&&n!==0).map(Math.abs).sort((a,b)=>a-b);
+  if(!sizes.length)return null;
+  const half=Math.floor(sizes.length/2);
+  const cap=n=>Math.min(n,30);
+  const round=n=>Math.round(n*10000)/10000;
+  const large=round(cap(half?median(sizes.slice(-half)):sizes[0]));
+  const small=round(cap(half?median(sizes.slice(0,half)):sizes[0]/2));
+  if(large<=0)return null;
+  return {small:small>0&&small<large?small:large/2,large,count:sizes.length};
+ }
+ function validHorizon(h){
+  return h&&h.version===horizonVersion&&(h.receipt===null||typeof h.receipt==='string')&&
+   [h.costRate,h.commonRatio].every(n=>n===null||(fixed(n)&&n>=0&&n<=100))&&
+   (h.shares===null||(Number.isSafeInteger(h.shares)&&h.shares>0));
+ }
+ function calculateHorizon(f,d){
+  const annual=d.answers.sales?.value??0;
+  const multiplier=annualMultiplier(annual,f.months);
+  if(f.sales===null||multiplier===null||f.receipt!==d.horizon.receipt)return {hold:'동일 기준의 최근 네 분기 자료를 확인해 주세요.'};
+  const costRate=d.horizon.costRate??100*f.cost/f.sales;
+  const sales=f.sales*multiplier, cost=sales*costRate/100;
+  // Apply the inflation assumption once to the consolidated selling expense total.
+  const selling=f.selling*annualMultiplier(inflation,f.months);
+  const op=sales-cost-selling;
+  const commonRatio=d.horizon.commonRatio??100*f.ordinaryRatio;
+  const shares=d.horizon.shares??f.shares;
+  // Use historical consolidated net conversion for normalized earnings. Neither tax nor
+  // non-operating items are estimated separately in the operating forecast.
+  const netConversion=f.normalNetConversion;
+  const eps=fixed(f.normal)&&f.normal>0&&fixed(netConversion)&&netConversion>0&&shares>0
+   ? sales*f.normal*netConversion*commonRatio/100*1e8/shares:null;
+  return {annual,multiplier,sales,costRate,cost,selling,op,commonRatio,shares,eps,
+   hold:null};
+ }
+ return {filing,horizonVersion,baseline,monthsBetween,annualMultiplier,magnitudes,calculateHorizon,version,basis,inflation,wage,sources,methods,fields,initial,valid,validStore,sample,suggest,inputOK,sequence,valuationSteps,
   split,drive,fromVolume,operating,earnings,value,evaluate,calculate,applied,needsTotal,needsDriver,isLegacy};
 })();
 if(typeof module!=='undefined')module.exports=SamsungSimple;
