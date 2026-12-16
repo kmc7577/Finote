@@ -103,3 +103,56 @@ body:has(.q-shell) .fb-open{position:static;margin:0;background:none;box-shadow:
 .ss-compare {margin:12px 0}
 .ss-compare div {font-size:.9rem; margin:.35rem 0}
 .ss-compare meter {display:block; width:100%; height:11px; accent-color:var(--blue)}
+
+/* Samsung business mix and operating margin */
+.ss-composition {margin:18px 0;line-height:1.45}
+.ss-composition h2 {font-size:1.05rem;margin:0}
+.ss-period,.ss-adjust,.ss-cost-labels {font-size:.875rem;color:var(--muted)}
+.ss-period {margin-top:3px}
+.ss-distribution {display:flex;align-items:center;gap:clamp(14px,4vw,32px);margin:16px 0}
+.ss-wheel {width:38%;max-width:148px;position:relative;flex:none}
+.ss-wheel svg {width:100%;height:auto}
+.ss-wheel span {position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);font-size:.78rem}
+.ss-wheel b {color:var(--ink);font-size:clamp(.8rem,2.9vw,1rem);white-space:nowrap}
+.ss-part-1 {color:var(--blue)}
+.ss-part-0 {color:var(--green)}
+.ss-part-2 {color:#9462e5}
+.ss-part-3 {color:#ff9546}
+.ss-distribution ul {list-style:none;flex:1;margin:0;padding:0;font-size:.9rem}
+.ss-distribution li {display:flex;align-items:center;gap:7px;padding:5px 0}
+.ss-distribution li i,.ss-cost-labels i {display:inline-block;background:currentColor;width:9px;height:9px;border-radius:3px;flex:none}
+.ss-distribution li b {margin-left:auto}
+.ss-adjust {display:flex;justify-content:space-between;gap:3px 8px;flex-wrap:wrap}
+.ss-adjust b,.ss-cost-labels b {color:var(--ink)}
+.ss-net-bar {background:repeating-linear-gradient(-45deg,#dde4f1 0 3px,#f3f6fc 3px 6px);height:7px;border-radius:5px;overflow:hidden;margin-top:6px}
+.ss-net-bar i {background:#94a4bd;display:block;height:100%}
+.ss-hundred {border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
+.ss-cost-bar {display:flex;border-radius:6px;overflow:hidden;height:18px;margin:14px 0 9px}
+.ss-cost-bar i,.ss-cost-labels i {background:var(--blue)}
+.ss-cost-bar i:nth-child(2),.ss-cost-labels span:nth-child(2) i {background:#a6c2ff}
+.ss-cost-bar i:last-child,.ss-cost-labels span:last-child i {background:var(--green)}
+.ss-cost-labels {display:flex;justify-content:space-between;gap:5px}
+.ss-cost-labels i {margin-right:5px}
+.ss-cost-labels b {display:block;font-size:1.05rem;margin-left:14px}
+.ss-overview {padding:var(--pad);margin-bottom:var(--gap)}
+.ss-overview .ss-composition {margin:0}
+.ss-intro .btn.primary {width:100%}
+.ss-intro .q-proof {margin-top:12px}
+@media(min-width:840px){
+ .ss-overview .ss-composition {display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center}
+ .ss-overview .ss-hundred {border-top:0;border-left:1px solid var(--line);margin:0;padding:18px 0 18px 32px}
+}
+@media(max-width:460px){
+ .ss-distribution {gap:12px}
+ .ss-distribution ul {font-size:.875rem}
+ .ss-distribution li {gap:5px}
+ .ss-wheel {width:35%}
+ .ss-wheel b {font-size:.75rem}
+ .ss-distribution {margin:10px 0}
+ .ss-hundred {margin-top:15px;padding-top:14px}
+}
+@media(max-width:365px){
+ .ss-wheel {width:30%}
+ .ss-wheel span {display:none}
+ .ss-distribution {gap:9px}
+}

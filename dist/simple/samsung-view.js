@@ -403,23 +403,57 @@ const samsungFlow=(()=>{
    ${snap?btn('h-new','새 분석 시작','','link'):''} ${btn('h-print','인쇄 / PDF','','link')} ${btn('h-export','텍스트 내려받기','','link')}</div>`;
  }
  function market(){
-  const labels=['DX','DS','SDC','Harman','내부거래 조정 등'];
-  const total=filing.segments.slice(0,4).reduce((a,b)=>a+b,0);
-  return `<details class="q-proof"><summary>어디서 매출이 나오나요?</summary>
-   <p>2026년 1~3분기 연결 주석 27 · 내부거래 조정 전 부문 매출</p>
-   ${line('부문 합계',money(total))}<div class="ss-mix"><div aria-label="내부거래 차감 전후 비율"><i style="width:${100*(total+filing.segments[4])/total}%"></i><i style="width:${-100*filing.segments[4]/total}%"></i></div></div>
-   ${labels.map((k,i)=>line(k,money(filing.segments[i]))).join('')}${line('연결 매출',money(total+filing.segments[4]))}
-   ${sourceLinks()}</details>`;
+  const labels=['모바일·가전 DX','반도체 DS','디스플레이 SDC','하만'];
+  const amounts=filing.segments.slice(0,4);
+  const total=amounts.reduce((a,b)=>a+b,0);
+  const adjustment=filing.segments[4];
+  if(!(total>0)||!amounts.every(n=>Number.isFinite(n)&&n>=0)||!Number.isFinite(adjustment))return '';
+  const parts=amounts.map((value,i)=>({label:labels[i],value,share:100*value/total,index:i})).sort((a,b)=>b.value-a.value);
+  let offset=0;
+  const arcs=parts.map(({share,index})=>{
+   const arc=`<circle class="ss-part-${index}" cx="60" cy="60" r="49" pathLength="100"
+    stroke-dasharray="${share} ${100-share}" stroke-dashoffset="${-offset}"/>`;
+   offset+=share;
+   return arc;
+  }).join('');
+  return `<section class="ss-revenue">
+   <h2>사업부별 매출 구성</h2>
+   <p class="ss-period">2026년 1~3분기 · 내부거래 조정 전</p>
+   <div class="ss-distribution">
+    <div class="ss-wheel">
+     <svg viewBox="0 0 120 120" aria-hidden="true"><g transform="rotate(-90 60 60)" fill="none" stroke="currentColor" stroke-width="21">${arcs}</g></svg>
+     <span>부문 합계<b>${money(total)}</b></span>
+    </div>
+    <ul>${parts.map(({label,share,index})=>`<li><i class="ss-part-${index}"></i>${label}<b>${nf(share,1)}%</b></li>`).join('')}</ul>
+   </div>
+   <div class="ss-adjust"><span>내부거래 조정 등 ${money(adjustment)}</span><b>연결 매출 ${money(total+adjustment)}</b></div>
+   <div class="ss-net-bar" aria-hidden="true"><i style="width:${100*(total+adjustment)/total}%"></i></div>
+  </section>`;
+ }
+ function hundredWon(){
+  if(!(f.sales>0))return line('확인된 누적 매출',money(f.quarterSales));
+  const parts=[['매출원가',f.cost],['판관비',f.selling],['영업이익',f.op]];
+  return `<section class="ss-hundred"><h2>매출 100원 중</h2>
+   <p class="ss-period">2025년 10월~2026년 9월 · 최근 4개 분기 연결</p>
+   <div class="ss-cost-bar" aria-hidden="true">${parts.map(([,value])=>`<i style="width:${100*value/f.sales}%"></i>`).join('')}</div>
+   <div class="ss-cost-labels">${parts.map(([name,value])=>`<span><i></i>${name}<b>${nf(100*value/f.sales,1)}원</b></span>`).join('')}</div>
+  </section>`;
+ }
+ function composition(){
+  if(f.receipt!==filing.current)return hundredWon();
+  return `<div class="ss-composition">${market()}${hundredWon()}</div>`;
  }
  const input=(name,label,value)=>`<label class="field">${label}<input name="${name}" type="number" step="any" value="${esc(value??'')}"></label>`;
  const form=(kind,body)=>`<form id="ss-horizon-form" data-kind="${kind}">${body}<button class="btn soft">적용</button><p class="error" role="alert"></p></form>`;
  function body(d,snap){
   if(snap)return showReport(d,null,snap);
   if(d.at==='start')return heading('삼성전자는 어떻게 돈을 버나요?')+
-   `<p>반도체, 스마트폰, 가전 등을 만들어 팔아요.</p><p class="q-help">${esc(basisText())}</p>
-    ${f.receipt===filing.current?market():''}
-    ${f.sales>0?`<h2>매출 100원 중</h2>${[['매출원가',f.cost],['판관비',f.selling],['영업이익',f.op]].map(([k,v])=>line(k,nf(100*v/f.sales,1)+'원')).join('')}`:line('확인된 누적 매출',money(f.quarterSales))}
-    <p class="q-help">${sourceLinks()}</p>${btn('h-go','간단 분석 시작','sales','btn primary')}`;
+   `<div class="ss-intro">${composition()}
+    ${btn('h-go','간단 분석 시작','sales','btn primary')}
+    <details class="q-proof"><summary>공시 기준과 출처</summary>
+     <p>${esc(basisText())}</p>
+     <p>사업부별 비중은 내부거래 조정 전 네 부문의 합계를 기준으로 계산해요. 매출 100원 구조는 전망에 쓰는 최근 네 분기 연결 실적 기준이에요.</p>
+     ${sourceLinks()}</details></div>`;
   if(d.at==='sales'){
    const steps=S.magnitudes(f.history??[]);
    const labels=['많이 줄어들 것 같아요','조금 줄어들 것 같아요','비슷할 것 같아요','조금 늘어날 것 같아요','많이 늘어날 것 같아요'];
@@ -530,5 +564,5 @@ const samsungFlow=(()=>{
   }
   update(d);
  }
- return {view,action,submit,modern,links:L.links,manual:L.manual,pair:L.pair};
+ return {view,action,submit,modern,composition,links:L.links,manual:L.manual,pair:L.pair};
 })();

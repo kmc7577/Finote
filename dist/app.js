@@ -87,6 +87,7 @@ function analysis(c){
  const allowed=c.rows.slice(1).map(r=>r[0]);if(!allowed.includes(year))year=allowed.at(-1);
  const rows=c.rows.filter(r=>r[0]<=year),b=rows.at(-1),a=rows.at(-2),e=effects(a,b);
  return companyTitle(c,dropdown('yearSelect',allowed.reverse().map(y=>[y,y+'년 연간']),year,'calendar','기준 연도')+noteBtn(c))+
+ (c.id==='ss'&&year===c.rows.at(-1)[0]?`<section class="card ss-overview">${samsungFlow.composition()}</section>`:'')+
  metrics(rows)+latestCard(c)+`<div class="overview">
  <section class="card trend"><div class="row"><h2>실적 추이</h2>${rows.length>3?`<div class="seg">${[3,5].map(n=>`<button data-action="span" data-value="${n}" aria-pressed="${span===n}">${Math.min(n,rows.length)}년</button>`).join('')}</div>`:''}</div>
  <div class="legend"><span><i class="square"></i>${dropdown('barSelect',[[1,'매출액'],[2,'영업이익'],[3,'당기순이익']],bar,'','막대 지표')}</span><span><i class="linekey"></i>영업이익률</span><small id="units"></small></div>

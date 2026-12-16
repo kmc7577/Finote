@@ -14,6 +14,20 @@ const fs=require('node:fs');
   const main=()=>page.innerText('#main');
   await page.goto(process.env.FINOTE_URL+'#simple/ss');
   assert.match(await main(),/어떻게 돈을 버나요/);
+  async function checkComposition(){
+   const charts=page.locator('.ss-composition');
+   assert.equal(await charts.locator('.ss-wheel circle').count(),4);
+   assert.equal(await charts.locator('.ss-cost-bar i').count(),3);
+   assert.ok(await charts.locator('.ss-wheel').isVisible());
+   assert.ok(await charts.locator('.ss-cost-bar').isVisible());
+   assert.match(await charts.innerText(),/65\.5%/);
+   assert.deepEqual(await charts.locator('.ss-cost-labels b').allTextContents(),['36.0원','17.9원','46.1원']);
+  }
+  await checkComposition();
+  await page.goto(process.env.FINOTE_URL+'#company');
+  await page.waitForSelector('.ss-overview');
+  await checkComposition();
+  await page.goto(process.env.FINOTE_URL+'#simple/ss');
   await go('sales');
   await click('h-pick',0);
   assert.match(await main(),/15\.2604/);
