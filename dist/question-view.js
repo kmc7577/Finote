@@ -155,7 +155,7 @@ const questionView=(()=>{
   const d=getDraft(c);
   if(!Object.keys(d.answers).length)return '';
   const done=Q.model(c,d).at==='result';
-  return `<button class="draft" data-action="guides" data-id="${esc(c.id)}"><b>${esc(c.name)} · 간단 분석</b><small>${done?'결과 보기':'이어서 답하기'}</small></button>`;
+  return `<button class="draft" data-action="${c.id==='ss'?'legacy04':'guides'}" data-id="${esc(c.id)}"><b>${esc(c.name)} · ${c.id==='ss'?'이전 0.4 ':''}간단 분석</b><small>${done?'결과 보기':'이어서 답하기'}</small></button>`;
  }
  return {view,action,link};
 })();

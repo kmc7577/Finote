@@ -4,7 +4,7 @@ function routePage(){
  if(route==='from-simple')return 2;
  if(/^simple\/(ss|sk|nv)$/.test(route))return 6;
  const i=hashes.indexOf(route);
- return i>=0&&i<=6?i:0;
+ return i>=0&&i<=7?i:0;
 }
 function simpleDraft(){
  try{
@@ -34,7 +34,7 @@ function modeLinks(c){
  if(c.fromSimple)return `<div class="bridge"><span>간단 모드에서 가져온 예상 EPS와 PER입니다. 여기서 조정한 값은 화면을 나가면 사라져요.</span><a href="./simple/#report">간단 리포트로 돌아가기 →</a></div>`;
  if(page!==4)return '';
  const {analysis:a}=simpleDraft();
- const links=[questionView.link(c),a?.ok?`<a class="link" href="./simple/#report">간단 리포트 · ${esc(a.company.name)}</a>`:'',trendDraftLink()].filter(Boolean);
+ const links=[c.id==='ss'?samsungFlow.links():'',questionView.link(c),a?.ok?`<a class="link" href="./simple/#report">간단 리포트 · ${esc(a.company.name)}</a>`:'',trendDraftLink()].filter(Boolean);
  return links.length?`<div class="bridge">${links.join('')}</div>`:'';
 }
 function trendDraftLink(){
@@ -53,7 +53,7 @@ function trendLine(c){
 }
 function previewHome(){
  const {draft,analysis:a}=simpleDraft(),recent=recentCompanies();
- const replies=Object.keys(state.questions||{}).map(get).filter(Boolean).map(questionView.link).join('');
+ const replies=samsungFlow.links()+Object.keys(state.questions||{}).map(get).filter(Boolean).map(questionView.link).join('');
  const firms=[...new Set([...recent.map(c=>c.id),...companies.map(c=>c.id)])].slice(0,4).map(get);
  const reports=Object.entries(state.reports||{}).filter(([id])=>get(id)).sort((x,y)=>y[1].savedAt-x[1].savedAt);
  return `<div class="title-row"><h1>최근 기록</h1>${button('guides','간단 분석','calc','primary')}</div>

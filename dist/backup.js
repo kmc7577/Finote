@@ -84,6 +84,7 @@ const webBackup = (() => {
       })
     )
       return false;
+    if ('samsung' in v && !SamsungSimple.validStore(v.samsung)) return false;
     if (!map('questions', (d) => FinoteQuestions.valid(d))) return false;
     return fields(v, ['savedAt'], Number.isFinite)
       && fields(v, ['ind'], x => record(x) && Object.entries(x).every(([id, code]) => ids.has(id) && string(code)))
@@ -91,7 +92,7 @@ const webBackup = (() => {
   }
   function decode(text) {
     const v = JSON.parse(text);
-    const supported = [1, 2].includes(v?.version) || (v?.version === 3 && record(v.questions));
+    const supported = (v?.version===4 && record(v.samsung)) || [1, 2].includes(v?.version) || (v?.version === 3 && record(v.questions));
     if (!supported || !validate(v))
       throw Error('백업 형식 또는 값을 확인해 주세요.');
     const { custom, notes, benchmarks = {}, reports = {}, scenarios = {}, savedAt } = v;
@@ -100,6 +101,7 @@ const webBackup = (() => {
       custom,
       notes,
       current,
+      ...(v.samsung ? { samsung:v.samsung } : {}),
       questions: v.questions || {},
       ind: v.ind || {}, recent: v.recent || [],
       benchmarks,
@@ -108,6 +110,6 @@ const webBackup = (() => {
       ...(savedAt === undefined ? {} : { savedAt }),
     };
   }
-  const encode = (v) => JSON.stringify({ ...v, version: Object.keys(v.questions || {}).length ? 3 : 2 });
+  const encode = (v) => JSON.stringify({ ...v, version: v.samsung ? 4 : Object.keys(v.questions || {}).length ? 3 : 2 });
   return { validate, decode, encode };
 })();

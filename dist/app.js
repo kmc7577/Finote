@@ -18,7 +18,7 @@ const paths={
 };
 const icon=(n,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[n]}</svg>`;
 $$('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
-const main=$('#main'),dlg=$('#dialog'),tabs=['기업 분석','기업 비교','밸류에이션','분석 노트','내 리포트','최근 기록','간단 분석'],hashes=['company','compare','valuation','notes','report','home','simple'],key='finote-preview-03';
+const main=$('#main'),dlg=$('#dialog'),tabs=['기업 분석','기업 비교','밸류에이션','분석 노트','내 리포트','최근 기록','간단 분석','이전 간단 분석'],hashes=['company','compare','valuation','notes','report','home','simple','simple-04'],key='finote-preview-03';
 let storageBlocked=false;
 function readState(){
  try{
@@ -228,9 +228,9 @@ function render(){
  observer.disconnect();const c=active();
  $('nav').innerHTML=[0,1,2,3,4].map(i=>`<button data-action="page" data-value="${i}" ${i===page?'aria-current="page"':''} aria-label="${tabs[i]}"><span class="long">${tabs[i]}</span><span class="brief">${["기업 분석","기업 비교","밸류에이션","노트","리포트"][i]}</span></button>`).join('');
  document.title=`${c.name} · ${tabs[page]} | Finote`;
- main.innerHTML=[analysis,compare,valuation,notes,reportPage,previewHome,questionView.view][page](c);
+ main.innerHTML=[analysis,compare,valuation,notes,reportPage,previewHome,c.id==='ss'?samsungFlow.view:questionView.view,questionView.view][page](c);
  if([2,4].includes(page))main.insertAdjacentHTML('afterbegin',modeLinks(c));
- if(page===5)document.title='Finote · 0.4 프리뷰';
+ if(page===5)document.title='Finote · 최근 기록';
  if(!$('h1',main))main.insertAdjacentHTML('afterbegin',`<h1 class="sr">${esc(c.name)} ${tabs[page]}</h1>`);
  scrollRegions();
  if(page===0){chart();observer.observe($('#chart'))}
@@ -345,7 +345,7 @@ function editNote(c,addText=''){
 function backup(){
  popup('백업 및 복원',`<p>추가한 기업, 간단 분석 답변, 분석 노트, 밸류에이션 가정과 내 리포트는 현재 브라우저에 보관돼요. 기기를 바꿀 때 백업을 옮겨 복원할 수 있어요.</p><div class="footbtn">${button('download','백업 파일 저장','db','primary')}${button('copybackup','백업 내용 복사','copy')}<label for="upload" class="btn">${icon('restore')}백업 파일 복원</label><input type="file" id="upload" accept=".json,application/json" hidden></div>
  <details class="restorebox"><summary>복사해 둔 백업 내용으로 복원</summary><textarea id="pasted" rows="4" placeholder="복사해 둔 백업 내용을 붙여넣으세요." aria-label="백업 내용"></textarea>${button('pasterestore','붙여넣은 내용으로 복원','restore','soft tiny')}</details>
- <p class="caption">이전 리포트의 백업은 <a href="./simple/#archive">이전 간단 분석</a> 또는 <a href="./trend/#archive">이전 추세 분석</a>에서 열 수 있어요. 파일 저장이 막힌 화면에서는 백업 내용을 복사해 메모 앱 등에 보관하세요. 복원하면 현재 기록이 교체돼요. 간단 분석 답변이 있으면 백업 형식 3을 사용해요. 이전 형식 1과 2도 여기서 복원할 수 있어요.</p><p class="error" role="alert"></p>`);
+ <p class="caption">이전 리포트의 백업은 <a href="./simple/#archive">이전 간단 분석</a> 또는 <a href="./trend/#archive">이전 추세 분석</a>에서 열 수 있어요. 파일 저장이 막힌 화면에서는 백업 내용을 복사해 메모 앱 등에 보관하세요. 복원하면 현재 기록이 교체돼요. 삼성전자 간단 리포트는 백업 형식 4에 저장돼요. 이전 형식 1~3도 복원할 수 있어요.</p><p class="error" role="alert"></p>`);
  $('#upload').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{restoreText(await f.text())}catch{$('.error',dlg).textContent='파일을 읽지 못했어요.'}finally{e.target.value=''}}
 }
 function restoreText(text){
@@ -353,7 +353,7 @@ function restoreText(text){
  try{next=webBackup.decode(text)}
  catch{$('.error',dlg).textContent='지원하는 웹 백업 파일인지 확인해 주세요. 기존 기록은 그대로예요.';return}
  const count=k=>Object.keys(next[k]).length;
- ask('백업 복원',`현재 기록 전체를 교체합니다. 먼저 기존 기록을 백업하세요. 추가 기업 ${next.custom.length}개 · 간단 분석 ${count('questions')}개 · 노트 ${count('notes')}개 · 가정 ${count('scenarios')}개 · 리포트 ${count('reports')}개를 복원할까요?`,()=>{
+ ask('백업 복원',`현재 기록 전체를 교체합니다. 먼저 기존 기록을 백업하세요. 추가 기업 ${next.custom.length}개 · 간단 분석 ${count('questions')+(next.samsung?1:0)}개 · 삼성전자 간단 리포트 ${next.samsung?.saved.length||0}개 · 노트 ${count('notes')}개 · 가정 ${count('scenarios')}개 · 리포트 ${count('reports')}개를 복원할까요?`,()=>{
   try{localStorage.setItem(key,JSON.stringify(next))}
   catch{toast('저장하지 못해 복원을 중단했어요. 기존 기록은 그대로예요.');return}
   state=next;storageBlocked=false;scenarios={};keptKey=null;pending=null;fastCo=null;
@@ -370,7 +370,9 @@ document.addEventListener('click',async e=>{
  switch(action){
  case 'home':navigate(0);break;
  case 'guides':navigate(6,id);break;
- case 'qa':if(page===6)questionView.action(c,el.dataset);break;
+ case 'ss':samsungFlow.action(el.dataset);break;
+ case 'legacy04':navigate(7,'ss');break;
+ case 'qa':if(page===6||page===7)questionView.action(c,el.dataset);break;
  case 'practice':startPractice();break;
  case 'reportFor':navigate(4,id);break;
  case 'page':navigate(+value);break;
@@ -422,6 +424,12 @@ main.addEventListener('change',e=>{
  }render()
 });
 main.addEventListener('input',e=>{
+ if(e.target.closest('#ss-number')){
+  const next=$('[data-ss="next"]',main);
+  if(next)next.disabled=true;
+  return;
+ }
+ if(e.target.id==='ss-memo'){state.samsung.draft.memo=e.target.value;quietSave();return}
  if(e.target.id==='sentence'){pending=null;$('#sentencecheck').innerHTML='';$('#quickmsg').textContent='';return}
  if(e.target.dataset.report){reportInput(e.target);return}
  const t=e.target,k=t.dataset.range||t.dataset.model;if(!k)return;
@@ -435,7 +443,7 @@ main.addEventListener('input',e=>{
  $('#quickmsg').textContent='';$('#sentence').value='';$('#sentencecheck').innerHTML='';pending=null;
  updateModel()
 });
-main.addEventListener('submit',e=>{if(e.target.id==='quickVal'){e.preventDefault();applySentence($('#sentence').value)}if(e.target.id==='rtodo'){e.preventDefault();reportAction('rtodoadd',active())}});
+main.addEventListener('submit',e=>{if(e.target.id==='ss-number'){e.preventDefault();samsungFlow.manual(e.target);return}if(e.target.id==='quickVal'){e.preventDefault();applySentence($('#sentence').value)}if(e.target.id==='rtodo'){e.preventDefault();reportAction('rtodoadd',active())}});
 window.addEventListener('hashchange',()=>navigate(routePage(),location.hash.match(/^#simple\/(ss|sk|nv)$/)?.[1]));
 document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dlg.open){e.preventDefault();search()}

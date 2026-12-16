@@ -86,6 +86,8 @@ for(const [index,hash,expected] of [['index.html','','삼성전자'],['trend/ind
    const html=()=>nodes['#main'].innerHTML;
    const act=(q,value='')=>run('questionView.action(active(),'+JSON.stringify({q,value})+')');
    run('guidePopup()');
+   assert.match(html(),/시작하기/);
+   run('navigate(7)'); // 0.4 archive remains reproducible
    assert.match(html(),/제품 하나/);
    assert.doesNotMatch(html(),/추세 모드|%|영업이익|달라질 부분/);
    assert.equal((html().match(/data-q="pick"/g)||[]).length,6);
@@ -110,7 +112,7 @@ for(const [index,hash,expected] of [['index.html','','삼성전자'],['trend/ind
    run("navigate(6,'nv')");
    assert.match(html(),/광고 한 건/);
    act('pick','-1');
-   run("navigate(6,'ss')");
+   run("navigate(7,'ss')");
    assert.equal(html(),initial);
    act('go','price');act('pick','-2');act('next');act('pick','1');
    act('next');assert.match(html(),/모두 합치면/);
@@ -122,7 +124,7 @@ for(const [index,hash,expected] of [['index.html','','삼성전자'],['trend/ind
    assert.equal(json.questions.ss.at,'result');
    assert.equal(run('webBackup.decode(webBackup.encode(state)).questions.ss.at'),'result');
    run("navigate(5)");assert.match(html(),/이어서 답하기/);
-   run("location.hash='#simple';navigate(routePage())");
+   run("location.hash='#simple-04';navigate(routePage())");
    assert.match(html(),/내 답으로 본 삼성전자/);
    assert.equal(vm.runInContext('parseNum("8,5")',ctx),NaN);
   }
