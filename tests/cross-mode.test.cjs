@@ -87,12 +87,12 @@ for(const [index,hash,expected] of [['index.html','','삼성전자'],['trend/ind
    const act=(q,value='')=>run('questionView.action(active(),'+JSON.stringify({q,value})+')');
    run('guidePopup()');
    assert.match(html(),/시작하기/);
-   run('navigate(7)'); // 0.4 archive remains reproducible
+   // 0.4에서 가격·판매량으로 답한 초안은 그 답과 화면, 결과 그대로 다시 열린다.
+   run("state.questions={ss:Object.assign(FinoteQuestions.empty(active()),{at:'price',answers:{price:'1'}})}");
+   run('navigate(7)');
    assert.match(html(),/제품 하나/);
    assert.doesNotMatch(html(),/추세 모드|%|영업이익|달라질 부분/);
    assert.equal((html().match(/data-q="pick"/g)||[]).length,6);
-   assert.match(html(),/data-q="next"[^>]*disabled/);
-   act('pick','1');
    assert.doesNotMatch(html(),/%|영업이익/);
    act('next');
    assert.match(html(),/그 가격이면/);
@@ -110,8 +110,17 @@ for(const [index,hash,expected] of [['index.html','','삼성전자'],['trend/ind
    act('compare');
    assert.equal(html(),initial);
    run("navigate(6,'nv')");
-   assert.match(html(),/광고 한 건/);
-   act('pick','-1');
+   // 새 질문은 가격·판매량을 따로 묻지 않고 매출 하나와 비용만 묻는다.
+   assert.match(html(),/내년 NAVER 매출은 어떻게/);
+   assert.doesNotMatch(html(),/광고 한 건|그 가격이면|모두 합치면|판매량/);
+   assert.equal((html().match(/data-q="pick"/g)||[]).length,6);
+   assert.match(html(),/data-q="next"[^>]*disabled/);
+   act('pick','-1');act('pick','1');act('pick','-1');
+   act('next');
+   assert.match(html(),/100원어치/);
+   assert.doesNotMatch(html(),/모두 합치면/);
+   act('back');
+   assert.match(html(),/내년 NAVER 매출은 어떻게/);
    run("navigate(7,'ss')");
    assert.equal(html(),initial);
    act('go','price');act('pick','-2');act('next');act('pick','1');
@@ -119,7 +128,8 @@ for(const [index,hash,expected] of [['index.html','','삼성전자'],['trend/ind
    act('pick','0');act('next');act('next');
    assert.match(html(),/영업이익 변화/);
    const json=JSON.parse(saved['finote-preview-03']);
-   assert.equal(json.questions.nv.answers.price,'-1');
+   assert.equal(json.questions.nv.answers.sales,'-1');
+   assert.equal(json.questions.nv.answers.price,undefined);
    assert.equal(json.questions.ss.answers.total,'0');
    assert.equal(json.questions.ss.at,'result');
    assert.equal(run('webBackup.decode(webBackup.encode(state)).questions.ss.at'),'result');

@@ -23,13 +23,15 @@ const base=process.env.FINOTE_URL||'http://127.0.0.1:3000/';
  }
  await page.click('.brand');
  await page.click('header [data-action="guides"]');
- await page.waitForSelector('[data-ss=go][data-value=price]');
+ await page.waitForSelector('[data-ss=go][data-value=sales]');
  await page.goto(new URL('#simple-04',base).href);
  await page.waitForSelector('.q-choices');
  const step=async(q,value)=>page.click('[data-q="'+q+'"]'+(value?'[data-value="'+value+'"]':''));
  assert.doesNotMatch(await page.innerText('#main'),/추세 모드|%/);
- await step('pick','1');await step('next');await step('pick','0');
+ // 매출 하나만 묻고 곧바로 폭을 보여 준다. 이어서 비용만 묻는다.
+ await step('pick','1');
  assert.match(await page.innerText('#main'),/8.09%/);
+ assert.doesNotMatch(await page.innerText("#main"),/판매량은 어떻게|그 가격이면|모두 합치면/);
  await step('edit');await page.fill('#q-edit input','10');await page.click('#q-edit button[type=submit]');
  await step('next');await step('pick','0');await step('next');
  assert.match(await page.innerText('#main'),/영업이익 변화/);

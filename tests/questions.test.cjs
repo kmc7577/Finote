@@ -104,6 +104,57 @@ test('11 · 수동값, 손실, 비용 하한, 기준 실적 변경과 미응답 
  assert.equal(estimate(loss,complete(loss,unchanged,{sales:manual(10)})).op,-44);
  assert.equal(estimate(loss,complete(loss,unchanged,{sales:manual(-100)})).op,0);
  assert.equal(estimate(c,Q.empty(c)),null);
- assert.equal(Q.draft(c,complete(demo,unchanged)).at,'price');
+ assert.equal(Q.draft(c,complete(demo,unchanged)).at,'sales');
  assert.equal(Q.valid({...Q.empty(demo),answers:{price:'bad'}}),false);
+});
+
+// 질문 흐름 정리 · 가격과 판매량을 따로 묻지 않고 매출 하나만 묻는다
+const legacyOnly={price:'1',volume:'-1',total:'0',cost:'1'};
+test('질문 흐름 · 새 답은 매출과 비용 두 질문뿐이고 전체 매출을 되묻지 않는다',()=>{
+ for(const co of companies){
+  const cost=Q.hasCost(co.rows.at(-1));
+  for(const sales of Q.choices){
+   const d=complete(co,cost?{sales,cost:'0'}:{sales}),m=Q.model(co,d);
+   assert.deepEqual(m.seq,cost?['sales','cost']:['sales']);
+   assert.equal(m.at,'result');
+   assert.equal(m.legacy,false);
+   assert.equal(m.sales.choice,sales);
+  }
+ }
+ const fresh=Q.model(c,Q.empty(c));
+ assert.equal(fresh.at,'sales');assert.equal(fresh.pending,'sales');
+ assert.equal(Q.model(c,{...Q.empty(c),at:'price'}).at,'sales');
+});
+test('질문 흐름 · 매출 답 하나는 이전의 가격·판매량 두 답과 같은 매출 변화율이다',()=>{
+ for(const price of Q.choices)for(const volume of Q.choices){
+  const old=Q.model(c,complete(c,{price,volume,total:'0',cost:'0'})),combined=Q.combine({price,volume});
+  const answer=combined==='ask'?'0':combined;
+  const now=Q.model(c,complete(c,{sales:answer,cost:'0'}));
+  assert.equal(now.sales.rate,old.sales.rate,price+' '+volume);
+  assert.equal(now.sales.source,old.sales.source);
+ }
+ // 8.09%는 2025년 매출 실적 변화와 같은 값이고 두 번 곱하지 않는다.
+ assert.equal(Q.model(c,complete(c,{sales:'1',cost:'0'})).sales.rate,8.09);
+});
+test('질문 흐름 · 이전 답은 이전 규칙 그대로 열리고 새 답과 섞이지 않는다',()=>{
+ const d=complete(c,legacyOnly),m=Q.model(c,d);
+ assert.ok(Q.isLegacy(d));assert.equal(m.legacy,true);
+ assert.deepEqual(m.seq,['price','volume','total','cost']);
+ assert.deepEqual(Q.model(c,complete(c,{price:'1',volume:'2',cost:'0'})).seq,['price','volume','cost']);
+ assert.ok(!Q.isLegacy(complete(c,{sales:'1',cost:'0'})));
+ assert.ok(!Q.isLegacy(Q.empty(c)));
+ assert.equal(Q.valid(d),true);
+ assert.equal(Q.valid(complete(c,{sales:'1',cost:'0'})),true);
+ assert.equal(Q.valid({...Q.empty(c),answers:{total:'bad'}}),false);
+ assert.equal(Q.valid({...Q.empty(c),answers:{sales:'3'}}),false);
+});
+test('질문 흐름 · 매출 답을 바꾸면 직접 입력한 매출만 지우고 비용 입력은 남긴다',()=>{
+ const d=complete(c,{sales:'1',cost:'1'},{sales:manual(8),cost:manual(.5)});
+ const changed=Q.choose(d,'sales','-2');
+ assert.equal(changed.edits.sales,undefined);
+ assert.equal(changed.edits.cost.value,.5);
+ assert.equal(changed.answers.cost,'1');
+ assert.equal(Q.choose(d,'sales','1'),d);
+ assert.equal(Q.choose(d,'total','1'),d);
+ assert.equal(Q.choose(d,'volume','bad'),d);
 });

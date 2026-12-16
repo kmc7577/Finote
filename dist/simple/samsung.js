@@ -2,7 +2,7 @@
 // Money is in 억원, share counts in shares, rates in percentage points.
 // References: finance.js Samsung filings, notes 10, 11, 18, 21, 22 and 26. See docs/samsung.md.
 const SamsungSimple=(()=>{
- const version='SS-2025/16-v1.0.1';
+ const version='SS-2025/16-v1.1.0';
  function median(a){
   const sorted=[...a].sort((x,y)=>x-y);
   return (sorted[Math.floor((a.length-1)/2)]+sorted[Math.floor(a.length/2)])/2;
@@ -17,14 +17,19 @@ const SamsungSimple=(()=>{
   history:'2023~2025년 연결 실적 중앙값'
  };
  const inflation=2.7,wage=inflation+0.6;
- const neutral={price:0,volume:0,total:0,material:0,rd:0,other:inflation,g:2,r:null,per:null,pbr:null};
+ const neutral={sales:0,driver:50,price:0,volume:0,total:0,material:0,rd:0,other:inflation,g:2,r:null,per:null,pbr:null};
  const methods=['PER','PBR','RIM','directPER','directPBR'];
- const operations=['price','volume','material','rd','other'];
- const fields=[...operations,'total','r','g','roe','per','pbr'];
+ // v1.1.0 asks one sales question and, only when sales change, which side drove it.
+ // price, volume and total belong to v1.0.1 drafts and stay readable.
+ const operations=['sales','driver','material','rd','other'];
+ const legacyOps=['price','volume','total'];
+ const fields=[...operations,...legacyOps,'r','g','roe','per','pbr'];
  const status=['manual','proposal','same','unsure','skip'];
  const initial=()=>({at:'start',answers:{},methods:['PER'],allocation:null,basis:'normal',memo:''});
- function inputOK(k,x){
+ // kind matters only for driver: a preset is a volume share in percent, a typed value is the volume change itself.
+ function inputOK(k,x,kind){
   if(!fixed(x)||!Number.isSafeInteger(Math.trunc(x)))return false;
+  if(k==='driver')return kind==='manual'?x>-100:x>=0&&x<=100;
   if(['per','pbr','r'].includes(k))return x>0;
   return ['roe','g'].includes(k)||x>=-100;
  }
@@ -34,8 +39,10 @@ const SamsungSimple=(()=>{
    &&typeof d.memo==='string'&&d.memo.length<=3000&&Array.isArray(d.methods)&&d.methods.every(k=>methods.includes(k))
    &&d.answers&&typeof d.answers==='object'&&!Array.isArray(d.answers)
    &&Object.entries(d.answers).every(([k,a])=>fields.includes(k)&&a&&status.includes(a.kind)
-    &&(['skip','unsure'].includes(a.kind)?a.value===null:inputOK(k,a.value))
-    &&typeof a.source==='string'&&a.source.length<=300);
+    &&(['skip','unsure'].includes(a.kind)?a.value===null:inputOK(k,a.value,a.kind))
+    &&typeof a.source==='string'&&a.source.length<=300)
+   // A v1.0.1 draft whose opposite-direction answers cannot be split would fail every redraw.
+   &&!(isLegacy(d)&&needsTotal(d)&&d.answers.total?.value!=null&&d.answers.price.value<=-100);
  }
  function validStore(s){
   return s&&valid(s.draft)&&Array.isArray(s.saved)&&s.saved.every(x=>x&&valid(x.draft)&&typeof x.version==='string'
@@ -89,12 +96,19 @@ const SamsungSimple=(()=>{
   const a=d.answers[k],fallback=k==='roe'?f.roe:neutral[k];
   return a?.value??fallback;
  }
+ const isLegacy=d=>legacyOps.some(k=>d.answers[k])&&!d.answers.sales&&!d.answers.driver;
  function needsTotal(d){
   const {price:p,volume:q}=d.answers;
-  return p?.kind==='proposal'&&q?.kind==='proposal'&&p.value*q.value<0;
+  return isLegacy(d)&&p?.kind==='proposal'&&q?.kind==='proposal'&&p.value*q.value<0;
+ }
+ // With no change in sales the split cannot matter, so the driver question is not asked.
+ function needsDriver(d){
+  const v=d.answers.sales?.value;
+  return !isLegacy(d)&&v!=null&&v!==0&&d.answers.driver?.kind!=='manual';
  }
  function sequence(d){
-  return ['price','volume',...(needsTotal(d)?['total']:[]),'material','rd','other'];
+  if(isLegacy(d))return ['price','volume',...(needsTotal(d)?['total']:[]),'material','rd','other'];
+  return ['sales',...(needsDriver(d)?['driver']:[]),'material','rd','other'];
  }
  function valuationSteps(d){
   const has=k=>d.methods.includes(k);
@@ -110,6 +124,18 @@ const SamsungSimple=(()=>{
   }
   if(p<=-100)throw Error('가격이 0이면 판매량을 역산할 수 없어요.');
   return {p,q:rate(factor(total),factor(p)),rule:'가격 유지 · 전체 매출에서 판매량 계산'};
+ }
+ // Split one sales change G into price p and volume q so that (1+p)(1+q)=1+G.
+ // share is the part of the change that comes from volume, in percent.
+ function drive(G,share){
+  const w=share/100,t=factor(G);
+  const rule=share===50?'매출 변화를 가격과 판매량에 반씩 나눠 반영':share===0?'매출 변화를 가격 변화로만 반영':
+   share===100?'매출 변화를 판매량 변화로만 반영':'매출 변화의 '+share+'%는 판매량, 나머지는 가격으로 반영';
+  return {p:100*(t**(1-w)-1),q:100*(t**w-1),rule};
+ }
+ // Price and volume typed separately: volume is the typed change and price is what is left of the sales change.
+ function fromVolume(G,q){
+  return {p:100*(factor(G)/factor(q)-1),q,rule:'가격과 판매량을 따로 정한 값'};
  }
  function operating(f,{p,q,material,rd,other}){
   const sales=f.sales*factor(p)*factor(q);
@@ -172,14 +198,19 @@ const SamsungSimple=(()=>{
   }
   return {...v,low:Math.min(...grid),high:Math.max(...grid),excluded:9-grid.length};
  }
- function calculate(f,d){
-  const used=Object.fromEntries(fields.map(k=>[k,applied(f,d,k)]));
+ function legacyParts(d,used){
   const {price,volume}=d.answers;
   const shared=price?.kind==='proposal'&&volume?.kind==='proposal';
   const opposed=needsTotal(d);
   const total=opposed&&d.answers.total?.value!=null?used.total:
    shared&&used.price*used.volume>0?(Math.abs(used.price)>Math.abs(used.volume)?used.price:used.volume):null;
-  const parts=split(used.price,used.volume,total);
+  return split(used.price,used.volume,total);
+ }
+ // parts overrides the split of price and volume, for what-if checks that keep one side fixed.
+ function calculate(f,d,parts=null){
+  const used=Object.fromEntries(fields.map(k=>[k,applied(f,d,k)]));
+  const typed=d.answers.driver?.kind==='manual'&&!isLegacy(d);
+  parts??=isLegacy(d)?legacyParts(d,used):typed?fromVolume(used.sales,used.driver):drive(used.sales,used.driver);
   const o=operating(f,{...used,...parts});
   const next=earnings(f,o.op,d.allocation);
   const normal=earnings(f,o.sales*f.normal,d.allocation);
@@ -202,6 +233,6 @@ const SamsungSimple=(()=>{
   return {...o,...next,normal,bps,parts,used,values,effects};
  }
  return {version,sources,methods,fields,initial,valid,validStore,sample,suggest,inputOK,sequence,valuationSteps,
-  split,operating,earnings,value,evaluate,calculate,applied,needsTotal};
+  split,drive,fromVolume,operating,earnings,value,evaluate,calculate,applied,needsTotal,needsDriver,isLegacy};
 })();
 if(typeof module!=='undefined')module.exports=SamsungSimple;

@@ -443,7 +443,7 @@ main.addEventListener('input',e=>{
  $('#quickmsg').textContent='';$('#sentence').value='';$('#sentencecheck').innerHTML='';pending=null;
  updateModel()
 });
-main.addEventListener('submit',e=>{if(e.target.id==='ss-number'){e.preventDefault();samsungFlow.manual(e.target);return}if(e.target.id==='quickVal'){e.preventDefault();applySentence($('#sentence').value)}if(e.target.id==='rtodo'){e.preventDefault();reportAction('rtodoadd',active())}});
+main.addEventListener('submit',e=>{if(e.target.id==='ss-number'){e.preventDefault();samsungFlow.manual(e.target);return}if(e.target.id==='ss-pair'){e.preventDefault();samsungFlow.pair(e.target);return}if(e.target.id==='quickVal'){e.preventDefault();applySentence($('#sentence').value)}if(e.target.id==='rtodo'){e.preventDefault();reportAction('rtodoadd',active())}});
 window.addEventListener('hashchange',()=>navigate(routePage(),location.hash.match(/^#simple\/(ss|sk|nv)$/)?.[1]));
 document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dlg.open){e.preventDefault();search()}

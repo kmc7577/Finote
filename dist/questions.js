@@ -3,7 +3,11 @@
 // the annual totals. A price opinion or a volume opinion is never itself a rate.
 const FinoteQuestions=(()=>{
  const choices=['-2','-1','0','1','2','unsure'];
- const keys=['price','volume','total','cost'];
+ // One sales question and one cost question. price, volume and total belong to drafts
+ // answered before this change and keep their old screens and results.
+ const keys=['sales','cost'];
+ const legacyKeys=['price','volume','total'];
+ const isLegacy=d=>legacyKeys.some(k=>d.answers[k]!==undefined)&&d.answers.sales===undefined;
  const known=v=>choices.includes(v);
  const median=a=>{
   if(!a.length)return null;
@@ -43,12 +47,15 @@ const FinoteQuestions=(()=>{
   if(a.price==='unsure'||a.volume==='unsure'||Number(a.price)*Number(a.volume)<0)return 'ask';
   return Math.abs(+a.price)>Math.abs(+a.volume)?a.price:a.volume;
  }
- const sequence=(c,a)=>['price','volume',...(combine(a)==='ask'?['total']:[]),...(hasCost(c.rows.at(-1))?['cost']:[])];
+ const sequence=(c,a,legacy)=>legacy?['price','volume',...(combine(a)==='ask'?['total']:[]),...(hasCost(c.rows.at(-1))?['cost']:[])]:
+  ['sales',...(hasCost(c.rows.at(-1))?['cost']:[])];
  const stamp=c=>JSON.stringify(c.rows.map(r=>r.slice(0,3)));
- const empty=c=>({base:stamp(c),at:'price',answers:{},edits:{}});
+ const empty=c=>({base:stamp(c),at:'sales',answers:{},edits:{}});
  const draft=(c,saved)=>saved?.base===stamp(c)?saved:empty(c);
  function choose(d,key,value){
-  if(!keys.includes(key)||!known(value)||d.answers[key]===value)return d;
+  // Old drafts keep answering their old questions; every other draft only takes the two new keys.
+  const allowed=isLegacy(d)?['cost',...legacyKeys]:keys;
+  if(!allowed.includes(key)||!known(value)||d.answers[key]===value)return d;
   const answers={...d.answers,[key]:value},edits={...d.edits};
   if(key==='price'||key==='volume')delete answers.total;
   delete edits[key==='cost'?'cost':'sales'];
@@ -64,8 +71,9 @@ const FinoteQuestions=(()=>{
   return /^[+-]?\d+(?:\.\d{1,2})?$/.test(t)?Number(t):NaN;
  }
  function model(c,d){
-  const a=d.answers,seq=sequence(c,a),combined=combine(a);
-  const salesKey=combined==='ask'?'total':'volume';
+  const legacy=isLegacy(d),a=d.answers,seq=sequence(c,a,legacy);
+  const combined=legacy?combine(a):a.sales;
+  const salesKey=!legacy?'sales':combined==='ask'?'total':'volume';
   function resolve(metric,choice){
    const points=history(c.rows,metric),p=propose(points,choice);
    const override=d.edits[metric];
@@ -80,11 +88,11 @@ const FinoteQuestions=(()=>{
    if(p.rate!==null&&!possible(c,metric,p.rate))return {...origin,source:'missing',rate:null};
    return origin;
   }
-  const sales=resolve('sales',combined==='ask'?a.total:combined);
+  const sales=resolve('sales',legacy&&combined==='ask'?a.total:combined);
   const cost=resolve('cost',a.cost);
   const pending=seq.find(k=>!known(a[k]));
   const at=seq.includes(d.at)?d.at:d.at==='result'&&!pending?'result':pending||seq[0];
-  return {seq,at,salesKey,sales,cost,pending};
+  return {seq,at,salesKey,sales,cost,pending,legacy};
  }
  function forecast(c,m,reset){
   if(m.pending)return null;
@@ -102,11 +110,11 @@ const FinoteQuestions=(()=>{
  function valid(d){
   const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
   return obj(d)&&typeof d.base==='string'&&d.base.length<2000&&
-   [...keys,'result'].includes(d.at)&&obj(d.answers)&&obj(d.edits)&&
-   Object.entries(d.answers).every(([k,v])=>keys.includes(k)&&known(v))&&
+   [...keys,...legacyKeys,'result'].includes(d.at)&&obj(d.answers)&&obj(d.edits)&&
+   Object.entries(d.answers).every(([k,v])=>[...keys,...legacyKeys].includes(k)&&known(v))&&
    Object.entries(d.edits).every(([k,v])=>['sales','cost'].includes(k)&&obj(v)&&
     (v.type==='accept'||(v.type==='manual'&&Number.isFinite(v.value)&&Math.abs(v.value)<=1e6&&round(v.value)===v.value)));
  }
- return {choices,history,propose,combine,draft,empty,choose,model,possible,parseValue,forecast,valid,hasSales,hasCost,ratio};
+ return {choices,history,propose,combine,isLegacy,draft,empty,choose,model,possible,parseValue,forecast,valid,hasSales,hasCost,ratio};
 })();
 if(typeof module!=='undefined')module.exports=FinoteQuestions;

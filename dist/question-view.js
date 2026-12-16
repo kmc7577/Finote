@@ -10,11 +10,18 @@ const questionView=(()=>{
   nv:['같은 광고 한 건에 받는 돈은 어떻게 달라질까요?','광고주가 같은 조건에서 내는 돈을 생각해 보세요.','유료 광고는 얼마나 실릴까요?','광고주가 돈을 내고 노출하는 광고 건수예요.','서버 운영비와 인건비, 제휴사에 내는 돈까지 포함해요.'],
   generic:['같은 상품이나 서비스를 한 번 팔 때 받는 돈은 어떻게 달라질까요?','할인 후 회사가 실제로 받는 금액을 생각해 보세요.','상품이나 서비스는 얼마나 팔릴까요?','돈을 내고 산 개수나 이용한 횟수를 떠올려 보세요.','상품을 만들거나 사 오는 돈과 인건비, 광고비 등을 합친 비용이에요.']
  };
- const names=(c)=>({price:c.id==='nv'?'광고 단가':'판매 가격',volume:c.id==='nv'?'유료 광고 건수':'판매량',total:'전체 매출',cost:'100원당 비용'});
+ const names=(c)=>({sales:'내년 매출',price:c.id==='nv'?'광고 단가':'판매 가격',volume:c.id==='nv'?'유료 광고 건수':'판매량',total:'전체 매출',cost:'100원당 비용'});
+ const salesHelp={
+  ss:'반도체와 스마트폰, TV, 가전을 모두 합친 회사 전체 매출을 생각해 보세요. 가격과 판매량의 변화가 이미 들어 있어요.',
+  sk:'메모리 가격과 출하량이 모두 반영된 회사 전체 매출을 생각해 보세요.',
+  nv:'광고뿐 아니라 쇼핑과 콘텐츠 등 다른 사업까지 합친 회사 전체 매출을 생각해 보세요.',
+  generic:'상품 가격이 오르거나 더 많이 팔리면 매출이 늘어요. 둘을 합친 회사 전체 매출을 생각해 보세요.'
+ };
  function prompts(c,a){
   const p=profile[c.id]||profile.generic;
   const rise=+a.price>0;
   return {
+   sales:['내년 '+c.name+' 매출은 어떻게 될 것 같나요?',salesHelp[c.id]||salesHelp.generic],
    price:[p[0],p[1]],
    volume:[rise?(c.id==='nv'?'광고 단가가 오르면 유료 광고 건수는 어떻게 될까요?':'그 가격이면 판매량은 어떻게 달라질까요?'):p[2],p[3]],
    total:['모두 합치면 회사 전체 매출은 어떻게 달라질까요?',c.id==='nv'?'광고 외에 쇼핑, 콘텐츠 등 다른 사업도 포함해요.':'가격과 수량을 함께 생각해 보세요.'],
@@ -29,7 +36,8 @@ const questionView=(()=>{
  function proof(c,k,x){
   const p=x.original||x,rate=v=>value(k,v);
   const a=getDraft(c).answers;
-  const rule=Q.combine(a)==='ask'?'두 답을 함께 본 뒤 고른 전체 매출 답을 썼어요.':
+  const rule=!Q.isLegacy(getDraft(c))?(a.sales==='unsure'?'잘 모르겠다는 답이라 과거 매출 추세를 참고해요.':''):
+   Q.combine(a)==='ask'?'두 답을 함께 본 뒤 고른 전체 매출 답을 썼어요.':
    a.price==='unsure'?'두 답을 모두 유보해 과거 매출 추세를 참고해요.':
    a.price===a.volume?'두 답의 방향과 폭이 같아서 그대로 한 번만 반영해요.':
    a.price==='0'||a.volume==='0'?'두 답 중 변화가 있는 쪽을 따랐어요.':'같은 방향이라 두 답 중 더 큰 쪽을 따랐어요.';
@@ -57,8 +65,8 @@ const questionView=(()=>{
  }
  function note(c,d,m){
   if(!d.answers[m.at])return '';
-  if(m.at==='price')return `<p class="q-wait" role="status">${names(c).volume}까지 답하면 전체 매출에 함께 반영해요.</p>`;
-  if(m.at==='volume'&&m.salesKey==='total')return '<p class="q-wait" role="status">두 답만으로 판단하기 어려워요. 다음 질문에서 전체 매출을 정해요.</p>';
+  if(m.legacy&&m.at==='price')return `<p class="q-wait" role="status">${names(c).volume}까지 답하면 전체 매출에 함께 반영해요.</p>`;
+  if(m.legacy&&m.at==='volume'&&m.salesKey==='total')return '<p class="q-wait" role="status">두 답만으로 판단하기 어려워요. 다음 질문에서 전체 매출을 정해요.</p>';
   const k=m.at==='cost'?'cost':'sales';
   return applied(c,k,m[k]);
  }

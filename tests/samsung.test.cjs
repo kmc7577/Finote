@@ -136,3 +136,91 @@ test('판매량과 단가 교차 효과 및 비용 변화가 영업이익 차이
   close(x.op-f.op,x.effects.reduce((sum,[,v])=>sum+v,0));
  }
 });
+
+// 질문 흐름 정리 · 가격과 판매량 대신 매출 하나와 그 원인
+const share=value=>({kind:'same',value,source:'내가 고른 보기'});
+test('매출 변화를 가격과 판매량으로 나누면 두 변화율의 곱이 매출 변화와 같다',()=>{
+ for(const G of [3,-2,8.09,-14.33,0,-100,200])for(const share of [0,25,50,100]){
+  const {p,q}=S.drive(G,share);
+  close((1+p/100)*(1+q/100),1+G/100,1e-9);
+  assert.ok(Number.isFinite(p)&&Number.isFinite(q));
+ }
+ const price=S.drive(3,0),volume=S.drive(3,100),half=S.drive(3,50);
+ close(price.p,3);close(price.q,0);close(volume.p,0);close(volume.q,3);close(half.p,half.q);
+ close(half.p,100*(Math.sqrt(1.03)-1));
+});
+test('새 질문 순서 · 매출 하나, 변화가 있을 때만 원인, 전체 매출은 묻지 않는다',()=>{
+ const m=v=>manual(v);
+ assert.deepEqual(S.sequence(draft()),['sales','material','rd','other']);
+ assert.deepEqual(S.sequence(draft({sales:m(0)})),['sales','material','rd','other']);
+ assert.deepEqual(S.sequence(draft({sales:empty('unsure')})),['sales','material','rd','other']);
+ for(const v of [3,-2,8.09,-14.33])assert.deepEqual(S.sequence(draft({sales:m(v)})),['sales','driver','material','rd','other']);
+ // 엇갈린 이전 제안 두 개가 있어도 새 답이 하나라도 있으면 전체 매출 질문은 나오지 않는다.
+ const up=S.suggest(f,'sales',1),down=S.suggest(f,'sales',-1);
+ assert.ok(up&&down);
+ assert.ok(!S.sequence(draft({sales:up})).includes('total'));
+ assert.ok(!S.needsTotal(draft({sales:up,price:up,volume:down})));
+ assert.equal(S.sequence(draft({sales:up})).includes('price'),false);
+});
+test('같은 매출 3% 증가도 가격 때문이면 판매량 때문일 때보다 영업이익이 크다',()=>{
+ const run=v=>S.calculate(f,draft({sales:manual(3),driver:share(v)}));
+ const price=run(0),half=run(50),volume=run(100);
+ for(const x of [price,half,volume])close(x.sales,f.sales*1.03);
+ // 가격만 오르면 재료비는 판매량 그대로, 인건비와 공장 경비는 앱 기본값.
+ close(price.cost,f.materials+f.pay*1.033+f.depreciation+f.factory*1.027);
+ close(price.op,506658.83,0.01);close(volume.op,475761.04,0.01);close(half.op,491324.09,0.01);
+ close(price.op-volume.op,f.materials*0.03);
+ close((price.op-volume.op)/f.op*100,7.0865,1e-3);
+ for(const x of [price,half,volume])close(x.op-f.op,x.effects.reduce((sum,[,v])=>sum+v,0));
+});
+test('원인을 모르거나 건너뛰면 반반, 매출을 모르면 변화 없음으로 계산한다',()=>{
+ const base=S.calculate(f,draft({sales:manual(3),driver:share(50)}));
+ for(const kind of ['unsure','skip']){
+  const x=S.calculate(f,draft({sales:manual(3),driver:empty(kind)}));
+  close(x.op,base.op);close(x.parts.p,x.parts.q);
+ }
+ const none=S.calculate(f,draft({sales:empty('unsure')}));
+ assert.equal(none.sales,f.sales);close(none.parts.p,0);close(none.parts.q,0);
+ assert.equal(S.inputOK('driver',101),false);assert.equal(S.inputOK('driver',-1),false);assert.equal(S.inputOK('driver',0),true);
+});
+test('v1.0.1 답은 이전 규칙 그대로 계산하고 복원되며 계산할 수 없는 조합은 거절한다',()=>{
+ const old=draft({price:manual(3),volume:manual(-2),total:manual(0)});
+ assert.ok(S.isLegacy(old));assert.deepEqual(S.sequence(old).slice(0,3),['price','volume','material']);
+ close(S.calculate(f,old).sales,f.sales*1.03*.98);
+ assert.ok(S.valid(old));
+ // 새 답이 하나라도 있으면 이전 키는 계산에 쓰이지 않는다.
+ const mixed=draft({sales:manual(1),price:manual(50),volume:manual(50)});
+ assert.ok(!S.isLegacy(mixed));close(S.calculate(f,mixed).sales,f.sales*1.01);
+ // 손으로 고친 저장값: 가격 −100%, 판매량 +, 전체 매출 입력. 판매량을 역산할 수 없어 매번 화면이 비던 조합이다.
+ const price=S.suggest(f,'price',-2),volume=S.suggest(f,'volume',1);
+ const bad=draft({price:{...price,value:-100},volume,total:manual(5)});
+ assert.ok(S.needsTotal(bad));assert.equal(S.valid(bad),false);
+ assert.throws(()=>S.calculate(f,bad),/판매량을 역산/);
+ assert.equal(S.valid({...bad,answers:{...bad.answers,total:empty('skip')}}),true);
+ assert.equal(S.valid(draft({price:{...price,value:-99.9},volume,total:manual(5)})),true);
+});
+test('가격만 원래대로 두는 비교는 답과 상관없이 같은 판매량 변화를 유지한다',()=>{
+ const d=draft({sales:manual(3),driver:share(50)}),x=S.calculate(f,d);
+ const diff=S.calculate(f,d,{p:0,q:x.parts.q,rule:'가격 유지'});
+ close(diff.sales,f.sales*(1+x.parts.q/100));
+ close(diff.cost,x.cost);
+ assert.ok(diff.op<x.op);
+});
+
+test('가격과 판매량을 따로 정하면 이전 규칙의 독립 입력과 같은 결과가 나온다',()=>{
+ // 가격 +3%, 판매량 −2%: 매출은 +0.94%이고 판매량 −2%를 직접 정한 값으로 둔다.
+ const G=100*(1.03*0.98-1);
+ const typed=draft({sales:manual(G),driver:manual(-2),material:manual(1.5)});
+ const old=draft({price:manual(3),volume:manual(-2),material:manual(1.5)});
+ const x=S.calculate(f,typed),y=S.calculate(f,old);
+ close(x.parts.p,3,1e-9);close(x.parts.q,-2);
+ for(const k of ['sales','cost','selling','op','eps'])close(x[k],y[k],1e-6);
+ assert.deepEqual(S.sequence(typed),['sales','material','rd','other']);
+ // 매출이 그대로여도 가격과 판매량이 서로 반대로 움직이는 경우를 표현할 수 있다.
+ const flat=S.calculate(f,draft({sales:manual(0),driver:manual(-100*(1-1/1.03))}));
+ close(flat.sales,f.sales,1e-6);close(flat.parts.p,3,1e-9);assert.ok(flat.parts.q<0);
+ assert.equal(S.inputOK('driver',-100,'manual'),false);assert.equal(S.inputOK('driver',-99.9,'manual'),true);
+ assert.equal(S.inputOK('driver',150,'manual'),true);assert.equal(S.inputOK('driver',150,'same'),false);
+ assert.equal(S.valid(typed),true);
+ assert.equal(S.valid(draft({sales:manual(1),driver:manual(-100)})),false);
+});

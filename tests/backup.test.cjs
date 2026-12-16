@@ -67,3 +67,14 @@ test('11 · 간단 분석 답변이 있을 때만 백업 형식 3을 사용한�
  }
  assert.throws(()=>decode(encode({...extended,questions:{uMissing:answer}})));
 });
+
+test('질문 흐름 · 매출 한 질문의 답과 이전 가격·판매량 답이 모두 백업·복원된다',()=>{
+ const now={base:'[]',at:'sales',answers:{sales:'1',cost:'0'},edits:{sales:{type:'manual',value:4}}};
+ for(const answer of [now,{base:'[]',at:'total',answers:{price:'1',volume:'-1',total:'0'},edits:{}}]){
+  const json=encode({...extended,questions:{ss:answer}});
+  assert.equal(JSON.stringify(decode(json).questions.ss),JSON.stringify(answer));
+ }
+ for(const patch of [{at:'oops'},{answers:{sales:'3'}},{answers:{sale:'1'}},{answers:{total:'big'}}]){
+  assert.throws(()=>decode(encode({...extended,questions:{ss:{...now,...patch}}})));
+ }
+});

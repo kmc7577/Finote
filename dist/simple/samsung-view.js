@@ -1,12 +1,20 @@
 'use strict';
 const samsungFlow=(()=>{
  const S=SamsungSimple;
+ const factor=x=>1+x/100;
  const f=S.sample(companies.find(c=>c.id==='ss'));
- const draft=()=>state.samsung||{draft:S.initial(),saved:[],open:null};
- const title={price:'판매 가격',volume:'판매량',total:'전체 매출',material:'개당 재료값',rd:'연구개발비',other:'그 밖의 비용',g:'장기 성장률',r:'바라는 수익률',roe:'자본 100원당 이익',per:'직접 정한 PER',pbr:'직접 정한 PBR'};
+ // Drafts from before the sales question open at a screen that no longer exists. Move them to the first question.
+ const draft=()=>{
+  const s=state.samsung||{draft:S.initial(),saved:[],open:null},d=s.draft;
+  if(S.fields.includes(d.at)&&![...S.sequence(d),...S.valuationSteps(d)].includes(d.at))d.at=S.sequence(d)[0];
+  return s;
+ };
+ const title={sales:'내년 매출',driver:'매출 변화의 원인',price:'판매 가격',volume:'판매량',total:'전체 매출',material:'개당 재료값',rd:'연구개발비',other:'그 밖의 비용',g:'장기 성장률',r:'바라는 수익률',roe:'자본 100원당 이익',per:'직접 정한 PER',pbr:'직접 정한 PBR'};
  const method={PER:'이익으로 보기 · PER',PBR:'순자산으로 보기 · PBR',RIM:'순자산과 내년 이익 · RIM',directPER:'직접 정한 PER',directPBR:'직접 정한 PBR'};
  const kinds={manual:'직접 입력',proposal:'앱 제안 선택',same:'내 판단',unsure:'판단 유보',skip:'건너뜀 · 정하지 않음'};
- const explain=()=>({
+ const explain=d=>({
+  sales:['내년 삼성전자 매출은 어떻게 될 것 같나요?',`반도체와 스마트폰, TV, 가전을 모두 합친 회사 전체 매출을 생각해 주세요. 2025년 매출은 ${krw(f.sales)}이었어요. 2026년 물가 전망은 2.7%지만 매출에 자동으로 더하지 않아요.`],
+  driver:[`매출이 ${(d.answers.sales?.value??0)>0?'늘어나는':'줄어드는'} 건 주로 무엇 때문일까요?`,'제품 가격 때문인지, 팔리는 개수 때문인지에 따라 재료비가 달라져요. 개수가 달라지면 재료비도 함께 달라지고, 가격만 달라지면 재료비는 그대로예요. 잘 모르겠으면 반반으로 계산해요.'],
   price:['같은 제품 하나를 팔 때 받는 돈은 어떻게 달라질까요?','반도체와 스마트폰 등을 함께 생각해 주세요. 2026년 물가 전망은 2.7%예요. 판매 가격에 자동으로 더하지 않아요.'],
   volume:['그 가격이면 판매량은 어떻게 달라질까요?','같은 제품을 몇 개나 팔 수 있을지 생각해 보세요.'],
   total:['가격과 판매량을 합치면 전체 매출은 어떻게 될까요?','가격 변화는 유지하고 나머지를 판매량에 반영해요. 모르면 두 답의 변화를 곱해요.'],
@@ -27,12 +35,15 @@ const samsungFlow=(()=>{
  const head=(step,t,help='')=>`<div class="q-step">${step}</div><h1 tabindex="-1" id="q-title">${t}</h1>${help?`<p class="q-help">${help}</p>`:''}`;
  const money=x=>x==null?'보류':krw(x);
  const unit=k=>k==='per'||k==='pbr'?'배':k==='roe'?'원':'%';
- const formatted=(k,x)=>x==null?'미정':(+x.toFixed(4))+unit(k);
+ const driverText=x=>x===0?'가격 때문':x===100?'판매량 때문':x===50?'가격과 판매량 반반':'판매량 몫 '+x+'%';
+ const settle=(d,k)=>{if(k==='sales'&&d.answers.driver?.kind==='manual')delete d.answers.driver};
+ const formatted=(k,x)=>x==null?'미정':k==='driver'?driverText(x):(+x.toFixed(4))+unit(k);
+ const shown=(k,d,x)=>k==='driver'&&d.answers.driver?.kind==='manual'&&x!=null?'판매량 '+signed(x,2):formatted(k,x);
  const reason=(k,d)=>{
   const a=d.answers[k];
   if(!a)return '미응답';
   const from=a.kind==='skip'||a.kind==='unsure';
-  const basis=k==='total'?'두 답의 곱':k==='other'?'물가 전망':k==='g'?'장기 물가 목표':k==='roe'?'최근 3년 중앙값':'변화 없음';
+  const basis=k==='total'?'두 답의 곱':k==='driver'?'가격과 판매량 반반':k==='other'?'물가 전망':k==='g'?'장기 물가 목표':k==='roe'?'최근 3년 중앙값':'변화 없음';
   return kinds[a.kind]+(from?(S.applied(f,d,k)==null&&k!=='total'?' · 기본값 없음':' · 앱 기본값 '+basis):' · '+a.source);
  };
  function start(c,s){
@@ -40,11 +51,16 @@ const samsungFlow=(()=>{
    '반도체와 스마트폰, TV, 가전 등을 만들어 팔아요. 반도체 가격에 따라 이익이 크게 달라져요. 이번에는 회사 전체를 살펴봐요.')+
    `<div class="ss-mix"><b>2025년 매출 100원 중</b><div aria-hidden="true"><i style="width:${100*f.cogs/f.sales}%"></i><i style="width:${100*f.sg/f.sales}%"></i></div>
    ${[['만드는 비용',f.cogs],['판매와 관리 비용',f.sg],['영업이익',f.op]].map(([k,v])=>line(k,nf(100*v/f.sales,1)+'원')).join('')}</div>
-   <p class="q-help">가격과 판매량을 따로 답하고, 비용을 거쳐 보통주 한 주의 가치를 살펴볼 수 있어요.</p>
-   ${foot(button('page','기업 분석','','','data-value="0"'),go('price','시작하기','btn primary'))}${s.saved.length?links():''}`;
+   <p class="q-help">내년 매출을 먼저 답하고, 비용을 거쳐 보통주 한 주의 가치를 살펴볼 수 있어요.</p>
+   ${foot(button('page','기업 분석','','','data-value="0"'),go('sales','시작하기','btn primary'))}${s.saved.length?links():''}`;
  }
- function options(k){
+ function options(k,d){
   if(k==='per'||k==='pbr')return [];
+  if(k==='driver'){
+   const up=(d.answers.sales?.value??0)>0;
+   return [[0,up?'주로 가격이 오르기 때문이에요':'주로 가격이 내리기 때문이에요'],[50,'가격과 판매량이 비슷하게 영향을 줘요'],[100,up?'주로 더 많이 팔리기 때문이에요':'주로 덜 팔리기 때문이에요']]
+    .map(([value,label])=>({label,kind:'same',value,source:'내가 고른 보기'}));
+  }
   if(['g','r','roe'].includes(k)){
    const list=k==='g'?[0,1,2,3,4]:k==='r'?[8,10,12]:[f.roe];
    return list.map((v,i)=>({label:k==='roe'?'지금처럼 · '+nf(v,2)+'원':k==='g'?['제자리','물가보다 느리게','물가만큼','조금 빠르게','훨씬 빠르게'][i]+' · '+v+'%':v+'%',kind:'proposal',source:k==='roe'?S.sources.history:'내가 고른 보기',value:v}));
@@ -57,22 +73,30 @@ const samsungFlow=(()=>{
  }
  function question(d,seq){
   const k=d.at,i=seq.indexOf(k);
-  const [t,help]=explain()[k];
-  const opts=options(k);
+  const [t,help]=explain(d)[k];
+  const opts=options(k,d);
   const pending=opts[d.pending];
   const a=pending?null:d.answers[k];
   const chosen=x=>`aria-pressed="${pending?pending===x:!!a&&a.kind===x.kind&&a.value===x.value&&a.level===x.level}"`;
   const next=seq[i+1];
   const direct=`<form id="ss-number"><label class="field">직접 입력 (${unit(k)})<input type="text" inputmode="text" autocomplete="off" name="number" required placeholder="${['per','pbr','r'].includes(k)?'숫자만 입력':'감소는 − 부호를 붙여 주세요'}" value="${a?.kind==='manual'?a.value:''}"></label><button class="btn soft">적용</button></form><p class="error" role="alert" id="ss-error"></p>`;
-  const note=k==='total'&&a?.value==null?'두 답의 곱':formatted(k,S.applied(f,d,k));
+  const note=k==='total'&&a?.value==null?'두 답의 곱':shown(k,d,S.applied(f,d,k));
+  const typed=k==='sales'&&d.answers.driver?.kind==='manual';
+  const q=d.answers.driver?.value,g=S.applied(f,d,'sales');
+  const pair=k!=='sales'?'':`<details class="q-proof" ${typed?'open':''}><summary>가격과 판매량을 따로 정할래요</summary>
+    <form id="ss-pair"><p class="q-help">가격이 오르는데 판매량은 줄어드는 것처럼 서로 반대로 움직일 때 적어요. 매출은 두 변화를 곱해서 정해요.</p>
+    <label class="field">판매 가격 변화 (%)<input type="text" inputmode="text" autocomplete="off" name="price" required placeholder="감소는 − 부호를 붙여 주세요" value="${typed?+(100*(factor(g)/factor(q)-1)).toFixed(4):''}"></label>
+    <label class="field">판매량 변화 (%)<input type="text" inputmode="text" autocomplete="off" name="volume" required placeholder="감소는 − 부호를 붙여 주세요" value="${typed?q:''}"></label>
+    <button class="btn soft">적용</button></form><p class="error" role="alert" id="ss-pair-error"></p></details>`;
   return head((i<seq.indexOf('forecast')?'실적 전망':'한 주의 가치')+' · '+title[k],t,help)+
    `<div class="q-choices">${opts.map((x,j)=>buttonSS('pick',x.label,j,'q-choice',chosen(x))).join('')}</div>
     ${pending?`<div class="q-applied" role="status"><p>과거 사례가 한 건이라 ‘조금’과 ‘많이’를 구분하기 어려워요. 이 사례를 쓰거나 직접 정해 주세요.</p>
     ${buttonSS('accept',formatted(k,pending.value)+' 사례 적용','','btn soft tiny')}</div>`:''}
-    ${opts.length?`<details class="q-proof" ${a?.kind==='manual'?'open':''}><summary>직접 정할래요</summary>${direct}</details>`:direct}
+    ${k==='driver'?'':opts.length?`<details class="q-proof" ${a?.kind==='manual'&&!typed?'open':''}><summary>직접 정할래요</summary>${direct}</details>`:direct}
+    ${pair}
     <div class="ss-tools">${buttonSS('unsure','잘 모르겠어요','','q-unsure',chosen({kind:'unsure',value:null}))}
     ${buttonSS('skip','건너뛰기','','q-unsure',chosen({kind:'skip',value:null}))}</div>
-    ${a?`<div class="q-applied" role="status">${esc(note)} · ${esc(reason(k,d))}
+    ${a?`<div class="q-applied" role="status">${esc(note)} · ${esc(reason(k,d))}${k==='sales'?`<br>내년 매출 ${esc(money(f.sales*factor(S.applied(f,d,'sales'))))}`:''}
     <details class="q-proof"><summary>근거 보기</summary>${['price','volume','total'].includes(k)?'전사 가격과 수량의 독립 이력이 없어 방향 선택에는 2021~25년 전체 매출 변화율을 참고해요. 두 값을 직접 입력하면 각각 그대로 사용해요.':esc(a.source||reason(k,d))}</details></div>`:''}
     ${foot(go(seq[i-1],'이전'),buttonSS('next',d.edit?'변경 반영':next==='forecast'?'실적 전망 보기':next==='result'?'결과 보기':'다음','','btn primary',a?'':'disabled'))}`;
  }
@@ -90,7 +114,7 @@ const samsungFlow=(()=>{
    ${c.sources.slice(0,3).map(([l,url])=>`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(l)}</a>`).join(' · ')}</details>`;
  }
  function answers(d,x,keys){
-  return keys.map(k=>buttonSS('edit',`<span>${title[k]}<small>${esc(reason(k,d))}</small></span><b>${esc(k==='total'&&d.answers[k]?.value==null?'두 답의 곱':formatted(k,x.used[k]))}</b>${icon('pen',15)}`,'edit-'+k,'q-answer')).join('');
+  return keys.map(k=>buttonSS('edit',`<span>${title[k]}<small>${esc(reason(k,d))}</small></span><b>${esc(k==='total'&&d.answers[k]?.value==null?'두 답의 곱':shown(k,d,x.used[k]))}</b>${icon('pen',15)}`,'edit-'+k,'q-answer')).join('');
  }
  function effects(x){
   return `<details class="q-proof"><summary>영업이익은 왜 달라졌나요?</summary>
@@ -99,7 +123,7 @@ const samsungFlow=(()=>{
    <p>이익 변화의 합계는 반올림 때문에 조금 다를 수 있어요.</p></details>`;
  }
  function forecast(c,d,x){
-  return head('2026년 실적 전망','삼성전자는 얼마나 남길까요?',`가격 ${signed(x.parts.p,2)} · 판매량 ${signed(x.parts.q,2)} · ${x.parts.rule}`)+
+  return head('2026년 실적 전망','삼성전자는 얼마나 남길까요?',`매출 ${signed(100*(x.sales/f.sales-1),2)} · 가격 ${signed(x.parts.p,2)} · 판매량 ${signed(x.parts.q,2)} · ${x.parts.rule}`)+
    estimates(x)+effects(x)+sources(c)+`<h2>내 답과 앱이 채운 값</h2>${answers(d,x,S.sequence(d))}
     <h2>보통주 몫을 어떻게 볼까요?</h2>
     <p class="q-help">2025년 지배주주 이익 중 보통주 ${krw(f.ordinary)}, 우선주 ${krw(f.preferred)}이었어요. 보통주 비중 ${pct(100*f.ordinary/f.parentProfit)}와 기말 유통 보통주 ${nf(f.ordinaryShares)}주를 유지할까요?</p>
@@ -135,14 +159,14 @@ const samsungFlow=(()=>{
  }
  function report(d,x){
   const lines=Object.entries(x.values).map(([m,v])=>method[m]+' · '+(v.reason?'보류 — '+v.reason:nf(v.won)+'원'+(v.multiple?' ('+nf(v.multiple,3)+'배)':'')+(v.low==null?'':' · 가정 범위 '+nf(v.low)+'~'+nf(v.high)+'원, '+v.excluded+'개 제외')+(v.implied==null?'':' · 배수가 뜻하는 장기 성장률 '+nf(v.implied,2)+'%')));
-  const diff=S.calculate(f,{...d,answers:{...d.answers,price:{kind:'same',value:0},volume:{kind:'manual',value:x.parts.q}}});
+  const diff=S.calculate(f,d,{p:0,q:x.parts.q,rule:'가격 유지'});
   const keys=S.sequence(d).concat(S.valuationSteps(d));
   return [
    '삼성전자 · 2025년 연결 실적 → 2026년 전망 · '+S.version,
    '① '+comparison(x)+'  ·  투자 권유가 아닙니다.',
    '② 사업과 실적','반도체·스마트폰·가전 등을 판매해요. 매출 '+money(x.sales)+' · 원가 '+money(x.cost)+' · 판관비 '+money(x.selling)+' · 영업이익 '+money(x.op),
-   '③ 내 답과 기본값',...keys.map(k=>title[k]+' '+(k==='total'&&d.answers[k]?.value==null?'두 답의 곱':formatted(k,x.used[k]))+' · '+reason(k,d)),
-   '가격 '+signed(x.parts.p,4)+' · 판매량 '+signed(x.parts.q,4)+' · '+x.parts.rule,
+   '③ 내 답과 기본값',...keys.map(k=>title[k]+' '+(k==='total'&&d.answers[k]?.value==null?'두 답의 곱':shown(k,d,x.used[k]))+' · '+reason(k,d)),
+   '매출 '+signed(100*(x.sales/f.sales-1),4)+' · 가격 '+signed(x.parts.p,4)+' · 판매량 '+signed(x.parts.q,4)+' · '+x.parts.rule,
    '앱 기본값 · 공장과 판매 인건비 +3.3%, 공장 잔여 경비 +2.7%, 광고비·상각비 유지',
    S.sources.inflation,S.sources.wage,
    '④ 주주에게 돌아가는 이익',S.sources.history+' · 영업외손익 '+krw(f.nonOp)+' · 세율 '+pct(f.tax*100)+' · 지배주주 비율 '+pct(f.parent*100),
@@ -222,23 +246,24 @@ const samsungFlow=(()=>{
     delete d.edit;return jump(value);
    case 'edit':d.edit=k;return jump(value.slice(5));
    case 'pick':{
-    const option=options(k)[+value];
+    const option=options(k,d)[+value];
     if(option.source.includes('단일 사례')){d.pending=+value;break}
     delete d.pending;
-    d.answers[k]=option;break;
+    d.answers[k]=option;settle(d,k);break;
    }
    case 'accept':{
-    const option=options(k)[d.pending];
+    const option=options(k,d)[d.pending];
     d.answers[k]={...option,source:option.label+' · '+option.source};
-    delete d.pending;break;
+    delete d.pending;settle(d,k);break;
    }
    case 'unsure':case 'skip':
-    delete d.pending;d.answers[k]={kind:ss,value:null,source:'앱 기본값'};break;
+    delete d.pending;d.answers[k]={kind:ss,value:null,source:'앱 기본값'};settle(d,k);break;
    case 'next':{
     const seq=order(d);
     if(!d.answers[k])return;
     if(d.edit){
      if(S.needsTotal(d)&&!d.answers.total)return jump('total');
+     if(S.needsDriver(d)&&!d.answers.driver)return jump('driver');
      const dest=d.edit;delete d.edit;return jump(dest);
     }
     return jump(seq[seq.indexOf(k)+1]);
@@ -272,10 +297,24 @@ const samsungFlow=(()=>{
   if(!/^[+-]?\d+(?:\.\d+)?$/.test(t)||!S.inputOK(k,value)){
    $('#ss-error',main).textContent='숫자를 확인해 주세요. 감소 폭은 100% 이내, 수익률과 배수는 양수로 적어요.';return;
   }
-  const pending=options(k)[d.pending];
+  const pending=options(k,d)[d.pending];
   const match=pending&&Math.sign(value-(k==='other'?2.7:0))===Math.sign(pending.level);
   d.answers[k]={kind:'manual',value,source:match?pending.label:'내 판단'};
+  delete d.pending;settle(d,k);commit(s,false);
+ }
+ // Price and volume typed together: sales is their product, volume stays as the typed driver.
+ function pair(form){
+  const s=structuredClone(draft()),d=s.draft;
+  if(d.at!=='sales')return;
+  const read=n=>{const t=form.elements[n].value.trim().replace(/^−/,'-');return /^[+-]?\d+(?:\.\d+)?$/.test(t)?Number(t):NaN};
+  const p=read('price'),q=read('volume');
+  const sales=Math.round(100*(factor(p)*factor(q)-1)*1e6)/1e6;
+  if(!(p>-100)||!S.inputOK('driver',q,'manual')||!S.inputOK('sales',sales)||!S.inputOK('driver',p,'manual')){
+   $('#ss-pair-error',main).textContent='숫자를 확인해 주세요. 가격과 판매량 모두 −100%보다 큰 숫자로 적어요.';return;
+  }
+  d.answers.sales={kind:'manual',value:sales,source:'가격 '+signed(p,2)+' · 판매량 '+signed(q,2)+' 직접 입력'};
+  d.answers.driver={kind:'manual',value:q,source:'가격과 판매량을 따로 정함'};
   delete d.pending;commit(s,false);
  }
- return {view,action,manual,links};
+ return {view,action,manual,pair,links};
 })();
