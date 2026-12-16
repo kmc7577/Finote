@@ -16,7 +16,10 @@
 //   node scripts/collect-public-data.cjs                  (behind an HTTPS proxy: NODE_USE_ENV_PROXY=1)
 //   node scripts/collect-public-data.cjs --only=ecos      (refresh one source; the others keep their file values)
 //   --only takes a comma list of: ecos, kosis, dart
-//   --refresh                                             (pull the ECOS annual tables again even if the file already has the latest year)
+//   --refresh                                             (pull the ECOS annual tables, and DART 기업개황·EPS, again even if the file already has them)
+//   --skip-eps                                            (DART: only the cheap 100-company calls; 기본 EPS stays pending and is filled by a later run)
+//   DART_CACHE_DIR=/some/dir                              (keep DART answers on disk so an interrupted run resumes)
+//   DART_CORPCODE_FILE=/some/corpCode.zip                 (use a corpCode.zip you already downloaded; the download alone can take minutes)
 //   ECOS_CACHE_DIR=/some/dir                              (keep ECOS answers on disk; a rerun then sends no request for them)
 
 const fs = require('node:fs');
@@ -502,25 +505,34 @@ function toRows(years) {
 }
 
 const MARKET = { Y: 'KOSPI', K: 'KOSDAQ', N: 'KONEX' };
+const CLS_OF = Object.fromEntries(Object.entries(MARKET).map(([k, v]) => [v, k]));
+const DART_FIELDS = ['code', 'name', 'market', 'ksic', 'ecos', 'eps', 'fs', 'rcept', 'rows'];
+// --skip-eps (or DART_EPS=0): do the cheap 100-company calls only; EPS stays pending (dart.epsTodo) for a later run.
+const SKIP_EPS = process.argv.includes('--skip-eps') || process.env.DART_EPS === '0';
+// DART_CORPCODE_FILE=/path/corpCode.zip: use a zip you already have instead of downloading the 3.6 MB list again.
+const corpCodeZip = key => process.env.DART_CORPCODE_FILE ? fs.readFileSync(process.env.DART_CORPCODE_FILE) : request(`${DART}/corpCode.xml?crtfc_key=${key}`, 'buffer');
 
-async function collectDart(key, industries) {
-  const year = +(process.env.DART_YEAR || new Date().getUTCFullYear() - 1);
-  const corps = parseCorpCodes(unzipFirst(await request(`${DART}/corpCode.xml?crtfc_key=${key}`, 'buffer')).toString('utf8'))
-    .filter(c => /^\d{6}$/.test(c.stock));
-  log(`DART 상장 고유번호 ${corps.length}개`);
+// Cheapest order: (1) 100-company 주요계정 calls tell who has a usable report, (2) 기업개황 only for those companies and
+// only if the previous file does not already have them, (3) 기본 EPS — one call per company, the dear part — only for
+// companies whose 접수번호 changed or that never got one. Run again later and a company with the same 접수번호 costs nothing.
+// OpenDART answers HTTP 200 with a status code: 000 ok · 013 no data · 020 daily limit (20,000).
+async function collectDart(key, industries, prev = null, opts = {}) {
+  const year = opts.year || +(process.env.DART_YEAR || new Date().getUTCFullYear() - 1);
+  const skipEps = opts.skipEps ?? SKIP_EPS;
+  const before = (opts.reuse ?? !REFRESH) && prev?.status === 'ok' && prev.year === year && prev.fields?.join() === DART_FIELDS.join() ? prev : null;
+  const old = new Map((before?.companies || []).map(c => [c[0], c]));
+  const owed = new Set(before?.epsTodo || []);
+  const stats = { corpCodes: 0, financeCalls: 0, companyCalls: 0, companyReused: 0, epsCalls: 0, epsReused: 0 };
 
-  const info = {};
-  await pool(corps, 4, async c => {
-    const j = await request(`${DART}/company.json?crtfc_key=${key}&corp_code=${c.corp}`);
-    if (j.status === '000') info[c.corp] = { cls: j.corp_cls, ksic: j.induty_code, name: j.stock_name || j.corp_name };
-    await sleep(60);
-  });
-  const listed = corps.filter(c => ['Y', 'K', 'N'].includes(info[c.corp]?.cls));
-  log(`상장 회사 ${listed.length}개`);
+  const corps = parseCorpCodes(unzipFirst(await corpCodeZip(key)).toString('utf8')).filter(c => /^\d{6}$/.test(c.stock));
+  stats.corpCodes = corps.length;
+  log(`DART 종목코드가 있는 고유번호 ${corps.length}개`);
 
+  // 1) 주요계정: 100 companies per call; a 사업보고서 carries three years, so year and year-2 give five.
   const reports = {};
   const jobs = [];
-  for (const y of [year, year - 2]) for (let i = 0; i < listed.length; i += 100) jobs.push([y, listed.slice(i, i + 100)]);
+  for (const y of [year, year - 2]) for (let i = 0; i < corps.length; i += 100) jobs.push([y, corps.slice(i, i + 100)]);
+  stats.financeCalls = jobs.length;
   let fetched = 0;
   await pool(jobs, 3, async ([y, batch]) => {
     const j = await request(`${DART}/fnlttMultiAcnt.json?crtfc_key=${key}&corp_code=${batch.map(c => c.corp).join(',')}&bsns_year=${y}&reprt_code=11011`);
@@ -530,28 +542,66 @@ async function collectDart(key, industries) {
     await sleep(200);
   });
 
-  let done = 0;
-  const companies = [], excluded = { noData: 0, missingAccount: 0, foreignCurrency: 0, shortHistory: 0 };
-  await pool(listed, 4, async c => {
+  const excluded = { noData: 0, missingAccount: 0, foreignCurrency: 0, shortHistory: 0, notListed: 0 };
+  const picked = [];
+  for (const c of corps) {
     const byYear = reports[c.stock];
-    if (!byYear) { excluded.noData++; return; }
-    const latest = byYear[year] && pickAccounts(byYear[year], year);
-    if (!latest) { excluded.missingAccount++; return; }
-    if (latest.currency !== 'KRW') { excluded.foreignCurrency++; return; }
+    if (!byYear?.[year]) { excluded.noData++; continue; }
+    const latest = pickAccounts(byYear[year], year);
+    if (!latest) { excluded.missingAccount++; continue; }
+    if (latest.currency !== 'KRW') { excluded.foreignCurrency++; continue; }
     const older = byYear[year - 2] && pickAccounts(byYear[year - 2].filter(r => r.fs_div === latest.fs), year - 2);
     const rows = toRows({ ...(older?.years || {}), ...latest.years });
-    if (rows.length < 2) { excluded.shortHistory++; return; }
-    let eps = null;
-    const j = await request(`${DART}/fnlttSinglAcntAll.json?crtfc_key=${key}&corp_code=${c.corp}&bsns_year=${year}&reprt_code=11011&fs_div=${latest.fs}`);
-    if (j.status === '000') eps = pickEps(j.list || []);
+    if (rows.length < 2) { excluded.shortHistory++; continue; }
+    picked.push({ c, latest, rows, prev: old.get(c.stock) });
+  }
+  log(`DART 실적이 있는 회사 ${picked.length}개 (제외: 자료 없음 ${excluded.noData}, 필수 계정 없음 ${excluded.missingAccount}, 외화 ${excluded.foreignCurrency}, 연도 부족 ${excluded.shortHistory})`);
+
+  // 2) 기업개황 (시장·업종코드): only for those companies, and not again if the previous file has them.
+  const askInfo = [];
+  for (const p of picked) {
+    const o = p.prev;
+    if (o && CLS_OF[o[2]] && o[3] != null) { p.info = { cls: CLS_OF[o[2]], ksic: o[3], name: o[1] }; stats.companyReused++; } else askInfo.push(p);
+  }
+  await pool(askInfo, 4, async p => {
+    const j = await request(`${DART}/company.json?crtfc_key=${key}&corp_code=${p.c.corp}`);
+    stats.companyCalls++;
+    if (j.status === '020') throw new Error('DART 하루 호출 한도(20,000건)에 도달했어요. 다음 날 같은 명령을 다시 실행하면 받은 곳부터 이어서 받아요.');
+    if (j.status === '000') p.info = { cls: j.corp_cls, ksic: j.induty_code, name: j.stock_name || j.corp_name };
     await sleep(60);
-    if (++done % 200 === 0) log(`DART EPS 진행 ${done}/${listed.length}`);
-    const it = info[c.corp];
-    companies.push([c.stock, it.name || c.name, MARKET[it.cls], it.ksic || '', mapIndustry(it.ksic, industries) || '', eps, latest.fs, latest.rcept, rows]);
   });
-  companies.sort((a, b) => a[0].localeCompare(b[0]));
-  return { name: 'OpenDART', status: 'ok', extracted: today(), year, report: '사업보고서', excluded,
-    fields: ['code', 'name', 'market', 'ksic', 'ecos', 'eps', 'fs', 'rcept', 'rows'], companies };
+  const listed = picked.filter(p => { const ok = ['Y', 'K', 'N'].includes(p.info?.cls); if (!ok) excluded.notListed++; return ok; });
+  log(`DART 상장 회사 ${listed.length}개 (기업개황 새로 ${stats.companyCalls}건 · 이전 자료 재사용 ${stats.companyReused}건)`);
+
+  // 3) 기본 EPS: reuse when the 접수번호 and 연결/별도 are unchanged and the earlier try finished.
+  const needEps = [];
+  for (const p of listed) {
+    const o = p.prev;
+    p.eps = null; p.pending = true;
+    if (o && o[7] === p.latest.rcept && o[6] === p.latest.fs && !owed.has(p.c.stock)) { p.eps = o[5] ?? null; p.pending = false; stats.epsReused++; } else needEps.push(p);
+  }
+  if (!skipEps) {
+    let stopped = false, done = 0;
+    await pool(needEps, 4, async p => {
+      if (stopped) return;
+      try {
+        const j = await request(`${DART}/fnlttSinglAcntAll.json?crtfc_key=${key}&corp_code=${p.c.corp}&bsns_year=${year}&reprt_code=11011&fs_div=${p.latest.fs}`);
+        stats.epsCalls++;
+        if (j.status === '020') { stopped = true; log('DART 하루 호출 한도에 도달해 EPS 수집을 멈춰요. 남은 회사는 다음 실행에서 이어 받아요.'); return; }
+        if (j.status === '000') { p.eps = pickEps(j.list || []); p.pending = false; }
+        else if (j.status === '013') p.pending = false; // 재무제표 자체가 없다 → EPS 없음으로 확정
+      } catch { /* 네트워크 오류: 보류로 남겨 다음 실행에서 다시 받는다 */ }
+      await sleep(60);
+      if (++done % 200 === 0) log(`DART EPS 진행 ${done}/${needEps.length}`);
+    });
+  }
+
+  const companies = listed.map(p => [p.c.stock, p.info.name || p.c.name, MARKET[p.info.cls], p.info.ksic || '', mapIndustry(p.info.ksic, industries) || '', p.eps, p.latest.fs, p.latest.rcept, p.rows])
+    .sort((a, b) => a[0].localeCompare(b[0]));
+  const epsTodo = listed.filter(p => p.pending).map(p => p.c.stock).sort();
+  return { name: 'OpenDART', status: 'ok', extracted: today(), year, report: '사업보고서', excluded, stats, epsTodo,
+    ...(epsTodo.length ? { note: `기본 EPS ${epsTodo.length}개사는 아직 받지 않았어요(다시 실행하면 이어서 받아요).` } : {}),
+    fields: DART_FIELDS, companies };
 }
 
 // Peer medians of operating margin by 한국은행 업종 code, from the DART sample (plan: 자체 계산).
@@ -626,9 +676,9 @@ async function main() {
   if (!wants('dart')) { data.dart = prev.dart; data.peers = prev.peers; log('DART 건너뜀(--only): 이전 자료 유지'); }
   else if (process.env.DART_API_KEY) {
     try {
-      data.dart = await collectDart(process.env.DART_API_KEY, data.ecos?.industryList?.map(([code, label]) => ({ code, label })) || []);
+      data.dart = await collectDart(process.env.DART_API_KEY, data.ecos?.industryList?.map(([code, label]) => ({ code, label })) || [], prev.dart);
       data.peers = peerStats(data.dart.companies);
-      log(`DART 회사 ${data.dart.companies.length}개`);
+      log(`DART 회사 ${data.dart.companies.length}개 · 요청 ${JSON.stringify(data.dart.stats)}${data.dart.epsTodo.length ? ` · EPS 보류 ${data.dart.epsTodo.length}개` : ''}`);
     } catch (e) { log('DART 실패:', e.message); data.dart = prev.dart; data.peers = prev.peers; }
   } else {
     data.dart = prev.dart?.status === 'ok' ? prev.dart : needsKey('OpenDART', 'DART_API_KEY', 'opendart.fss.or.kr에서 인증키를 발급받아 환경 변수에 넣으면 상장사 실적을 받아요.');
@@ -644,5 +694,5 @@ async function main() {
   log(`저장: ${path.relative(process.cwd(), OUT)} (${(body.length / 1024).toFixed(0)} KB)`);
 }
 
-module.exports = { collectEcos, groupBy, ecosByIndustry, ecosSearch, request, PLAN, accountYears, quantileYears, costShares, yoy, splitLabel, coverage, section, mapIndustry, unzipFirst, parseCorpCodes, amount, pickAccounts, pickEps, toRows, peerStats, ecosRows, kosisRows };
+module.exports = { collectDart, collectEcos, groupBy, ecosByIndustry, ecosSearch, request, PLAN, accountYears, quantileYears, costShares, yoy, splitLabel, coverage, section, mapIndustry, unzipFirst, parseCorpCodes, amount, pickAccounts, pickEps, toRows, peerStats, ecosRows, kosisRows };
 if (require.main === module) main().catch(e => { console.error(mask(e.stack || e)); process.exit(1); });
