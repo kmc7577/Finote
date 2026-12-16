@@ -1,0 +1,25 @@
+name: Finote OpenDART 7
+on:
+  push:
+    branches: [codex/dart-semiconductors]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  annual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: OpenDART annual filings
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+        run: node scripts/dart-seven.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: finote-dart-seven
+          path: dart-seven.json
+          if-no-files-found: error
+          retention-days: 3
