@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finote · DART 기업 전체 찾기</title><link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="../guided-value.css">
+</head>
+<body>
+<header><div class="shell head"><a class="brand" href="../"><img src="../mark.svg" alt="" width="34" height="36">Finote</a><a class="link" href="../">기존 기업 분석</a><a class="link" href="#dart-archive">저장한 분석</a></div></header>
+<main class="shell dart-main">
+<h1>DART 기업 전체 찾기</h1><p>금융감독원 OpenDART 고유번호 목록에서 상장·비상장 공시 기업을 검색해요. 재무제표는 제공 대상과 공시 여부에 따라 달라요.</p>
+<form id="dart-search" class="card dart-controls"><label>기업명, 종목코드 또는 고유번호<input id="dart-query" type="search" minlength="2" maxlength="80" required autocomplete="off"></label><button class="btn primary">기업 검색</button></form>
+<p id="dart-status" role="status" aria-live="polite"></p><div id="dart-hits" class="dart-hits"></div>
+<div id="dart-analysis"></div>
+<form id="dart-controls" class="card dart-controls" hidden>
+<label>회계연도<input id="dart-year" type="number" required min="2015" inputmode="numeric"></label>
+<label>정기보고서<select id="dart-report"><option value="11011">사업보고서</option><option value="11014">3분기보고서</option><option value="11012">반기보고서</option><option value="11013">1분기보고서</option></select></label>
+<label>재무제표 기준<select id="dart-scope"><option value="CFS">연결</option><option value="OFS">별도</option></select></label><button class="btn primary">조회</button>
+</form>
+<div id="dart-question"></div>
+<details id="dart-manual" class="card" hidden><summary>가정을 직접 바꾸기</summary>
+<form id="dart-assumptions" class="dart-controls" hidden>
+<label>매출 연간 변화율 (%)<input id="dart-sales" type="number" step="any" min="-100" max="1000" inputmode="decimal"></label>
+<label>2027년 말까지 주당 이익 총 변화율 (%)<input id="dart-eps" type="number" step="any" min="-100" max="1000" inputmode="decimal"></label>
+<label>2027년 말까지 주당 순자산 총 변화율 (%)<input id="dart-bps" type="number" step="any" min="-100" max="1000" inputmode="decimal"></label>
+</form></details>
+<div id="dart-result"></div><button class="btn primary" type="submit" form="dart-assumptions" id="dart-save-action" hidden>분석 저장</button>
+<section id="dart-archive" class="card"><h2>저장한 OpenDART 분석</h2><div id="dart-saved"></div><button id="dart-export" class="btn">백업 파일 저장</button></section>
+<p class="caption">자료: <a href="https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS001&amp;apiId=2019018">OpenDART 고유번호</a> · <a href="https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS003&amp;apiId=2019020">정기보고서 재무제표</a> · <a href="https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS002&amp;apiId=2020002">주식의 총수 현황</a>. 투자 권유가 아니에요.</p>
+</main>
+<script src="../company-evidence.js"></script><script src="../revenue-composition.js"></script><script src="../book-value.js"></script><script src="../forecast-horizon.js"></script><script src="../common-size.js"></script><script src="../valuation-math.js"></script><script src="../research-visual.js"></script><script src="../valuation-journey.js"></script><script src="../valuation-lab.js"></script><script src="../data/public-data.js"></script><script src="../data/dart-archive.js"></script><script src="../data/segment-bulk.js"></script><script src="../peer-index.js"></script><script src="../market-multiples.js"></script><script src="../public.js"></script><script src="../guided-value.js"></script><script src="model.js"></script><script src="app.js"></script>
+</body></html>

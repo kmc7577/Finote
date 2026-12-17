@@ -1,0 +1,92 @@
+/*
+ * Finote S2 추세 모드: S1 간단 모드 스타일(simple/src/style.css, V2 디자인) 위에 더하는 것만 둔다.
+ * 차트 색은 V2 파랑(#306aff)과 주황(#e0661f) 두 가지(색약 구분·대비 검사 통과). 한 차트에 축은 하나.
+ */
+.choice .meta { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+section > h2 + .big-choices { margin-top: 2px; }
+
+/* 원형 설명 */
+.arch { margin-top: 12px; padding: 16px 18px; border-radius: 14px; background: var(--soft); }
+.arch .row { gap: 8px; }
+.arch .code { padding: 2px 8px; border-radius: 7px; background: #eef4ff; color: var(--deep); font-size: 0.8rem; font-weight: 700; }
+.arch b { color: var(--ink); }
+dl.defs { display: grid; gap: 6px; margin: 10px 0 0; }
+dl.defs div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 10px; }
+dl.defs dt { color: var(--muted); font-size: 0.875rem; font-weight: 600; }
+dl.defs dd { margin: 0; color: #36435b; font-size: 0.93rem; }
+
+/* 차트(V2 .chart·.hit·.tooltip) */
+.grid2.charts { align-items: start; }
+.chart-fig { margin: 0; min-width: 0; }
+.chart-fig figcaption { margin-bottom: 6px; }
+.chart { position: relative; height: 220px; isolation: isolate; }
+.chart > svg { position: absolute; inset: 0; overflow: visible; }
+.chart text { font-size: 12px; fill: #5f6d85; letter-spacing: 0; }
+.chart text.sub { font-size: 11px; }
+.chart text.val { fill: #36435b; font-weight: 650; }
+.chart text.end { fill: #36435b; font-weight: 650; }
+.hit { position: absolute; top: 0; bottom: 0; z-index: 1; margin: 0; padding: 0; border: 0; background: transparent; border-radius: 8px; }
+.hit:hover, .hit:focus-visible { background: #3976ff0d; }
+.tooltip { pointer-events: none; position: absolute; top: 4px; z-index: 2; max-width: 260px; padding: 9px 12px; border-radius: 9px; background: #192842ed; color: #fff; font-size: 0.81rem; line-height: 1.55; box-shadow: 0 6px 18px #13244518; }
+.tooltip[hidden] { display: none; }
+.legend.lines { margin-bottom: 6px; }
+.legend .ln { width: 22px; height: 0; border-top: 2px solid var(--c); border-radius: 0; margin-right: 8px; }
+.legend .ln.dash { border-top-style: dashed; }
+
+/* 표 보조 */
+/* 기본 추세 계산에서 빠지는 5년 전 값: 글자 대비는 지키고(4.5:1 이상) 회색 칸으로 구분 */
+td.out { color: var(--muted); background: #f4f6fa; font-style: italic; }
+input[type="file"] { min-height: 44px; padding: 8px 0; }
+td.missing { color: #b4233a; font-weight: 600; }
+
+/* 기본 추세 요약 */
+.kpi small { display: block; margin-top: 4px; font-size: 0.8rem; font-weight: 600; }
+.kpi small.chg { color: var(--deep); }
+.live b.soft { color: #36435b; }
+
+/* 항목 */
+.items { display: grid; gap: 12px; }
+.item { padding: 16px 18px; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
+.item.changed { border-color: #c9b8f2; box-shadow: inset 3px 0 0 #7a55d6; }
+.item-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.item-title h3 { margin: 0; }
+.item-val { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; margin-top: 2px; color: #36435b; }
+.item-val .now { color: var(--navy); font-size: 1.35rem; font-weight: 750; letter-spacing: -0.04em; }
+.item-val .was { color: var(--muted); font-size: 0.875rem; }
+.item > p.small { margin-top: 6px; }
+.item .notice[hidden] { display: none; }
+.panel { margin-top: 12px; padding: 14px 16px; border-radius: 12px; background: var(--soft); }
+.panel .label { margin: 0 0 6px; color: #485873; font-size: 0.875rem; font-weight: 650; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { min-height: 40px; padding: 0 12px; border: 1px solid #d3ddef; border-radius: 20px; background: #fff; color: #36435b; font-size: 0.875rem; font-weight: 600; }
+.chip:hover { border-color: #b8ccff; color: var(--deep); }
+.chip[aria-pressed="true"] { background: #f1ebff; border-color: #b9a2ee; color: #5b34b8; }
+.chip[aria-pressed="true"]::before { content: "✓ "; }
+
+/* 사업 나누기 */
+.seg-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 12px; align-items: start; margin-top: 12px; padding: 14px 16px; border-radius: 12px; background: var(--soft); }
+.seg-row .btn { margin-top: 28px; }
+
+/* 배수 */
+.bignum { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.04em; color: var(--navy); }
+.ref { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--soft); }
+.ref .btn { margin-top: 8px; }
+
+@media (max-width: 720px) {
+  .chart { height: 200px; }
+  .kpis { gap: 10px; }
+  .kpi { padding: 14px 14px; }
+  .kpi b { font-size: 1.15rem; overflow-wrap: normal; word-break: keep-all; }
+  .chip { padding: 0 10px; font-size: 0.85rem; }
+  .seg-row { grid-template-columns: minmax(0, 1fr); }
+  .seg-row .btn { margin-top: 0; justify-self: start; }
+  dl.defs div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .item { padding: 14px; }
+  .item-val .now { font-size: 1.2rem; }
+}
+@media (max-width: 360px) {
+  .kpi b { font-size: 1.02rem; }
+}
+@media print {
+  .hit, .tooltip { display: none !important; }
+}

@@ -1,0 +1,13 @@
+.dart-main { max-width: 960px; margin: 2rem auto; }
+.dart-main > p, .dart-main .card > p { line-height: 1.55; }
+.dart-main .card { margin: 1rem 0; }
+.dart-controls:not([hidden]), .dart-hits { display: flex; gap: .7rem; flex-wrap: wrap; align-items: end; }
+.dart-controls label { display: flex; flex-direction: column; gap: .25rem; max-width: 100%; }
+.dart-controls input, .dart-controls select { padding: .65rem; border: 1px solid #a9b6c8; border-radius: .45rem; min-width: 0; width: 100%; }
+.dart-controls button, .dart-hits button { min-height: 44px; max-width: 100%; }
+.dart-hits button { text-align: left; white-space: normal; }
+.dart-table { width: 100%; border-collapse: collapse; }
+.dart-table td, .dart-table th { padding: .48rem; border-bottom: 1px solid #d5dce8; text-align: left; }
+.dart-table td { text-align: right; }
+.dart-main summary { cursor: pointer; padding: .6rem 0; }
+@media(max-width: 420px) { .dart-controls label { flex-basis: 100%; } }
