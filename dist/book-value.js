@@ -48,7 +48,7 @@ const FinoteBookValue=(()=>{
  const num=(n,d=0)=>n.toLocaleString('ko-KR',{maximumFractionDigits:d});
  const link=(text,href)=>{const n=el('a',text);n.href=href;n.target='_blank';n.rel='noopener noreferrer';return n;};
  const connect='https://kind.krx.co.kr/external/dst/guidebook/Investment_Indicators_KOR.pdf#page=1';
- function render(host,{basis:actual,forward,reference,period,company='기업',context=[],contextRefs=[],saveVisual,peersHtml='',questionKeys=[],optionalNet=false,paintQuestion,reportContext,goBack,saved,persist}={}){
+ function render(host,{basis:actual,forward,reference,period,company='기업',context=[],contextRefs=[],impact,saveVisual,peersHtml='',questionKeys=[],optionalNet=false,paintQuestion,reportContext,goBack,saved,persist}={}){
   host.replaceChildren();
   const J=FinoteValuationJourney;
   let basis=forward??actual,preferActual=false;
@@ -165,12 +165,15 @@ const FinoteBookValue=(()=>{
    const refs=[...(live.refs??[]),methodSource];
    if(point&&basis.url){refs.push({text:(isForward()?'전망 출발 공시: ':basis.asOf+' ')+basis.source,url:basis.url});if(basis.shareUrl)refs.push({text:'같은 기준일의 기말 유통 주식 수',url:basis.shareUrl});}
    if(benchmarkUsed)refs.push({text:'KOSIS 산업별 투자지표 PBR · '+benchmark.label+' · 기준 '+multiplierText(base)+'배',url:benchmark.url});
+   const changes=isForward()?impact?.({bps,multiple},{value:n,unit:'원'})??[]:
+    type==='example'?[]:['공시 당시 또는 직접 입력한 순자산을 사용해 매출 전망은 이 값에 반영되지 않아요.'];
    const model=J.makeReport({company,date:point?point+(isForward()?' 같은 실적 전망 기준 · ':' 실제 장부 기준 · ')+mOrigin:'가정 시나리오 · 실제 장부 기준일 미사용',
     method:'PBR · 한 주의 순자산으로 보기',kind:'pbr',estimate:n===null?'한 주의 가치 추정 보류':'한 주 참고값 약 '+num(n)+'원',
-    context:live.rows??[],pdfSummary:live.pdfSummary,pdfCharts:live.pdfCharts,pdfMultiple:{value:multiplierText(multiple)+'배',basis:mOrigin+(benchmarkUsed?' · '+benchmark.label:'')},inputs:[bpsText,'적용 PBR '+applied,...(explain?[explain]:[])],steps:[...(rateLine?[rateLine]:[]),equation],refs,
+    context:[...changes,...(live.rows??[])],pdfSummary:live.pdfSummary,pdfCharts:live.pdfCharts,pdfMultiple:{value:multiplierText(multiple)+'배',basis:mOrigin+(benchmarkUsed?' · '+benchmark.label:'')},inputs:[bpsText,'적용 PBR '+applied,...(explain?[explain]:[])],steps:[...(rateLine?[rateLine]:[]),equation],refs,
     warning:[caveat,...(marketNote?[marketNote]:[]),'적용 배수는 가정이고 현재 주가나 투자 권유가 아니에요.']});
    const hero=el('div',null,'val-result-box');
    hero.append(el('p',bpsText),el('p','적용 배수 '+applied),...(rateLine?[el('p',rateLine,'valuation-caption')]:[]),el('strong',equation,'val-result-number'));
+   for(const line of changes)hero.append(el('p',line,'answer-impact'));
    const back=J.button('이전','btn soft'),image=J.button('다음','btn primary'),fleet=el('div',null,'valuation-exchange');
    back.onclick=()=>J.view(host,chooser);
    image.onclick=()=>{

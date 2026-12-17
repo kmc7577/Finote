@@ -133,6 +133,7 @@ const FinoteValuationMath=(()=>{
   }
   if(kind==='sotp'||kind==='nav'){
    const rows=z.parts;
+   if(kind==='sotp'&&(!rows||rows.length<2))return no('둘 이상의 사업에 각각 적용할 배수 또는 지분가치가 필요해요.');
    if(!Array.isArray(rows)||!rows.length||rows.length>20||!stock(z.shares)||!cap(z.parentDebt)||z.parentDebt<0||
       !cap(z.parentClaims)||z.parentClaims<0||rows.some(x=>!x?.name||!cap(x.value)||x.value<0||!finite(x.share)||x.share<=0||x.share>100)||
       new Set(rows.map(x=>x.name.toLowerCase())).size!==rows.length)return no('중복 없는 항목·가치·보유 비율, 차감할 빚·청구권과 유통 보통주 수를 확인해 주세요.');

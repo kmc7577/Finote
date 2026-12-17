@@ -166,7 +166,8 @@ const questionView=(()=>{
   const nextCost=r.op!==null?(split?r.sales*split.cost/cur[1]:r.sales-r.op):null;
   const forecastYear=m.year;
   const missing=m.focus==='net'?'금융사 공시 순이익에 답변을 적용했어요. 제조업처럼 원가율로 영업이익을 추정하지 않았어요.':m.financial?'금융사의 비용을 일반 제조사 원가처럼 가정하지 않았어요.':!Q.hasCost(cur)?'비용 자료로 이익을 추정하기 어려워 매출만 계산했어요.':m.sales.rate===null?'매출 변화 폭을 정하면 계산할 수 있어요.':'100원당 비용 변화를 정하면 이익도 계산할 수 있어요.';
-  const metric=(key,x)=>`<div class="q-rate"><b>${title(key)}</b><span>${value(key,x.rate)} · ${origin[x.source]}</span></div>${proof(c,key,x)}`;
+  const driver=m.focus==='net'?'당기순이익':m.segment?m.segment.name+' 매출':'전체 매출';
+  const metric=(key,x)=>`<div class="q-rate"><b>${esc(key==='sales'?driver:title(key))}</b><span>${value(key,x.rate)} · ${origin[x.source]}</span></div>${proof(c,key,x)}`;
   const explain=r.op===null?missing:[
    Math.abs(r.salesEffect)<1e-8?'':`매출 변화로 ${krw(Math.abs(r.salesEffect))}${r.salesEffect>0?' 더':' 덜'} 남아요.`,
    Math.abs(r.costEffect)<1e-8?'':`100원당 비용이 ${r.costEffect<0?'늘어':'줄어'} ${krw(Math.abs(r.costEffect))}${r.costEffect>0?' 더':' 덜'} 남아요.`
@@ -195,7 +196,7 @@ const questionView=(()=>{
    `<div class="q-try">${can('sales')?trigger('compare','매출이 그대로라면?','btn soft tiny','sales'):''}
     ${r.op!==null&&can('cost')?trigger('compare','비용 비중이 그대로라면?','btn soft tiny','cost'):''}</div>`}
   <details class="q-proof"><summary>매출과 비용에 사용한 가정</summary><h2>내 답${reset?' · 원래 예상':''}</h2>
-  ${m.seq.map(k=>trigger('go',`<span>${names(c)[k]}</span><b>${short[d.answers[k]]}</b>${icon('pen',16)}`,'q-answer',k)).join('')}
+  ${m.seq.map(k=>trigger('go',`<span>${esc(k==='sales'?driver:names(c)[k])}</span><b>${short[d.answers[k]]}</b>${icon('pen',16)}`,'q-answer',k)).join('')}
   <h2>적용한 값${reset?' · 원래 예상':''}</h2>
   ${metric('sales',m.sales)}${m.seq.includes('cost')?metric('cost',m.cost):''}
   </details>${h?'':forecastReferences(c)+renderGuidedValue(c)}

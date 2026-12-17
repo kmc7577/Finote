@@ -1,5 +1,13 @@
 'use strict';
-function valuationReportContext(c){
+// Limit notes and sources to inputs that feed the selected valuation.
+function reviewNote(id,text){
+ if(!id)return true;
+ if(/PEG/.test(text))return id==='peg';
+ if(id==='per'&&/배당|순자산|기말 전체 유통|기말 유통 보통주|자본변동|현금·차입금|매출 구성|자본변화/.test(text)&&!/EPS|환산 주식|평균 주식/.test(text))return false;
+ if(!['pbr','rim','ddm','nav'].includes(id)&&/총 현금배당|배당 지급액|배당 결정|주주환원|결산배당/.test(text))return false;
+ return true;
+}
+function valuationReportContext(c,id){
  const rows=[],refs=[];let date='공시 기준일 미확인 · 사용자가 넣은 계산 가정';
  const source=FinoteCompanyEvidence.source(c);
  if(source)refs.push({text:source.label,url:source.url});
@@ -11,7 +19,7 @@ function valuationReportContext(c){
    date=(inputs.end||'공시 기간 미확인')+' 최근 4분기 기준 → 2027년 말 실적 전망';
    refs.push({text:'삼성전자 2026년 3분기 연결 공시',url:SamsungSimple.filing.quarter});
    if(!x.hold)rows.push('기준 연간 매출 '+krw(inputs.sales)+' → 전망 '+krw(x.sales)+'.',
-    '연 매출 변화 '+signed(x.annual,4)+' · 매출원가율 '+nf(x.costRate,2)+'%'+(objects.horizon.costRate===null?'(공시와 동일 가정)':'(직접 입력)')+'.',
+    '연 매출 변화 '+(x.annual>0?'+':'')+x.annual.toLocaleString('ko-KR',{maximumFractionDigits:4})+'%'+' · 매출원가율 '+nf(x.costRate,2)+'%'+(objects.horizon.costRate===null?'(공시와 동일 가정)':'(직접 입력)')+'.',
     '2027년 말 영업이익 전망 '+krw(x.op)+'. 당시 공시와 전망의 시점을 구분해요.');
   }
  }else{
@@ -33,15 +41,15 @@ function valuationReportContext(c){
  }
  const scenario=typeof currentProjection==='function'?currentProjection(c):null,model=scenario?.model;
  if(model){
-  rows.push(...(model.cautions??[]));
+  rows.push(...(model.cautions??[]).filter(t=>reviewNote(id,t)));
   if(scenario.base.periodConfirmed)rows.push('연 환산 기준 매출 '+krw(scenario.base.sales)+' → 예상 '+krw(model.sales)+'.');
   for(const t of projectionNetLines(model))rows.push(t[3]);
   if(Number.isFinite(model.ni))rows.push('같은 안의 예상 연간 당기순이익 '+krw(model.ni)+'. '+model.netRule);
   if(Number.isFinite(model.parentNI))rows.push('예상 연간 지배주주 순이익 '+krw(model.parentNI)+'.');
   if(Number.isFinite(model.eps))rows.push('예상 연간 보통주 기본 EPS '+nf(model.eps,2)+'원. '+model.sharesRule);
-  if(model.book){rows.push('기준일 '+model.book.start+' 공시 지배주주 자본 '+krw(model.startingBook.parent/1e8)+' + 누적 예상 이익 '+krw(model.book.additions)+' − 예상 배당 '+krw(model.book.dividends)+' = '+model.book.target+' 예상 지배주주 자본 '+krw(model.book.parent)+'.');
+  if(model.book&&['pbr','rim','nav'].includes(id)){rows.push('기준일 '+model.book.start+' 공시 지배주주 자본 '+krw(model.startingBook.parent/1e8)+' + 누적 예상 이익 '+krw(model.book.additions)+' − 예상 배당 '+krw(model.book.dividends)+' = '+model.book.target+' 예상 지배주주 자본 '+krw(model.book.parent)+'.');
    rows.push('기말 기준 주식 수 '+nf(model.book.endingShares)+'주 · '+model.bookRule+' '+(model.startingBook.type==='proxy'?'환산 주식 수 기준이에요.':model.book.type==='equal-scenario'?'보통주와 우선주가 한 주당 같은 순자산을 갖는 시나리오예요.':'공시 보통주 기준으로 나눠요.'));}
-  for(const a of model.links??[])if(a?.url&&!refs.some(r=>r.url===a.url))refs.push(a);
+  for(const a of model.links??[])if(a?.url&&reviewNote(id,a.text)&&!refs.some(r=>r.url===a.url))refs.push(a);
  }
  let pdfSummary=null,pdfCharts=null;
  if(model){
@@ -73,7 +81,7 @@ function valuationReportContext(c){
    ['예상 보통주 EPS','—',Number.isFinite(model.eps)?nf(model.eps,2)+'원/주':'—'],
    ['기말 지배주주 순자산',a(model.startingBook?.parent/1e8),a(model.book?.parent)],
    ['주당 순자산',Number.isFinite(model.startingBps)?nf(model.startingBps,2)+'원':'—',Number.isFinite(model.book?.bps)?nf(model.book.bps,2)+'원':'—']
-  ].filter(row=>row[1]!=='—'||row[2]!=='—')};
+  ].filter(row=>(row[1]!=='—'||row[2]!=='—')&&(!row[0].includes('순자산')||['pbr','rim','nav'].includes(id)))};
  }
  return {rows,date,refs,pdfSummary,pdfCharts};
 }

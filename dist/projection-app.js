@@ -56,6 +56,7 @@ function currentProjection(c,override=null){
    refs.push({text:'현대자동차 2025년 보통주 배당 발표',url:'https://www.hyundai.com/worldwide/en/company/ir/notices/view-0000000352-en-50-1-2026'});
   }
   for(const [i,k] of h.receipts.entries())refs.push({text:i?'연간 비교 공시':'전망 기준 공시',url:FinoteLatest.link(k)});
+  if(m.segment)base.segment=m.segment;
   if(m.segment)refs.push({text:m.segment.name+' · 같은 기간 전체 매출과 합계가 맞는 사업 공시',url:m.segment.url});
  }
  if(!Number.isFinite(base.annualParentDividend)&&Number.isFinite(A?.dividendParent)&&F.onHorizon(c,h)){

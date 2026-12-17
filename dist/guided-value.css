@@ -179,3 +179,7 @@ header .head .workspace-saved{min-height:44px}
 .auto-values b{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .auto-values summary{font-weight:700;color:#214c85}
 .inline-valuation .val-mini-basis strong{overflow-wrap:anywhere}
+
+.auto-values .method-why{grid-column:1/-1;font-size:.86rem;line-height:1.55;color:#445970;overflow-wrap:anywhere}
+.valuation-picker .method-pick-reason{font-size:.86rem;line-height:1.5}
+.val-result-box .answer-impact{border-top:1px solid currentColor;margin:.8rem 0 0;padding-top:.7rem;font-size:.94rem;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
