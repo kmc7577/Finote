@@ -1,5 +1,6 @@
 # Claude Code 작업 지침
 
+@AGENTS.md
 @CONTRIBUTING.md
 
 [기준 버전과 검산](docs/v2.md)을 읽고 요청받은 기능 또는 PR 번호를 확인한다.

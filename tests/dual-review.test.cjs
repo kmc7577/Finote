@@ -56,3 +56,24 @@ test('Expert reconciliation of the same case and a missing share count', () => {
   assert.equal(missing.perWon, null);
   assert.equal(missing.evWon, null);
 });
+
+test('Changing only food price updates EPS and both reported values, then restores them', () => {
+  const state = scenario();
+  const company = simple.virtualCompany();
+  const initial = simple.reportText(state);
+  const answer = state.answers.food.price;
+  function check(eps, per, ev) {
+    const result = simple.compute(company, state.answers, state.multiples);
+    assert.deepEqual([result.eps, result.perWon, result.evWon], [eps, per, ev]);
+    const conclusion = simple.reportText(state).split('②')[0];
+    assert.ok(conclusion.includes('PER 기준 ' + per.toLocaleString('en-US') + '원'));
+    assert.ok(conclusion.includes('EV/EBITDA 기준 ' + ev.toLocaleString('en-US') + '원'));
+  }
+  // Only food prices change. An extra 60억 of revenue yields 48억 after tax.
+  check(1480, 22200, 19800);
+  state.answers.food.price = simple.chooseDirection('same', [], 'price');
+  check(1000, 15000, 15000);
+  state.answers.food.price = answer;
+  check(1480, 22200, 19800);
+  assert.equal(simple.reportText(state), initial);
+});
