@@ -378,16 +378,15 @@ const FinoteProjection=(()=>{
     notes.push('장부가 기준 NAV는 예상 BPS와 같아요. 별도 시가 평가가 필요하면 자산별 평가액으로 교체하세요.');
    }
   }
-  if(auto&&kind==='sotp'&&business&&base.mix&&plus(margin)&&plus(base.parentRatio)&&plus(x.sales)){
-   const mult=margin*base.parentRatio/.10;
-   const list=base.mix.map(row=>row.name+' | '+(x.sales*row.ratio/100*mult).toFixed(5)+' | 100').join('\n');
-   if(list.length<=1200){
-    componentBasis=base.mix.map(row=>({name:row.name,sales:x.sales*row.ratio/100,multiple:mult}));
-    put('parts',list,base.mixPeriod+' 매출 비중 × 예상 매출 × 동일 지분 매출배수 '+mult.toFixed(3)+'배',Boolean);
-    put('parentDebt',0,'연결 순이익 기준, 본사 빚 중복 차감 없음',is);
-    put('parentClaims',0,'지배지분 반영 후 배분한 금액을 전액 합산',is);
-    notes.push('사업별 이익률과 자본비용을 동일하게 두면 PSR과 같아요. 100%는 이미 귀속된 가치를 모두 합산한다는 뜻이에요. 사업별 별도 평가액은 직접 바꿀 수 있어요.');
-   }
+  if(auto&&kind==='sotp'&&business&&base.mix&&plus(x.sales)){
+   // Segment revenue alone does not establish a comparable multiple.
+   componentBasis=base.mix.map((row,i)=>({
+    name:row.name,
+    sales:base.segment?row.amount+(String(i)===base.segment.key?x.sales-base.sales:0):x.sales*row.ratio/100
+   }));
+   put('parentDebt',0,'사업별로 부채를 반영한 귀속 지분가치 기준',is);
+   put('parentClaims',0,'지배주주 귀속분 기준',is);
+   notes.push(base.mixPeriod+' 공시 매출 구성에 따른 추정이에요. 같은 배수는 매출을 한 번에 평가한 경우와 같아요.');
   }
   if(auto&&kind==='nav'&&x.book&&!q.parts&&plus(x.book.parent)){
    put('parts','예상 지배주주 순자산 | '+x.book.parent.toFixed(6)+' | 100','부채 차감 후 순장부가액',Boolean);

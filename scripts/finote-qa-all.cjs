@@ -2,14 +2,18 @@
 // node scripts/finote-qa-all.cjs  (no live API, no user browser data)
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..','dist');
-const cx=vm.createContext({URL,console});
+const cx=vm.createContext({URL,console,structuredClone});
 const init=[
  'shared/engine.js','finance.js','data/latest-data.js','latest.js','estimate.js','forecast-horizon.js','questions.js',
  'simple/samsung.js','data/public-data.js','data/dart-archive.js','data/segment-bulk.js','market-multiples.js','public.js','company-evidence.js',
  'revenue-composition.js','peer-index.js','common-size.js','book-value.js','valuation-math.js','valuation-journey.js','valuation-lab.js',
- 'research-visual.js','guided-value.js','scenario-book.js','backup.js'
+ 'data/audit-statements.js','corporate-facts.js','projection-bridge.js','projection-app.js',
+ 'research-app.js','research-visual.js','valuation-review.js','guided-value.js','scenario-book.js','backup.js'
 ];
 for(const name of init)vm.runInContext(fs.readFileSync(path.join(root,name),'utf8'),cx,{filename:name});
+const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
+vm.runInContext("const state={questions:{}};\n"+app.match(/^const esc=.*$/m)[0]+'\n'+
+ app.slice(app.indexOf('const nf='),app.indexOf('const krw=')).concat(app.match(/^const krw=.*$/m)[0]),cx);
 const work=()=>{
  const scenarios=pubCompanies(),assets=PUB.dart.companies, Q=FinoteQuestions, H=FinoteForecastHorizon, M=FinoteValuationMath;
  const report={archivedRaw:assets.length,parsedCatalog:scenarios.length,newHistoricAlias:3,forecasts:0,sourceBasedValuation:0,
@@ -21,6 +25,88 @@ const work=()=>{
  const canon=new Map(companies.filter(c=>!c.demo).map(c=>[c.code,c]));
  const codes=new Set(); report.benchmarks={pbr:0,per:0,missingPbrSample:[],sample:{}};
  const uk=(a,b)=>Math.abs(a-b)<=Math.max(1e-6,Math.abs(a)*1e-11);
+ const matrix=report.matrix={unique:0,baseline:{},growth:{},held:0,impactPairs:0,perPairs:0,fixedDdm:0,segmentInputs:0};
+ const pairs=new Set();
+ function checkValuation(c,d){
+  function evaluate(rate,counts){
+   if(c.id==='ss'){
+    const s=SamsungSimple,b=s.baseline(c,FinoteLatestData.companies.ss);
+    state.samsung={draft:{...s.initial(),at:'result',methods:[],answers:{sales:{value:rate,kind:rate?'manual':'same'}},
+     horizon:{version:s.horizonVersion,receipt:b.receipt,costRate:null,commonRatio:null,shares:null}}};
+   }else{
+    const next=Q.choose({...d,at:'sales'},'sales',d.focus==='hold'?'defer':rate?'1':'0');
+    next.at='result';if(rate&&d.focus!=='hold')next.edits.sales={type:'manual',value:rate};
+    state.questions[c.id]=next;
+   }
+   const p=currentProjection(c),rows=FinoteReview.assess(c,p);
+   const table=automaticTable(c,rows),methods=guidedMethods(c,'general',{assessment:rows});
+   check(rows.length===16&&new Set(rows.map(x=>x.id)).size===16,'method inventory',c);
+   check((table.match(/<button /g)||[]).length===16,'comparison rows',c);
+   if(!rate&&!p)matrix.held++;
+   for(const card of methods){
+    const item=rows.find(x=>x.id===FinoteReview.keyFor[card.id]);
+    check(card.state===item.state&&card.reason===item.reason,'card/table mismatch '+card.id,c);
+   }
+   for(const x of rows){
+    const v=valuationPreview(c,x.id,p);
+    const result=M.calculate(x.id,v.data);
+    if(!rate)pairs.add(c.code+'/'+x.id);
+    cnt(counts,x.state);
+    check(x.ready===Number.isFinite(result.value)&&x.value===result.value,'preview mismatch '+x.id,c);
+    check(x.ready===['추천','사용 가능','비추천'].includes(x.state),'status mismatch '+x.id,c);
+    check(x.reason&&!/입력 확인|출발점이 없어요|undefined|NaN/.test(x.reason)&&table.includes(esc(x.reason)),'missing reason '+x.id,c);
+    if(x.id==='sotp'){
+     check(!x.ready,'no fabricated segment prices',c);
+     if(!rate&&v.init.componentBasis){
+      matrix.segmentInputs++;
+      const basis=v.init.componentBasis,ms=basis.map((_,i)=>1+i/10);
+      const parts=FinoteReview.partsAt(basis,ms);
+      const calc=M.calculate('sotp',{...v.data,parts,shares:100000000});
+      const total=basis.reduce((n,b,i)=>n+b.sales*ms[i],0);
+      check(Math.abs(calc.value-total)<.001,'individual segment multiples',c);
+     }
+    }
+    if(x.ready&&x.id==='per')check(uk(x.value,p.model.eps*v.data.multiple),'forecast EPS disconnected',c);
+    if(x.ready&&x.id==='pbr')check(uk(x.value,FinoteBookValue.result(p.model.book.bps,v.data.multiple)),'book estimate disconnected',c);
+   }
+   return {p,methods,byId:Object.fromEntries(rows.map(x=>[x.id,x]))};
+  }
+  const a=evaluate(0,matrix.baseline),b=evaluate(10,matrix.growth);
+  matrix.unique=pairs.size;
+  for(const [id,x] of Object.entries(b.byId)){
+   const y=a.byId[id];
+   if(!x.ready||!y.ready)continue;
+   const v=valuationPreview(c,id,b.p);
+   const line=FinoteReview.impact(c,id,v.data,v.result)[0]??'';
+   const fmt=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:x.unit==='원'?0:4})+(x.unit==='비율'?'':x.unit);
+   check(line.includes(fmt(y.value)+' → '+fmt(x.value)),'answer impact mismatch '+id+' '+line,c);
+   matrix.impactPairs++;
+  }
+  if(a.byId.per.ready&&b.byId.per.ready){
+   matrix.perPairs++;
+   check(a.byId.per.value!==b.byId.per.value,'PER unchanged after answer change',c);
+  }
+  if(a.byId.ddm.ready&&a.byId.ddm.value===b.byId.ddm.value){
+   matrix.fixedDdm++;
+   check(b.byId.ddm.reason.includes('고정'),'missing fixed dividend explanation',c);
+  }
+  if(c.id==='ss'){
+   for(const id of ['per','pbr','ddm','rim']){
+    const v=valuationPreview(c,id,b.p);
+    const text=FinoteReview.impact(c,id,v.data,v.result).join(' ');
+    check(text.includes(nf(a.byId[id].value,0))&&text.includes(nf(b.byId[id].value,0)),'wrong comparison '+id,c);
+    if(id==='per')check(text.includes('53,300원')&&text.includes('351,632원'),'PER change',c);
+    if(id==='ddm')check(text.includes('고정'),'fixed dividend comparison',c);
+   }
+   const v=valuationPreview(c,'per',b.p),changed={...v.data,multiple:10};
+   const lines=FinoteReview.impact(c,'per',changed,M.calculate('per',changed),new Set(['multiple']));
+   check(lines[0].includes(nf(a.p.model.eps*10,0))&&lines[1].includes(nf(v.result.value,0)),'isolate multiplier and growth',c);
+   const per=valuationReportContext(c,'per');
+   check(!/PEG|기말 지배주주 순자산|주당 순자산/.test(JSON.stringify(per)),'irrelevant PER context',c);
+   check(uk(b.p.r.sales,5944634.94*1.1**1.25),'wrong 15 month input',c);
+  }
+  return a.methods;
+ }
  for(const record of scenarios){
   const c=canon.get(record.code)||record; codes.add(c.code);
   const d=Q.empty(c),m0=Q.model(c,d),h=m0.horizon;
@@ -56,18 +142,25 @@ const work=()=>{
   cnt(report,peers.length?'peerCandidates':'peerHeld');
   check(new Set(peers.map(x=>x.code)).size===peers.length&&peers.every(x=>x.code!==c.code&&/^\d{14}$/.test(x.receipt)),'peer duplicate/self/source rejection',c);
   const title=FinoteCompanyEvidence.title(c,2027,true);
-  check(title.startsWith('2027년 말쯤')&&!/EPS|EBIT|원가율/.test(title.slice(title.indexOf(',')+1)),'jargon/year in first question',c);
-  const methods=guidedMethods(c,c.id==='ss'?'samsung':'general',{canInput:!why});
-  check(methods.length===11&&new Set(methods.map(x=>x.id)).size===11&&methods.filter(x=>x.primary).length===1&&methods.every(x=>x.reason&&x.label),'method cards incomplete',c);
+  check(title.startsWith('2027년 말 기준, ')&&!/EPS|EBIT|원가율/.test(title.slice(title.indexOf(',')+1)),'jargon/year in first question',c);
+  const methods=checkValuation(c,d);
+
+  check(methods.length===11&&new Set(methods.map(x=>x.id)).size===11&&methods.filter(x=>x.primary).length<=1&&methods.every(x=>x.reason&&x.label),'method cards incomplete',c);
   cnt(report.templateClasses,(m0.financial?'finance':'nonfinance')+'/'+(profile?'products':rev?'audited revenue lines':'source status')+'/'+(rev?'pie':'actual trend'));
   for(const choice of Q.choices){
    const dt={...Q.choose({...d,at:'sales'},'sales',choice),at:'result'};
    const m=Q.model(c,dt),x=Q.forecast(c,m);
    report.forecasts++;
    check(Q.valid(dt)&&m.at==='result'&&!m.pending,'choice failed to reach result '+choice,c);
-   check(m.sales.choice===choice&&['empty','same','history','trend','missing','single'].includes(m.sales.source),'choice/proof mismatch '+choice,c);
+   const expectedSources=m0.focus==='hold'?['unverified']:['defer','skip'].includes(choice)?[choice]:
+    choice==='0'?['same']:choice==='unsure'?['trend','single','missing']:['history','single','missing'];
+   check(m.sales.choice===choice&&expectedSources.includes(m.sales.source),'choice/proof mismatch '+choice,c);
    cnt(report.proof,m.sales.source);
    if(m.sales.rate===null){check(x?.sales===null,'missing data fabricated a forecast',c);continue;}
+   if(m.focus==='net'){
+    check(x.sales===h.row[1]&&x.op===null&&uk(x.forecastNet,h.row[3]*(1+m.sales.rate/100)**(h.months/12)),'financial net income not tied to answer '+choice,c);
+    continue;
+   }
    const expected=h.row[1]*(1+m.sales.rate/100)**(h.months/12);
    check(x.sales>=0&&uk(x.sales,expected),'annual/remaining-month projection not tied to applied rate '+choice,c);
    if(m.financial)check(x.op===null,'financial company operating leverage invented',c);
@@ -85,6 +178,7 @@ const work=()=>{
     company:c.name,end:h.end,monthCount:h.months,basis:h.kind,financial:m0.financial,title:FinoteCompanyEvidence.title(c,2027,true),
     revenue:rev?.rows?.map(x=>[x.name,+x.ratio.toFixed(2)])??null,peers:peers.map(x=>[x.name,x.rank]),perWhy:why,methods:methods.slice(0,2).map(x=>x.id)};
  }
+ check(report.matrix.unique===codes.size*16&&codes.size===scenarios.length,'missing or duplicate company/method');
  check(codes.size===2446,'distinct archive incomplete');
  const ss=canon.get('005930'), t=SamsungSimple.baseline(ss,FinoteLatestData.companies.ss);
  check(t.months===15&&t.end==='2026-09-30'&&uk(t.sales,5944634.94),'Samsung same consistent base actual');

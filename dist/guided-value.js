@@ -30,40 +30,12 @@ const FINOTE_METHODS=Object.freeze({
  NAV:['NAV · 보유 자산 순가치','자산별 평가액과 같은 날짜의 빚을 확인해요.'],
  FFO:['P/FFO · 리츠 운영 이익으로 비교','같은 방법으로 계산한 리츠 운영 이익과 비교 배수가 필요해요.']
 });
-function notRecommended(c,id,flags){
- const {isFin,cyc,loss,reit,hasBook}=flags;
- const common={
-  PER:loss?'현재 공시 이익이 적자라 보통주 이익으로 적용할 양수 배수를 만들 수 없어요.':isFin?'금융회사는 장부상 자본과 그 자본으로 버는 이익을 먼저 보는 게 더 맞아요.':cyc?'이익이 업황에 따라 크게 바뀌어 한 해 이익으로만 비교하면 기준이 흔들려요. 정상화 이익 참고만 가능해요.':'공시 보통주 이익 또는 같은 업종 배수가 확인돼야 해요.',
-  PBR:hasBook?'보통주 순자산은 확인했지만 이익을 먼저 보는 회사에선 장부에 잡히지 않는 사업가치를 반영하기 어려워요.':'같은 날짜에 보통주 몫에 해당하는 자본과 유통주식 수를 함께 확인하지 못했어요.',
-  RIM:hasBook?'순자산뿐 아니라 앞으로 자본비용보다 더 벌 이익의 근거가 아직 없어요.':'보통주 순자산을 확인하지 못해 초과이익 모형의 출발점이 없어요.',
-  EV:isFin?'금융회사의 이자와 조달은 사업 자체라 일반 회사의 기업가치·순부채 방식과 맞지 않아요.':'이 회사와 같은 회계 기준의 예상 EBITDA, 동종 배수 및 순부채·다른 청구권이 함께 검증되지 않았어요.',
-  DCF:isFin?'금융 기관은 대출·예금과 현금을 일반 영업기업처럼 나눌 수 없어요. 보통주 현금흐름이나 배당을 따로 분석해야 해요.':cyc?'호황 또는 불황 한 해의 현금으로 계속 낼 수 있는 돈을 대표하기 어려워요.':'미래 영업현금과 재투자, 할인율을 함께 볼 근거가 아직 없어요.',
-  SALES:loss?'매출은 볼 수 있지만 현금을 벌어들이는 경로와 비슷한 비교기업의 배수가 먼저 필요해요.':isFin?'금융 수익을 일반 기업의 매출과 같은 값으로 볼 수 없어요.':'이익을 볼 수 있는 기업에 매출 배수만 적용하면 이익률·부채의 차이를 놓쳐요.',
-  DDM:'보통주 배당의 지속성, 재투자 계획과 할인율이 확인되지 않았어요.',
-  SOTP:'사업별 가치와 지분을 따로 평가할 근거가 필요해요.',
-  NAV:'자산별 시가와 채무를 같은 날 기준으로 묶을 자료가 필요해요.',
-  PSR:isFin?'금융회사의 영업수익을 일반 매출로 비교하면 맞지 않아요.':'같은 매출이라도 이익률과 빚이 다른 회사는 바로 비교하기 어려워요.',
-  FFO:reit?'이 리츠와 비교 리츠가 같은 방식으로 공개한 주당 운영 이익과 배수가 필요해요.':'부동산 리츠에 맞춘 지표여서 이 회사를 일반적으로 비교하는 데 적합하지 않아요.'
- };
- return common[id]||'필요한 자료를 확인해 주세요.';
-}
+// One assessment drives both the cards and the 16-row table.
 function guidedMethods(c,mode='general',options={}){
- const t=typeof traits==='function'?traits(c):{};
- const k=String(c?.ksic||'');
- const isFin=t.fin||/^6[4-6]/.test(k),cyc=mode==='samsung'||t.cyc;
- const tag=c?.name??'',book=FinoteBookValue.resolve(c);
- const reit=/리츠|REIT/i.test(tag)&&/^6[48]/.test(k),hasBook=book?.type==='verified'&&book.bps>0;
- const order=reit?['FFO','SOTP','DDM','PBR','PER']:isFin?['PBR','RIM','DDM','PER']:cyc?['PBR','PER','EV','DCF']:t.loss?['SALES','DCF','PER','PBR']:['PER','DCF','EV','PBR'];
- const ids=[...new Set([...order,...Object.keys(FINOTE_METHODS)])];
- return ids.map(id=>{
-  const [label,need]=FINOTE_METHODS[id];
-  const primary=id===ids[0],secondary=id===ids[1];
-  const state=id==='PER'&&options.market?'보조 참고 계산 가능':id==='PER'&&options.canInput?'가정을 넣으면 계산':id==='PBR'&&book?.bps>0?'순자산 시나리오':'가정 입력으로 계산';
-  const reason=id==='PBR'&&primary?'이 회사 유형에서는 가지고 있는 순자산을 먼저 보는 편이 맞아요. '+(hasBook?'같은 날짜의 보통주 수치가 있어요.':book?.type?.startsWith('equal')?'공시 자본을 근사해 계산할 수 있어요.':'확인한 보통주 몫이 없으면 가정을 구분해 볼 수 있어요.'):
-    id==='PER'&&options.market?'이 회사는 업황에 따라 이익이 달라져요. 일반 PER과 평소 이익으로 보는 방식을 구분해요.':
-    id==='PER'&&options.canInput&&!cyc?'내가 예상한 한 주 이익을 같은 업종의 배수로 비교해요.':
-    notRecommended(c,id,{isFin,cyc,loss:t.loss||c?.eps<=0,reit,hasBook});
-  return {id,label,need,reason,state,primary,secondary};
+ const rows=options.assessment??FinoteReview.assess(c,currentProjection(c));
+ return Object.entries(FINOTE_METHODS).map(([id,[label,need]])=>{
+  const row=rows.find(x=>x.id===FinoteReview.keyFor[id]);
+  return {...row,id,label,need,primary:row.state==='추천',secondary:false};
  });
 }
 const VALUATION_LAB_LINKS={
@@ -74,16 +46,22 @@ function labButtons(methods){
  return methods.map(id=>`<button type="button" class="btn soft tiny" data-action="valuation-lab" data-value="${id}">${esc(FinoteValuationLab.categories[id].title.split(' · ')[0])} 계산</button>`).join(' ');
 }
 const methodCardBits=x=>{
- const split=x.label.split(' · '),tag=x.primary?'먼저 볼 방법':x.secondary?'보조 비교':null;
- const full=x.reason||x.need;
- const one=full.split(/(?<=다\.|요\.)\s+/)[0];
- return `<button class="method-pick" type="button" data-action="valuation-card" data-value="${esc(x.id)}"><span class="method-pick-name">${esc(split[0])} <small>${esc(split.slice(1).join(' · '))}</small></span>${tag?`<span class="method-tag">${tag}</span>`:''}
- <span class="method-pick-reason">${esc(one)}</span><span class="method-pick-open" aria-hidden="true">›</span></button>`;
+ const [name,description]=x.label.split(' · ');
+ return '<button class="method-pick" type="button" data-action="valuation-card" data-value="'+esc(x.id)+'">'+
+  '<span class="method-pick-name">'+esc(name)+' <small>'+esc(description)+'</small></span>'+
+  '<span class="method-tag">'+esc(x.state)+'</span><span class="method-pick-reason">'+esc(x.reason)+'</span>'+
+  '<span class="method-pick-open" aria-hidden="true">›</span></button>';
 };
-FinoteGuidedValue.methodsHtml=function(c,mode,options={}){
- const list=guidedMethods(c,mode,options),top=list.filter(x=>x.primary||x.secondary),rest=list.filter(x=>!x.primary&&!x.secondary);
- return `<div class="valuation-picker" aria-label="평가법 선택">${automaticTable(c)}<h3>추천 기법</h3><div class="method-pick-grid recommended">${top.map(methodCardBits).join('')}</div>
- <h3>이외 기법</h3><div class="method-pick-grid">${rest.map(methodCardBits).join('')}</div></div>`;
+FinoteGuidedValue.methodsHtml=function(c,mode){
+ const rows=FinoteReview.assess(c,currentProjection(c)), list=guidedMethods(c,mode,{assessment:rows});
+ const groups=['추천','사용 가능','비추천','자료 부족','적용 불가'].map(state=>{
+  const items=list.filter(x=>x.state===state);
+  if(!items.length)return '';
+  const cards='<div class="method-pick-grid">'+items.map(methodCardBits).join('')+'</div>';
+  return state==='추천'||state==='사용 가능'?'<h3>'+state+'</h3>'+cards:
+    '<details class="q-proof"><summary>'+state+' · '+items.length+'개</summary>'+cards+'</details>';
+ });
+ return '<div class="valuation-picker" aria-label="평가법 선택">'+automaticTable(c,rows)+groups.join('')+'</div>';
 };
 // The valuation journey lives in the ordinary content area. Menus, saved cases and browser
 // draft data stay outside it; repainting a step does not open or resize a dialog.
@@ -108,8 +86,7 @@ function mountFinoteValuation(title,entrySelector){
 }
 function openValuationMethod(c,id){
  const mode=c.id==='ss'?'samsung':'general';
- const reference=industryMultipleFor(c,'PER'),annual=c.dart?.year??(['sk','nv'].includes(c.id)?2025:null);
- const x=guidedMethods(c,mode,{canInput:!FinoteGuidedValue.eligibility(c,reference,annual)}).find(e=>e.id===id);
+ const x=guidedMethods(c,mode).find(e=>e.id===id);
  if(!x)return;
  const selector='.method-pick[data-value="'+CSS.escape(id)+'"]';
  if(id==='PBR')return openBookValue(c,selector);
@@ -130,8 +107,7 @@ function openValuationMethod(c,id){
  return menu();
 }
 function renderGuidedValue(c){
- const p=currentProjection(c),ref=industryMultipleFor(c,'PER'),canInput=Number.isFinite(p?.model.eps)&&p.model.eps>0&&Number.isFinite(ref?.multiple);
- return FinoteGuidedValue.methodsHtml(c,'general',{canInput});
+ return FinoteGuidedValue.methodsHtml(c,'general');
 }
 function bookValueInline(c){
  const b=FinoteBookValue.resolve(c);
@@ -157,7 +133,7 @@ function openValuationLab(c,id,destination={}){
  const guideKeys=(q[id]??[]).filter(key=>key!=='net'&&projectionQuestionAvailable(p,id,key));
  const step=mountFinoteValuation(method.title,destination.selector),initial=getInputs(p),benchmark=initial.benchmark;
  FinoteValuationLab.render(step.body,id,{name:c.name,benchmark,
-  initial,autoStart:id==='per'&&!!benchmark&&initial.values.eps>0,compact:true,ffoScale:id==='pffo'&&p?.base.reit?p.model.sales/p.base.sales:null,saved:valuationControls(c,id),persist:value=>valuationControls(c,id,value),reportContext:()=>valuationReportContext(c),questionKeys:guideKeys,optionalNet:(q[id]??[]).includes('net')&&projectionQuestionAvailable(p,id,'net'),
+  impact:(...args)=>FinoteReview.impact(c,id,...args),initial,autoStart:id==='per'&&!!benchmark&&initial.values.eps>0,compact:true,ffoScale:id==='pffo'&&p?.base.reit?p.model.sales/p.base.sales:null,saved:valuationControls(c,id),persist:value=>valuationControls(c,id,value),reportContext:()=>valuationReportContext(c,id),questionKeys:guideKeys,optionalNet:(q[id]??[]).includes('net')&&projectionQuestionAvailable(p,id,'net'),
   paintQuestion:(host,key,done)=>projectionQuestion(host,c,key,next=>done(getInputs(next))),
   goBack:destination.back??step.back,
   saveVisual:model=>saveVisualization(c,model,'text')});
@@ -177,7 +153,7 @@ function openBookValue(c,selector='.method-pick[data-value="PBR"]'){
  if(projectionSetup(c,forecast,'PBR',selector,reopen))return;
  const step=mountFinoteValuation('PBR · 가진 순자산으로 계산',selector);
  FinoteBookValue.render(step.body,{basis:actual,forward:convert(forecast),reference,period:prdText(reference?.period),company:c.name,
-  reportContext:()=>valuationReportContext(c),saved:valuationControls(c,'pbr'),persist:value=>valuationControls(c,'pbr',value),saveVisual:model=>saveVisualization(c,model,'text'),peersHtml:peersCard(c,true),
+  impact:(...args)=>FinoteReview.impact(c,'pbr',...args),reportContext:()=>valuationReportContext(c,'pbr'),saved:valuationControls(c,'pbr'),persist:value=>valuationControls(c,'pbr',value),saveVisual:model=>saveVisualization(c,model,'text'),peersHtml:peersCard(c,true),
   questionKeys:['payout'].filter(key=>projectionQuestionAvailable(forecast,'pbr',key)),optionalNet:projectionQuestionAvailable(forecast,'pbr','net'),paintQuestion:(host,key,done)=>projectionQuestion(host,c,key,updated=>done(convert(updated))),
   goBack:step.back});
  projectionSettings(c,forecast,step.body,reopen);
@@ -194,7 +170,8 @@ function methodInputs(c,id,p){
  }
  if(id==='pbr'){
   const ref=industryMultipleFor(c,'PBR');
-  initial.values={bps:p?.model.book?.bps,multiple:FinoteBookValue.sectorBenchmark(ref,'PBR')?.value??1};
+  initial.benchmark=FinoteBookValue.sectorBenchmark(ref,'PBR');
+  initial.values={bps:p?.model.book?.bps,multiple:initial.benchmark?.value??1};
  }
  return initial;
 }
@@ -210,22 +187,13 @@ function valuationPreview(c,id,p){
  const result=M.calculate(id,data);
  return {result,init,data};
 }
-function automaticTable(c){
- const p=currentProjection(c);if(!p)return '';
- const rows=['pbr',...FinoteValuationLab.order].map(id=>{
-  const {result,init}=valuationPreview(c,id,p);
+function automaticTable(c,rows=FinoteReview.assess(c,currentProjection(c))){
+ const buttons=rows.map(({id,value,unit,state,reason,ready})=>{
   const label=id==='pbr'?'PBR':FinoteValuationLab.categories[id].title.split(' · ')[0];
-  const ready=Number.isFinite(result.value);
-  const financial=(p.base.financial||p.base.reit)&&(['psr','dcf','fcfe','reverse-dcf'].includes(id)||id.startsWith('ev-'));
-  const reason=financial?'업종 제외':id==='pffo'?p.base.reit?'FFO 확인':'리츠 전용':
-   p.base.reit&&!p.base.periodConfirmed?'결산 기간 확인':id==='reverse-dcf'?'비교 주가 입력':
-   id==='peg'?'양의 EPS 성장 필요':id==='sotp'?'사업별 가치 확인':id==='ddm'?'배당 확인':id==='pbr'?'자본·주식 수 확인':'입력 확인';
-  const desc=init.debtMax!=null?'차입금 가정':id==='pbr'&&!industryMultipleFor(c,'PBR')?'1배 예시':
-   id==='pffo'?'입력 FFO':id==='nav'?'장부 기준':id==='sotp'?'동일 배수':id==='peg'?'성장 대비':init.benchmark||id==='pbr'?'업종 배수':'가정 적용';
-  const amount=ready?nf(result.value,result.unit==='원'?0:2)+(result.unit==='비율'?'':result.unit):'—';
-  return '<button type="button" data-action="'+(id==='pbr'?'valuation-card':'valuation-lab')+'" data-value="'+(id==='pbr'?'PBR':id)+'"><span>'+esc(label)+'</span><small>'+esc(ready?desc:reason)+'</small><b>'+esc(amount)+'</b></button>';
+  const amount=ready?nf(value,unit==='원'?0:2)+(unit==='비율'?'':unit):'—';
+  return '<button type="button" data-action="'+(id==='pbr'?'valuation-card':'valuation-lab')+'" data-value="'+(id==='pbr'?'PBR':id)+'"><span>'+esc(label)+'</span><small>'+state+'</small><b>'+esc(amount)+'</b><span class="method-why">'+esc(reason)+'</span></button>';
  });
- return '<details class="q-proof auto-values"><summary>16개 평가법 기본 계산 비교</summary><p class="caption">같은 실적 전망에 방법별 기본 가정을 적용했어요. 주식 수·배당·차입금 등 추정 항목이 포함될 수 있어요. 개별 계산기에서 따로 수정한 숫자는 제외해요. 할인 평가는 공시 기준일의 가치이며 매출·이익 배수는 전망치 기준이에요. 각 행에서 가정과 계산 과정을 확인하세요.</p>'+rows.join('')+'</details>';
+ return '<details class="q-proof auto-values"><summary>16개 평가법 기본 계산 비교</summary><p class="caption">같은 전망에서 계산기별 직접 수정 전의 값이에요. 배수는 전망 시점, 할인한 가치는 공시 기준일을 기준으로 해요. 제목을 누르면 가정과 계산 과정을 볼 수 있어요.</p>'+buttons.join('')+'</details>';
 }
 function projectionSetup(c,p,title,selector,reopen,back){
  if(!p?.base.reit||p.base.periodConfirmed)return false;
