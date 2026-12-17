@@ -71,7 +71,8 @@ const SamsungSimple=(()=>{
   // 3Q report states the expected average annual rate for 2026 (note 22): 23.0%.
   const tax=0.23;
   const parent=median(history.map((r,i)=>owner[i]/100/r[3]));
-  const roe=median(owner.map((n,i)=>200*n/(equity[i]+equity[i+1])));
+  const returns=owner.map((n,i)=>200*n/(equity[i]+equity[i+1]));
+  const roe=median(returns);
   // Note 18 (by nature) and note 19 (판관비), split the same way as the 2025 notes before.
   const cogs=E([164148387,59989357]),sg=E([82312045,27823370]),materials=E([80829962,28951035]);
   const pay=E([57079134,20996652])+E([2332964,402730])-E([9639604,3213535])-E([593454,82352]);
@@ -87,7 +88,7 @@ const SamsungSimple=(()=>{
   const changes=a=>a.slice(1).map((x,i)=>rate(x,a[i]));
   // Note 23: 지배주주 이익을 보통주와 우선주로 나눈 금액. Shares outstanding at 2026-09-30 (note 15).
   return {sales,op,cogs,sg,materials,pay,depreciation,factory:cogs-materials-pay-depreciation,
-   staff,ads,rd,amort,other,nonOp,tax,parent,roe,normal:median(annual.map(r=>r[2]/r[1])),
+   staff,ads,rd,amort,other,nonOp,tax,parent,roe,returns,normal:median(annual.map(r=>r[2]/r[1])),
    ordinary:E([169961497,65986917]),preferred:E([23617295,9221217]),parentProfit:E([193578792,75208134]),
    ordinaryShares:5718607814,preferredShares:802371203,ordinaryEquity:null,
    histories:{sales:changes(annual.map(x=>x[1])),material:changes(costRatios),
@@ -308,8 +309,19 @@ const SamsungSimple=(()=>{
    [h.costRate,h.commonRatio].every(n=>n===null||(fixed(n)&&n>=0&&n<=100))&&
    (h.shares===null||(Number.isSafeInteger(h.shares)&&h.shares>0));
  }
+ // R1/R2 replace a total answer. A shared historical proxy must not be counted twice.
+ function revenuePlan(d){
+  const {price,volume,sales}=d.answers;
+  if(!price&&!volume)return {annual:sales?.value??0,parts:null};
+  const p=price?.value??0,q=volume?.value??0;
+  const shared=price?.kind==='proposal'&&volume?.kind==='proposal'&&p*q>0;
+  const total=shared?(Math.abs(p)>Math.abs(q)?p:q):null;
+  const parts=split(p,q,total);
+  const annual=total??(p+q+p*q/100);
+  return {annual:Math.max(-100,annual),parts};
+ }
  function calculateHorizon(f,d){
-  const annual=d.answers.sales?.value??0;
+  const {annual,parts}=revenuePlan(d);
   const multiplier=annualMultiplier(annual,f.months);
   if(f.sales===null||multiplier===null||f.receipt!==d.horizon.receipt)return {hold:'동일 기준의 최근 네 분기 자료를 확인해 주세요.'};
   const costRate=d.horizon.costRate??100*f.cost/f.sales;
@@ -324,10 +336,10 @@ const SamsungSimple=(()=>{
   const netConversion=f.normalNetConversion;
   const eps=fixed(f.normal)&&f.normal>0&&fixed(netConversion)&&netConversion>0&&shares>0
    ? sales*f.normal*netConversion*commonRatio/100*1e8/shares:null;
-  return {annual,multiplier,sales,costRate,cost,selling,op,commonRatio,shares,eps,
+  return {annual,parts,multiplier,sales,costRate,cost,selling,op,commonRatio,shares,eps,
    hold:null};
  }
- return {filing,horizonVersion,baseline,monthsBetween,annualMultiplier,magnitudes,calculateHorizon,version,basis,inflation,wage,sources,methods,fields,initial,valid,validStore,sample,suggest,inputOK,sequence,valuationSteps,
+ return {filing,horizonVersion,revenuePlan,baseline,monthsBetween,annualMultiplier,magnitudes,calculateHorizon,version,basis,inflation,wage,sources,methods,fields,initial,valid,validStore,sample,suggest,inputOK,sequence,valuationSteps,
   split,drive,fromVolume,operating,earnings,value,evaluate,calculate,applied,needsTotal,needsDriver,isLegacy};
 })();
 if(typeof module!=='undefined')module.exports=SamsungSimple;

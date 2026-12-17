@@ -64,3 +64,13 @@ test('주석 23 기본·희석 EPS와 보통주 기준',()=>{
  assert.ok(S.valid(d));
  assert.equal(S.valid({...d,horizon:{...d.horizon,shares:-2}}),false);
 });
+test('독립 가격·판매량, 같은 방향 제안과 직접 매출은 서로 중복하지 않는다',()=>{
+ const a=(value,kind='manual')=>({kind,value,source:'test'});
+ const annual=(price,volume)=>S.revenuePlan({answers:{price,volume}}).annual;
+ close(annual(a(3),a(-2)),.94);
+ close(annual(a(3),a(2)),5.06);
+ close(annual(a(3,'proposal'),a(-2,'proposal')),.94);
+ close(annual(a(3,'proposal'),a(2,'proposal')),3);
+ close(annual(a(3),a(null,'skip')),3);
+ close(annual(a(null,'unsure'),a(null,'skip')),0);
+});

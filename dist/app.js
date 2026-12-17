@@ -395,7 +395,7 @@ document.addEventListener('click',async e=>{
  case 'page':navigate(+value);break;
  case 'search':search();break;
  case 'close':dlg.close();break;
- case 'pick':navigate([2,4,6].includes(page)?page:0,id);break;
+ case 'pick':navigate(id==='ss'&&page===0?6:[2,4,6].includes(page)?page:0,id);break;
  case 'openCompany':navigate(0,id);break;
  case 'span':span=+value;render();break;
  case 'formula':formula();break;
@@ -446,7 +446,10 @@ main.addEventListener('input',e=>{
   if(next)next.disabled=true;
   return;
  }
- if(e.target.id==='ss-memo'){if(state.samsung){state.samsung.draft.memo=e.target.value;quietSave()}return}
+ if(e.target.id==='ss-memo'){if(state.samsung){state.samsung.draft.memo=e.target.value;
+   const note=$('#ss-print-note');
+   if(note){note.hidden=!e.target.value;note.querySelector('p').textContent=e.target.value}
+   quietSave()}return}
  if(e.target.id==='sentence'){pending=null;$('#sentencecheck').innerHTML='';$('#quickmsg').textContent='';return}
  if(e.target.dataset.report){reportInput(e.target);return}
  const t=e.target,k=t.dataset.range||t.dataset.model;if(!k)return;
@@ -460,7 +463,7 @@ main.addEventListener('input',e=>{
  $('#quickmsg').textContent='';$('#sentence').value='';$('#sentencecheck').innerHTML='';pending=null;
  updateModel()
 });
-main.addEventListener('submit',e=>{if(e.target.id==='ss-horizon-form'){e.preventDefault();samsungFlow.submit(e.target);return}if(e.target.id==='ss-number'){e.preventDefault();samsungFlow.manual(e.target);return}if(e.target.id==='ss-pair'){e.preventDefault();samsungFlow.pair(e.target);return}if(e.target.id==='quickVal'){e.preventDefault();applySentence($('#sentence').value)}if(e.target.id==='rtodo'){e.preventDefault();reportAction('rtodoadd',active())}});
+main.addEventListener('submit',e=>{if(e.target.matches('form.ss-horizon-form')){e.preventDefault();samsungFlow.submit(e.target);return}if(e.target.id==='ss-number'){e.preventDefault();samsungFlow.manual(e.target);return}if(e.target.id==='ss-pair'){e.preventDefault();samsungFlow.pair(e.target);return}if(e.target.id==='quickVal'){e.preventDefault();applySentence($('#sentence').value)}if(e.target.id==='rtodo'){e.preventDefault();reportAction('rtodoadd',active())}});
 window.addEventListener('hashchange',()=>navigate(routePage(),location.hash.match(/^#simple\/(ss|sk|nv)$/)?.[1]));
 document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dlg.open){e.preventDefault();search()}

@@ -91,7 +91,7 @@ body:has(.q-shell) .fb-open{position:static;margin:0;background:none;box-shadow:
 
 .ss-report section {border-bottom:1px solid var(--line); padding-block:.5rem}
 .ss-report p {overflow-wrap:anywhere}
-.ss-horizon #ss-horizon-form {margin-block:.8rem}
+.ss-horizon .ss-horizon-form {margin-block:.8rem}
 @page {size:A4; margin:16mm}
 @media print {
  body:has(.ss-report) header, body:has(.ss-report) footer,
@@ -155,4 +155,77 @@ body:has(.q-shell) .fb-open{position:static;margin:0;background:none;box-shadow:
  .ss-wheel {width:30%}
  .ss-wheel span {display:none}
  .ss-distribution {gap:9px}
+}
+
+.ss-horizon .ss-tools {justify-content:space-between;margin:8px 0}
+.ss-horizon .q-answer span {flex:1;text-align:left}
+.ss-horizon .q-answer small {color:var(--muted);font-weight:400}
+.ss-horizon .q-answer b {font-size:.9rem}
+.ss-horizon .q-applied {font-size:.875rem}
+.ss-horizon .q-applied small {margin-top:6px}
+.ss-horizon .ss-intro>.link {display:block;margin:4px auto;min-height:40px}
+.ss-horizon .ss-horizon-form button {margin-top:10px}
+.ss-horizon .q-footer {flex-wrap:wrap}
+.ss-horizon .ss-line {flex-wrap:wrap}
+.ss-horizon .ss-line b {margin-left:auto}
+/* Finote research. The two sheets are the same document on screen and in print. */
+.q-shell:has(.fr){width:min(100%,848px)}
+.fr{--ink:#102c50;--accent:#155dd3;--fine:#52667d;--rule:#d6e1ef;color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums;line-height:1.56}
+.fr .fr-sheet+.fr-sheet{margin-top:42px}
+.fr .fr-mast,.fr-name,.fr h2,.fr-value{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.fr-mast{border-top:5px solid var(--accent);padding:9px 0;border-bottom:1px solid var(--rule);font-weight:600}
+.fr-mast b{font-size:1.45em;letter-spacing:-.045em;color:var(--accent)}
+.fr small,.fr-name>span,.fr-fine,.fr-sources,.fr-foot{font-size:.86em;color:var(--fine);font-weight:400}
+.fr-mast small,.fr-name>span,.fr h2 small,.fr-value b{margin-left:auto}
+.fr-name{margin:1.35em 0 .8em}
+.fr-name h1{font-size:2.25em;color:var(--ink);line-height:1.15}
+.fr-name h1 small{display:inline;font-size:.48em;letter-spacing:.02em}
+.fr-headline{font-size:1.38em;font-weight:700;letter-spacing:-.04em;margin-bottom:.6em}
+.fr-lead,.fr-value{background:#eff5ff;padding:1em}
+.fr-lead{display:flex;flex-wrap:wrap;gap:.8em;justify-content:space-between}
+.fr-lead strong{display:block;font-size:1.32em;letter-spacing:-.04em}
+.fr-lead>div:last-child strong,.fr-value b,.fr a{color:var(--accent)}
+.fr p{font-size:inherit;line-height:inherit;color:inherit;margin:.58em 0 0}
+.fr p.fr-fine{font-size:.86em;color:var(--fine)}
+.fr .fr-intro{margin-top:1.2em;font-size:1.05em}
+.fr h2{font-size:1.16em;color:var(--ink);margin:1.45em 0 .65em;gap:1px 8px;letter-spacing:-.025em}
+.fr h2 small{font-size:.75em}
+.fr-bar{display:grid;align-items:center;grid-template-columns:6em 1fr 4em 5em;gap:4px;margin:7px 0;font-size:.95em}
+.fr-bar>i{height:.74em;background:#edf2fa}
+.fr-bar>i>i{display:block;height:100%;background:#407ce4}
+.fr-bar+.fr-bar>i>i{background:#89adea}
+.fr-bar b,.fr-bar>span:last-child{text-align:right}
+.fr table{width:100%;white-space:normal;font-size:.94em;border-top:1.5px solid var(--ink);border-bottom:1px solid #93a6c1}
+.fr th,.fr td{padding:.52em .65em;border-color:var(--rule);color:inherit}
+.fr thead{background:#f1f5fa;color:var(--fine)}
+.fr-income tr>:nth-child(3),.fr-grid tbody tr:nth-child(2)>:nth-child(3){background:#ebf3ff;color:var(--accent);font-weight:700}
+.fr-assume tr>:last-child{text-align:left;width:45%;color:var(--fine)}
+.fr-assume tr>:nth-child(2){color:var(--accent);font-weight:600}
+.fr-value{padding:.65em .8em;gap:0 6px}
+.fr-sources{border-top:1px solid var(--rule);padding-top:1em;margin-top:1.2em}
+.fr-sources p{margin:.28em 0}
+.fr-sources a{text-decoration:underline}
+.fr-foot{border-top:1px solid var(--rule);padding-top:.75em;margin-top:1.2em}
+#ss-print-note p{white-space:pre-wrap;word-break:break-word}
+.ss-report-actions{margin-top:18px}
+@media screen and (max-width:620px){
+ .q-card:has(.fr){padding:16px 13px}
+ .fr{font-size:14px}
+ .fr th,.fr td{font-size:clamp(11px,3.2vw,13px);padding:.55em .2em}
+ .fr .fr-grid,.fr .fr-income{table-layout:fixed}
+ .fr-grid tr>:first-child{width:28%}
+ .fr-lead strong{font-size:1.12em}
+ .fr .fr-bar{font-size:12px;grid-template-columns:5.5em 1fr 3.7em 4.5em}
+ .fr-name h1{font-size:1.85em}
+ .fr .fr-assume tr>:last-child{width:38%}
+ .fr-assume tr>:nth-child(2){width:25%}
+}
+@media print{
+ body:has(.fr) .q-card{padding:0;margin:0}
+ .fr{font-size:10.5pt;line-height:1.5;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .fr .fr-sheet+.fr-sheet{break-before:page;margin:0;font-size:9.5pt}
+ .fr h2{break-after:avoid}
+ .fr table,.fr-value,.fr-sources{break-inside:avoid}
+ .fr-sheet+.fr-sheet h2{margin-top:1em}
+ .fr-sheet+.fr-sheet th,.fr-sheet+.fr-sheet td{padding:.35em .6em}
 }
