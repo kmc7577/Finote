@@ -70,7 +70,7 @@ function companyEvidence(c,className='q-business'){
  const E=FinoteCompanyEvidence,p=E.lookup(c),fallback=E.source(c),pieces=!p&&FinoteRevenueComposition.match(c);
  const link=(label,url)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
  const text=p?`<b>하는 일</b> · ${p.items.map(esc).join(' · ')} <span class="q-source-date">(${esc(p.period)})</span> ${link('출처',p.url)}`:
-  pieces?`<b>공시에 나온 매출 항목</b> · ${pieces.rows.filter(z=>z.amount>0).sort((a,b)=>b.amount-a.amount).slice(0,4).map(z=>esc(z.name)).join(' · ')} <span class=q-source-date>(${esc(pieces.period)})</span> ${link('출처',pieces.url)}`:
+  pieces&&pieces.kind!=='reported-geography'?`<b>공시에 나온 매출 항목</b> · ${pieces.rows.filter(z=>z.amount>0).sort((a,b)=>b.amount-a.amount).slice(0,4).map(z=>esc(z.name)).join(' · ')} <span class=q-source-date>(${esc(pieces.period)})</span> ${link('출처',pieces.url)}`:
   esc(E.noProducts)+(fallback?' '+link(fallback.label+'에서 확인',fallback.url):'');
  return `<p class="${className}">${text}</p>`;
 }
@@ -175,9 +175,24 @@ function sizeCell(amount,base,moneyFn=krw){
  if(!Number.isFinite(amount))return '<span>자료 없음</span>';
  return `<b>${esc(moneyFn(amount))}</b><small>${sizeText(amount,base)}</small>`;
 }
+function auditedActuals(c){
+ const A=FinoteCorporateFacts,q=A.source(c),coverage=A.coverage(c);
+ if(!q||!coverage)return '';
+ const C=A.toEok, note='공시에서 기준을 확인한 계정만 표시했어요. 금액은 2025년 연간 또는 해당 결산일 기준이에요.';
+ const bal=[['총자산',q.assets],['총부채',q.liabilities],['총자본',q.equity],['지배주주 자본',q.parentEquity],['현금 및 현금성자산',q.cash]];
+ const flow=[['매출원가',q.cost],['판매·관리비',q.sga],['지배주주 순이익',q.parentNI],['영업활동 순현금흐름',q.cfo]];
+ const rows=(items,base)=>items.filter(([,v])=>Number.isFinite(v)).map(([t,v])=>
+  `<tr><th scope="row">${esc(t)}</th><td>${Number.isFinite(base)&&base>0?sizeCell(C(v),C(base)):esc(krw(C(v)))}</td></tr>`).join('');
+ const table=(t,html)=>html?`<table class="common-size"><caption>${esc(t)}</caption><thead><tr><th scope="col">공시 계정</th><th scope="col">금액 또는 비율</th></tr></thead><tbody>${html}</tbody></table>`:'';
+ const annual=c.rows?.find(r=>r[0]===2025)?.[1];
+ return `<details class="card q-proof common-detail"><summary>재무상태와 현금흐름 · 공시 숫자</summary>
+ <p class="caption">${esc(q.periodEnd)} · ${esc(q.scopeLabel)} · <a href="${esc(q.url)}" target="_blank" rel="noopener noreferrer">OpenDART 사업보고서 원문</a>. ${note}</p>
+ ${table(q.assets>0?'자산 100원 기준':'기말 재무상태 (금액)',rows(bal,q.assets))}
+ ${table(annual>0?'같은 연간 매출 100원 기준':'연간 손익과 현금흐름 (금액)',rows(flow,Number.isFinite(annual)?annual*1e8:null))}</details>`;
+}
 function sizeSnapshot(c){
  const C=FinoteCommonSize,f=C.company(c);
- if(!f||!C.consistent(f))return '';
+ if(!f||!C.consistent(f))return auditedActuals(c);
  const table=(head,base,items)=>{
   const a=x=>C.moneyToEok(x,f.scale);
   return `<table class="common-size"><caption>${head}</caption><thead><tr><th scope="col">항목</th><th scope="col">금액 · 기준 대비</th></tr></thead><tbody>${items.map(([k,v])=>`<tr><th scope="row">${k}</th><td>${sizeCell(a(v),a(base))}</td></tr>`).join('')}</tbody></table>`;
@@ -317,6 +332,16 @@ let scrollTick=0;
 addEventListener('resize',()=>{cancelAnimationFrame(scrollTick);scrollTick=requestAnimationFrame(scrollRegions)});
 function navigate(p,id,keepArchive=false){
  if((p===0||p===6)&&!keepArchive)id=canonicalIssuer(id||state.current);
+ if(id&&/^d\d{6}$/.test(id)&&!get(id)){
+  page=5;dlg.close();render();
+  const box=document.createElement('section');box.className='card';box.setAttribute('role','status');
+  const title=document.createElement('h1');title.textContent='저장 자료에서 이 기업을 찾지 못했어요';
+  const p=document.createElement('p');p.textContent='종목코드 '+id.slice(1)+'의 저장 실적 분석이 아직 없어요. 다른 기업의 수치로 대체하지 않아요.';
+  const actions=document.createElement('div');actions.className='q-footer';
+  const search=document.createElement('button');search.type='button';search.className='btn soft';search.dataset.action='search';search.textContent='저장한 기업 검색';
+  const dart=document.createElement('a');dart.className='btn soft';dart.href='./dart/';dart.textContent='OpenDART 기업 찾기';
+  actions.append(search,dart);box.append(title,p,actions);main.replaceChildren(box);window.scrollTo(0,0);return;
+ }
  if(p===0)rememberCompany(id||state.current);
  if(p!==2||id)fastCo=null;
  if(id&&get(id)?.dart)state.recent=[id,...(state.recent||[]).filter(x=>x!==id)].slice(0,12);

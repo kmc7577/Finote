@@ -16,8 +16,11 @@ const FinoteForecastHorizon=(()=>{
  url:'https://www.hyundai.com/content/dam/hyundai/ww/en/images/company/investor-relations/financial-Information/report-en/2025/2025-q4-consolidated-audit-report-en.pdf#page=10'}
  };
  function split(c,h){
-  const d=splitMap[c?.code??c?.stockCode];if(!d||h?.end!==d.end||h.scope!==d.scope||Math.abs(h.row[1]-d.total)>.02)return null;
-  return {...d};
+  const d=splitMap[c?.code??c?.stockCode];
+  if(d&&h?.end===d.end&&h.scope===d.scope&&Math.abs(h.row[1]-d.total)<=.02)return {...d};
+  const f=typeof FinoteCorporateFacts==='undefined'?null:FinoteCorporateFacts.onHorizon(c,h);
+  if(!f||![f.cost,f.sga,f.sales,f.op].every(Number.isFinite)||Math.abs(f.sales/1e8-h.row[1])>.02||Math.abs(f.op/1e8-h.row[2])>.02)return null;
+  return {scope:f.scope,end:f.periodEnd,total:f.sales/1e8,cost:f.cost/1e8,sga:f.sga/1e8,url:f.url};
  }
  function financial(c){
   if(typeof traits==='function'&&traits(c).fin)return true;

@@ -1,9 +1,9 @@
 'use strict';
 const questionView=(()=>{
  const Q=FinoteQuestions;
- const labels={'-2':'많이 줄어들 것 같아요','-1':'조금 줄어들 것 같아요','0':'비슷할 것 같아요','1':'조금 늘어날 것 같아요','2':'많이 늘어날 것 같아요','unsure':'잘 모르겠어요'};
- const short={'-2':'많이 감소','-1':'조금 감소','0':'비슷','1':'조금 증가','2':'많이 증가','unsure':'잘 모르겠어요'};
- const origin={same:'내 답 · 유지',history:'회사 기록으로 추정',trend:'과거 추세',manual:'직접 입력',accepted:'과거 한 해를 선택',single:'폭 미정',missing:'폭 미정'};
+ const labels={'-2':'많이 줄어들 것 같아요','-1':'조금 줄어들 것 같아요','0':'비슷할 것 같아요','1':'조금 늘어날 것 같아요','2':'많이 늘어날 것 같아요','unsure':'과거 추세를 참고할래요','defer':'잘 모르겠어요','skip':'건너뛰기'};
+ const short={'-2':'많이 감소','-1':'조금 감소','0':'비슷','1':'조금 증가','2':'많이 증가','unsure':'과거 추세','defer':'판단 유보','skip':'건너뜀'};
+ const origin={same:'내 답 · 유지',history:'회사 기록으로 추정',trend:'과거 추세',manual:'직접 입력',accepted:'과거 한 해를 선택',single:'폭 미정',missing:'폭 미정',defer:'판단 유보',skip:'건너뜀',unverified:'기준 자료 미확인'};
  const profile={
   ss:['같은 제품 하나를 팔 때 받는 돈은 어떻게 달라질까요?','메모리 반도체나 스마트폰의 실제 판매 가격을 생각해 보세요.','제품은 얼마나 팔릴까요?','반도체 출하량이나 스마트폰 판매 대수를 떠올려 보세요.','재료비, 인건비, 연구비 등을 모두 합친 비용이에요.'],
   sk:['같은 메모리 칩을 팔 때 받는 돈은 어떻게 달라질까요?','같은 성능의 제품끼리 비교해 보세요.','메모리 칩은 얼마나 팔릴까요?','서버와 스마트폰에 들어갈 메모리 출하량을 생각해 보세요.','재료비와 공장 운영비, 연구비 등을 합쳐서 생각해 보세요.'],
@@ -28,7 +28,11 @@ const questionView=(()=>{
  const trigger=(action,txt,cls='link',v='',attrs='')=>`<button type="button" class="${cls}" data-action="qa" data-q="${action}" data-value="${v}" ${attrs}>${txt}</button>`;
  const getDraft=c=>Q.draft(c,state.questions?.[c.id]);
  const archive=c=>state.questionHistory?.[c.id]??[];
- const timed=(c,d,previous=false)=>FinoteScenarioBook.snapshot(Q,c,d,'q-'+(crypto.randomUUID?.()??Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),Date.now(),previous);
+ const timed=(c,d,previous=false)=>{
+  const item=FinoteScenarioBook.snapshot(Q,c,d,'q-'+(crypto.randomUUID?.()??Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),Date.now(),previous);
+  if(item&&d.horizon){const projection=currentProjection(c,{d});item.result.forward=freezeProjection(projection?.model);}
+  return item;
+ };
  const moneyLine=v=>Number.isFinite(v)?krw(v):'산출 안 함';
  function saveState(c,item,d,msg){
   const before=state.questionHistory,drafts=state.questions;
@@ -55,16 +59,18 @@ const questionView=(()=>{
  }
  function openSaved(c,id){
   const x=archive(c).find(v=>v.id===id);if(!x)return;
+  const scope=x.draft.segment?.name?x.draft.segment.name+' 매출 변화율':x.draft.focus==='net'?'당기순이익 변화율':'매출 변화율';
   const a=x.result, rate=(v,u)=>Number.isFinite(v)?signed(v,2,u):'미정';
   const src=a.receipt?'<a href="'+FinoteLatest.link(a.receipt)+'" target="_blank" rel="noopener noreferrer">저장한 DART 원문</a>':'';
   const origin=FinoteScenarioBook.oldBasis(Q,c,x.draft),model=origin?Q.model(origin.c,x.draft):null;
   const basis=model?'<small class="q-evidence">'+esc('매출: '+basisSummary(origin.c,'sales',model.sales)+(model.seq.includes('cost')?' 비용: '+basisSummary(origin.c,'cost',model.cost):''))+'</small>':'';
-  popup(c.name+' · 저장한 분석 결과','<p class="caption">'+(x.draft.horizon?esc(FinoteForecastHorizon.reason(x.draft.horizon))+' · '+a.year+'년 말 연간 수준.':a.base+'년 '+(a.estimated?'추정':'실적')+' 기준 · '+a.year+'년 예상.')+' 저장한 시점의 값이에요.</p><p>예상 매출 <strong>'+esc(moneyLine(a.sales))+'</strong> · 예상 영업이익 <strong>'+esc(moneyLine(a.op))+'</strong></p><p>매출 변화율 '+esc(rate(a.growth,'%'))+' · 100원당 비용 변화 '+esc(rate(a.cost,'원'))+'</p>'+basis+src+'<div class="footbtn">'+trigger('archive','저장 목록으로','btn')+trigger('restart','새 분석','btn primary')+'</div>',true);
+  const forecast=a.forward?'<p>예상 당기순이익 <strong>'+esc(moneyLine(a.forward.ni))+'</strong> · 예상 기말 지배주주 순자산 <strong>'+esc(moneyLine(a.forward.book))+'</strong></p><p class="caption">'+esc(a.forward.assumption)+'</p>':'';
+  popup(c.name+' · 저장한 분석 결과','<p class="caption">'+(x.draft.horizon?esc(FinoteForecastHorizon.reason(x.draft.horizon))+' · '+a.year+'년 말 연간 수준.':a.base+'년 '+(a.estimated?'추정':'실적')+' 기준 · '+a.year+'년 예상.')+' 저장한 시점의 값이에요.</p><p>예상 매출 <strong>'+esc(moneyLine(a.sales))+'</strong> · 예상 영업이익 <strong>'+esc(moneyLine(a.op))+'</strong></p><p>'+esc(scope)+' '+esc(rate(a.growth,'%'))+' · 100원당 비용 변화 '+esc(rate(a.cost,'원'))+'</p>'+forecast+basis+src+'<div class="footbtn">'+trigger('archive','저장 목록으로','btn')+trigger('restart','새 분석','btn primary')+'</div>',true);
  }
  function proof(c,k,x,d=getDraft(c),links=true){
   const p=x.original||x,rate=v=>value(k,v);
   const a=d.answers;
-  const rule=!Q.isLegacy(d)?(a.sales==='unsure'?'잘 모르겠다는 답이라 과거 매출 추세를 참고해요.':''):
+  const rule=!Q.isLegacy(d)?(a.sales==='unsure'?'과거 추세를 쓰기로 골랐어요.':''):
    Q.combine(a)==='ask'?'두 답을 함께 본 뒤 고른 전체 매출 답을 썼어요.':
    a.price==='unsure'?'두 답을 모두 유보해 과거 매출 추세를 참고해요.':
    a.price===a.volume?'두 답의 방향과 폭이 같아서 그대로 한 번만 반영해요.':
@@ -74,10 +80,11 @@ const questionView=(()=>{
   const desc=p.source==='same'?'비슷하다는 답은 변화가 없는 것으로 계산해요.':
    p.source==='missing'?'이 답에 맞는 과거 기록이 부족하거나 적용할 수 없어요.':
    p.source==='single'||p.source==='accepted'?'참고할 수 있는 기록이 한 해뿐이라 ‘조금’과 ‘많이’를 구분하기 어려워요.':
-   p.source==='trend'?'잘 모르겠다는 답에는 최근 '+p.count+'번의 연간 변화 중 중앙값을 써요.':
+   p.source==='defer'||p.source==='skip'||p.source==='unverified'?'자동으로 0%나 과거 추세를 적용하지 않았어요.':
+   p.source==='trend'?'선택한 과거 추세는 최근 '+p.count+'번의 연간 변화 중 중앙값이에요.':
    `같은 방향으로 움직인 ${p.count}번의 변화를 크기순으로 반씩 나눴어요. ${p.count%2?'가운데 한 번은 뺐어요. ':''}‘${Math.abs(+x.choice)===1?'조금’은 작은':'많이’는 큰'} 쪽의 중앙값이에요.`;
   return `<details class="q-proof"><summary>근거 보기</summary>
-   <p>${k==='sales'?rule+' 가격과 수량의 개별 실적이 없어 회사 전체의 연간 매출 변화율을 써요.':'매출에서 영업이익을 뺀 비용을 매출 100원 기준으로 환산해 연간 차이를 비교해요.'}</p>
+   <p>${k==='sales'?rule+(d.segment?' 고른 사업의 변화만 적용하고 나머지 매출은 유지해요.':d.focus==='net'?' 대출이나 보험수익을 합산해 제조업 매출처럼 쓰지 않아요.':' 회사 전체 매출의 연 변화만 적용하고, 가격과 수량을 중복 반영하지 않아요.'):'매출에서 영업이익을 뺀 비용을 매출 100원 기준으로 환산해 연간 차이를 비교해요.'}</p>
    <p>${desc}${x.source==='manual'?' 직접 정한 값이 우선해요.':''}</p>
    ${sample?`<p>${c.demo?'가상 실적':c.custom?'입력한 실적':'공시에 나온 연간 실적'} · 계산에 쓴 기간: ${sample}</p>`:''}${sources}
   </details>`;
@@ -92,9 +99,10 @@ const questionView=(()=>{
  function basisSummary(c,k,x){
   const p=x.original||x,period=(p.used||[]).map(v=>v.year).sort((a,b)=>a-b),window=period.length?period.length===1?(period[0]-1)+'–'+period[0]+'년':(period[0]-1)+'–'+period.at(-1)+'년':'';
   if(x.source==='manual')return '내가 직접 입력한 값이에요.';
+  if(x.source==='defer'||x.source==='skip'||x.source==='unverified')return '자동으로 변화율을 정하지 않았어요.';
   if(x.source==='same')return '비슷하다는 답은 변화 없음으로 계산해요.';
   if(x.source==='accepted')return '한 해의 변화('+(window||'연간 실적')+')를 내가 선택했어요.';
-  if(x.source==='trend')return '잘 모르겠다는 답이라, '+(window?window+' ':'')+'연간 변화의 가운데 값을 썼어요.';
+  if(x.source==='trend')return '과거 추세 적용을 골라, '+(window?window+' ':'')+'연간 변화의 가운데 값을 썼어요.';
   if(x.source==='history')return (window?window+' ':'')+'실적에서 같은 방향으로 바뀐 해 중 '+(Math.abs(+x.choice)===1?'변화가 작은':'변화가 큰')+' 쪽의 가운데 값이에요.';
   if(x.source==='single')return '한 해만 비교할 수 있어 변화폭은 아직 적용하지 않았어요.';
   return '이 답에 맞는 실적이 부족해 변화폭을 적용하지 않았어요.';
@@ -102,9 +110,10 @@ const questionView=(()=>{
  function applied(c,k,x,d){
   const possible=x.source==='single'&&Q.possible(c,k,x.example);
   const mult=k==='sales'&&d.horizon&&x.rate!==null?FinoteForecastHorizon.multiplier(x.rate,d.horizon.months):null;
-  const msg=x.rate!==null?`${title(k)} <b>${d.horizon&&k==='sales'?'연 ':''}${value(k,x.rate)}</b>${mult===null?'':` · ${FinoteForecastHorizon.period(d.horizon)} 전체 <b>${value(k,100*(mult-1))}</b>`} · ${origin[x.source]}`:
+  const changing=k==='sales'&&d.segment?d.segment.name:k==='sales'&&d.focus==='net'?'당기순이익':title(k);
+  const msg=x.rate!==null?`${esc(changing)} <b>${d.horizon&&k==='sales'?'연 ':''}${value(k,x.rate)}</b>${mult===null?'':` · ${FinoteForecastHorizon.period(d.horizon)} 전체 <b>${value(k,100*(mult-1))}</b>`} · ${origin[x.source]}`:
    possible?'참고할 해가 하나뿐이에요. 선택하지 않으면 폭을 비워 둬요.':'자료가 부족해요. 직접 정하거나 미정으로 두고 넘어갈 수 있어요.';
-  return `<div class="q-applied"><p role="status">${msg}<small class="q-evidence">${esc(basisSummary(c,k,x))}</small></p>
+  return `<div class="q-applied"><p role="status">${['defer','skip','unverified'].includes(x.source)?'숫자 가정 없이 답을 남겼어요.':msg}<small class="q-evidence">${esc(basisSummary(c,k,x))}</small></p>
     ${possible?trigger('accept',value(k,x.example)+' 사례 적용','btn soft tiny',k):''}
     <div class="q-explain">${proof(c,k,x)}
     ${trigger('edit','직접 수정','link',k)}
@@ -121,7 +130,7 @@ const questionView=(()=>{
  function baseLine(c,d){
   const e=c.estimate,r=Q.baseRow(c,d),H=FinoteForecastHorizon;
   if(d.horizon){
-   return `<p class="q-base">${esc(H.reason(d.horizon))} 매출 <b>${krw(r[1])}</b> · ${H.period(d.horizon)}을 지나 2027년 말의 연간 매출 수준을 예상해요.
+   return `<p class="q-base">${esc(H.reason(d.horizon))} ${d.focus==='net'?'당기순이익':'매출'} <b>${krw(d.focus==='net'?r[3]:r[1])}</b> · ${H.period(d.horizon)} 이후 2027년 말의 연간 수준을 비교해요.
     ${d.horizon.receipts.map((v,i)=>` <a href="${FinoteLatest.link(v)}" target="_blank" rel="noopener noreferrer">${i?'기준 연간 공시':'공시 원문'}</a>`).join('')}</p>`;
   }
   if(!e)return Q.hasSales(r)?`<p class="q-base">${r[0]}년 매출은 <b>${krw(r[1])}</b>이었어요.</p>`:'';
@@ -129,15 +138,24 @@ const questionView=(()=>{
  }
  function askOne(c,d,m){
   const i=m.seq.indexOf(m.at),last=i===m.seq.length-1,a=d.answers[m.at];
-  const [defaultQuestion,help]=prompts(c,d.answers)[m.at];
-  const question=m.at==='sales'&&m.horizon?FinoteCompanyEvidence.title(c,m.year,true):defaultQuestion;
-  const chosen=v=>trigger('pick',`<span>${labels[v]}</span>${a===v?'<span class="choice-selected" aria-hidden="true">✓ 선택됨</span>':''}`,v==='unsure'?'q-unsure':'q-choice',v,`aria-pressed="${a===v}"`);
-  return `<div class="q-step">${i+1}번째 질문 <span>·</span> ${names(c)[m.at]}</div>
-  <h1 id="q-title" tabindex="-1">${esc(question)}</h1>${m.at==='sales'?companyEvidence(c):''}<p class="q-help">${esc(help)}</p>${m.at==='sales'||m.at==='price'?baseLine(c,d):''}${m.at==='cost'&&typeof costNote==='function'?costNote(c):''}
-  <div class="q-choices" role="group" aria-labelledby="q-title">${Q.choices.map(chosen).join('')}</div>
+  const [defaultQuestion,legacyHelp]=prompts(c,d.answers)[m.at];
+  const corporate=m.at==='sales'&&m.horizon?FinoteCompanyEvidence.questionProfile(c,d.focus??'sales'):null;
+  const segments=corporate&&!d.focus?Q.segmentChoices(c,m.horizon):[];
+  const showSegment=segments.length?'<details class="q-proof" '+(m.segment?'open':'')+'><summary>공시에 나온 사업 하나만 전망하기</summary><p class="q-help">전체 매출 질문을 바꿔서 하나만 답해요. 다른 사업 매출은 유지해요.</p><div class="q-choices">'+
+   trigger('segment','회사 전체 매출','btn soft','','aria-pressed="'+!m.segment+'"')+
+   segments.map(x=>trigger('segment',esc(x.name),'btn soft',esc(x.key),'aria-pressed="'+(m.segment?.key===x.key)+'"')).join('')+'</div></details>':'';
+  const track=m.segment?'<p class="q-base">'+esc(m.segment.end)+' · '+esc(m.segment.name)+' '+esc(krw(m.segment.base))+' · <a href="'+esc(m.segment.url)+'" target="_blank" rel="noopener noreferrer">사업별 공시</a></p>':'';
+  const question=m.segment?m.year+'년 말 기준, '+m.segment.name+' 매출은 지금보다 어떻게 달라질까요?':corporate?(d.focus==='net'?m.year+'년 말 기준, 이 회사가 비용과 세금을 낸 뒤 남길 돈은 지금보다 어떻게 달라질까요?':
+   d.focus==='hold'?c.name+'은 어떤 실적부터 확인할까요?':FinoteCompanyEvidence.title(c,m.year,true)):defaultQuestion;
+  const help=m.segment?'다른 사업 변화는 넣지 않아요. 이 사업의 연 변화율은 근거가 없으면 직접 정하거나 보류해요.':corporate?.help??legacyHelp;
+  const available=d.focus==='hold'?['defer','skip']:m.segment?Q.choices.filter(x=>x!=='unsure'):m.horizon?Q.choices:Q.choices.slice(0,6);
+  const chosen=v=>trigger('pick',`<span>${labels[v]}</span>${a===v?'<span class="choice-selected" aria-hidden="true">✓ 선택됨</span>':''}`,['unsure','defer','skip'].includes(v)?'q-unsure':'q-choice',v,`aria-pressed="${a===v}"`);
+  return `<div class="q-step">${m.horizon?(d.focus==='net'?'2/4 · 순이익 가정':d.focus==='hold'?'2/4 · 실적 확인':'2/4 · 매출 가정'):(i+1)+'번째 질문'} <span>·</span> ${esc(corporate?.label??names(c)[m.at])}</div>
+  <h1 id="q-title" tabindex="-1">${esc(question)}</h1>${m.at==='sales'?companyEvidence(c):''}<p class="q-help">${esc(help)}</p>${track}${showSegment}${!m.segment&&(m.at==='sales'||m.at==='price')?baseLine(c,d):''}${m.at==='cost'&&typeof costNote==='function'?costNote(c):''}
+  <div class="q-choices" role="group" aria-labelledby="q-title">${available.map(chosen).join('')}</div>
   ${note(c,d,m)}
-  <div class="q-footer">${i?trigger('back','이전','btn'):button('page','기업 분석','','','data-value="0"')}
-  ${trigger('next',last?'결과 보기':'다음','btn primary','',a?'':'disabled')}</div>`;
+  <div class="q-footer">${trigger('back','이전','btn')}
+  ${trigger('next','다음','btn primary','',a?'':'disabled')}</div>`;
  }
  const money=n=>n===null?'미정':krw(n);
  const effect=n=>Math.abs(n)<1e-8?'변화 없음':cash(n,2,true)+' 원';
@@ -147,18 +165,23 @@ const questionView=(()=>{
   const actualCost=split?.cost??(cur[1]-cur[2]);
   const nextCost=r.op!==null?(split?r.sales*split.cost/cur[1]:r.sales-r.op):null;
   const forecastYear=m.year;
-  const missing=m.financial?'금융사의 비용을 일반 제조사 원가처럼 가정하지 않았어요.':!Q.hasCost(cur)?'비용 자료로 이익을 추정하기 어려워 매출만 계산했어요.':m.sales.rate===null?'매출 변화 폭을 정하면 계산할 수 있어요.':'100원당 비용 변화를 정하면 이익도 계산할 수 있어요.';
+  const missing=m.focus==='net'?'금융사 공시 순이익에 답변을 적용했어요. 제조업처럼 원가율로 영업이익을 추정하지 않았어요.':m.financial?'금융사의 비용을 일반 제조사 원가처럼 가정하지 않았어요.':!Q.hasCost(cur)?'비용 자료로 이익을 추정하기 어려워 매출만 계산했어요.':m.sales.rate===null?'매출 변화 폭을 정하면 계산할 수 있어요.':'100원당 비용 변화를 정하면 이익도 계산할 수 있어요.';
   const metric=(key,x)=>`<div class="q-rate"><b>${title(key)}</b><span>${value(key,x.rate)} · ${origin[x.source]}</span></div>${proof(c,key,x)}`;
   const explain=r.op===null?missing:[
    Math.abs(r.salesEffect)<1e-8?'':`매출 변화로 ${krw(Math.abs(r.salesEffect))}${r.salesEffect>0?' 더':' 덜'} 남아요.`,
    Math.abs(r.costEffect)<1e-8?'':`100원당 비용이 ${r.costEffect<0?'늘어':'줄어'} ${krw(Math.abs(r.costEffect))}${r.costEffect>0?' 더':' 덜'} 남아요.`
   ].filter(Boolean).join(' ')||'매출과 비용을 반영한 영업이익이 기준 연도와 같아요.';
-  const can=k=>m[k].rate!==null&&m[k].rate!==0;
+  const can=k=>m.focus!=='net'&&m[k].rate!==null&&m[k].rate!==0;
   const trial=reset?(r.op!==null?`처음 예상과 비교한 영업이익 차이 ${effect(r.op-orig.op)}`:`처음 예상과 비교한 매출 차이 ${effect(r.sales-orig.sales)}`):'';
-  return `<div class="q-step">간단 분석 · ${forecastYear}년${h?' 말 연간 수준':' 예상'}</div>
+  if(h&&!reset&&d.section==='methods')return `<div class="q-step">4/4 · 평가법</div><h1 id="q-title" tabindex="-1">어떤 기준으로 한 주의 가치를 볼까요?</h1>
+   ${renderGuidedValue(c)}<details class="q-proof"><summary>공시·업종 통계 참고</summary>${forecastReferences(c)}</details>
+   <div class="q-footer">${trigger('outlook','이전','btn soft')}${(Number.isFinite(r.sales)||['defer','skip'].includes(d.answers.sales)||d.focus==='hold')?trigger('save','이 분석 저장','btn primary'):''}</div>`;
+  return `<div class="q-step">${h?'3/4 · 실적 전망':'간단 분석'} · ${forecastYear}년${h?' 말 연간 수준':' 예상'}</div>
   <h1 id="q-title" tabindex="-1">${reset?title(reset)+'이 그대로라면?':'내 답으로 본 '+esc(c.name)}</h1>
+  ${h&&!reset?forecastHeadline(c,{d,m,r}):''}
   <div class="q-figures"><div><span></span><small>${h?(h.kind==='ttm'?'최근 4분기':base+'년 공시'):c.estimate?base+'년 추정':base+'년 실적'}</small><small>${forecastYear}년${h?' 말':' 예상'}</small></div>
-    <div><span>매출</span><strong>${sizeCell(cur[1],cur[1])}</strong><strong>${sizeCell(r.sales,r.sales)}</strong></div>
+    <div><span>${m.focus==='net'?'공시 영업수익 · 유지 기준':'매출'}</span><strong>${sizeCell(cur[1],cur[1])}</strong><strong>${m.focus==='net'?'별도 전망 없음':sizeCell(r.sales,r.sales)}</strong></div>
+    ${m.focus==='net'?`<div><span>당기순이익</span><strong>${esc(moneyLine(cur[3]))}</strong><strong>${esc(moneyLine(r.forecastNet))}</strong></div>`:''}
     ${Q.hasCost(cur)&&!m.financial?`<div><span>${costLabel}</span><strong>${sizeCell(actualCost,cur[1])}</strong><strong>${sizeCell(nextCost,r.sales)}</strong></div>
     ${split?`<div><span>판매·관리비</span><strong>${sizeCell(split.sga,cur[1])}</strong><strong>${sizeCell(r.op!==null?r.sales*split.sga/cur[1]:null,r.sales)}</strong></div>`:''}
     <div><span>영업이익</span><strong>${sizeCell(cur[2],cur[1])}</strong><strong>${sizeCell(r.op,r.sales)}</strong></div>`:''}
@@ -171,38 +194,40 @@ const questionView=(()=>{
   ${reset?`<p class="q-trial">${trial}</p>${trigger('compare','원래 예상으로 돌아가기','btn soft')}`:
    `<div class="q-try">${can('sales')?trigger('compare','매출이 그대로라면?','btn soft tiny','sales'):''}
     ${r.op!==null&&can('cost')?trigger('compare','비용 비중이 그대로라면?','btn soft tiny','cost'):''}</div>`}
-  <h2>내 답${reset?' · 원래 예상':''}</h2>
+  <details class="q-proof"><summary>매출과 비용에 사용한 가정</summary><h2>내 답${reset?' · 원래 예상':''}</h2>
   ${m.seq.map(k=>trigger('go',`<span>${names(c)[k]}</span><b>${short[d.answers[k]]}</b>${icon('pen',16)}`,'q-answer',k)).join('')}
   <h2>적용한 값${reset?' · 원래 예상':''}</h2>
   ${metric('sales',m.sales)}${m.seq.includes('cost')?metric('cost',m.cost):''}
-  ${forecastReferences(c)}${renderGuidedValue(c)}
+  </details>${h?'':forecastReferences(c)+renderGuidedValue(c)}
   <p class="q-help q-end">${c.id==='nv'&&m.legacy?'이전 광고 질문의 가정이에요. ':''}답을 누르면 바꿀 수 있어요. 표시는 반올림한 값이에요.</p>
-  <div class="q-footer">${button('page','기업 분석으로','','soft','data-value="0"')}${!reset&&Number.isFinite(r.sales)?trigger('save','이 분석 저장','btn primary'):''}</div>`;
+  <div class="q-footer">${h&&!reset?trigger('go','이전','btn soft','sales')+trigger('methods','다음','btn primary'):button('page','기업 분석으로','','soft','data-value="0"')}${!h&&!reset&&Number.isFinite(r.sales)?trigger('save','이 분석 저장','btn primary'):''}</div>`;
  }
  function introView(c,d,m){
-  return `<h1 id="q-title" tabindex="-1">${esc(c.name)} 시작하기</h1>${salesOverview(c,true)}${introExpenseBar(c,d,m)}
+  return `<div class="q-step">1/4 · 회사 소개</div><h1 id="q-title" tabindex="-1">${esc(c.name)} 시작하기</h1>${salesOverview(c,true)}${introExpenseBar(c,d,m)}
    <p class="caption">이 자료를 보고 내 생각을 정해요. 다음 화면에서는 질문에 답해요.</p>
-   <div class="q-footer">${button('page','기업 분석으로','','','data-value="0"')}${trigger('start','간단분석 시작','btn primary')}</div>`;
+   <div class="q-footer">${button('page','기업 분석으로','','','data-value="0"')}${trigger('start','다음','btn primary')}</div>`;
  }
  function view(c,reset=''){
   const d=getDraft(c),m=Q.model(c,d),year=Q.baseRow(c,d)[0];
-  const content=!Q.hasSales(Q.baseRow(c,d))?'<p>최근 매출을 확인할 수 없어요. 위에서 다른 기업을 선택해 주세요.</p>':
+  const content=!Q.hasSales(Q.baseRow(c,d))?'<p>저장된 매출은 아직 없어요. 평가법을 열어 내가 정한 숫자로 계산해 볼 수 있어요.</p>'+FinoteGuidedValue.methodsHtml(c,'general'):
    m.at==='result'?result(c,d,m,reset):m.at==='intro'?introView(c,d,m):askOne(c,d,m);
   return `<div class="q-shell"><div class="q-top">
    <button class="identity" data-action="search">${logo(c,40)}<span class="name">${esc(c.name)}${icon('down',18)}</span><span class="sr">기업 바꾸기</span></button>
    <span>${c.demo?'연습용 · ':''}${d.horizon?(d.horizon.dateKnown?d.horizon.end:year+'년 공시')+' → 2027년 말':year+'년'+(c.estimate?' 추정':'')+' 대비 '+m.year+'년'}</span>
   </div><div class="scenario-bar" aria-label="분석 관리">${trigger('restart','새 분석','btn primary')}${trigger('archive','저장한 분석 열기'+(archive(c).length?' ('+archive(c).length+')':''),'btn soft')}</div><section class="card q-card">${content}</section></div>`;
  }
- function commit(c,d,focus){
+ function commit(c,d,focus,selector){
+  const restore=selector?FinoteViewportPosition.capture(main.querySelector(selector),main):null;
   state.questions??={};
   state.questions[c.id]=d;
   save();
   render();
+  if(restore){restore(main.querySelector(selector)||main.querySelector('[data-q="pick"][aria-pressed="true"]'));return;}
   if(focus==='title')window.scrollTo(0,0);
   $(focus==='title'?'#q-title':'[data-q="pick"][aria-pressed="true"]',main)?.focus({preventScroll:true});
  }
  function edit(c,d,m,k){
-  popup(title(k)+' 변화 직접 입력',`<form id="q-edit"><label class="field">${k==='sales'?'매출 변화율 (%)':'100원어치 팔 때 드는 비용 변화 (원)'}
+  popup(title(k)+' 변화 직접 입력',`<form id="q-edit"><label class="field">${k==='sales'?(d.focus==='net'?'당기순이익 변화율 (%)':m.segment?'고른 사업의 매출 변화율 (%)':'매출 변화율 (%)'):'100원어치 팔 때 드는 비용 변화 (원)'}
    <input name="amount" type="text" autocomplete="off" value="${m[k].rate??''}" required></label>
    <p class="caption">${k==='sales'?'5% 감소는 -5, 5% 증가는 5로 적어요.':`기준 비용은 ${nf(Q.ratio(Q.baseRow(c)),2)}원이에요. 1원 감소는 -1, 1원 증가는 1로 적어요.`} 직접 입력한 값으로 계산하고 처음 고른 답은 남겨 둬요.</p>
    <p class="error" role="alert"></p><div class="footbtn">${button('close','취소')}<button class="btn primary" type="submit">적용</button></div></form>`);
@@ -222,13 +247,16 @@ const questionView=(()=>{
   const move=at=>commit(c,{...d,at},'title');
   switch(q){
    case 'start':return move('sales');
-   case 'pick':return commit(c,Q.choose(d,m.at,value));
-   case 'next':if(d.answers[m.at])move(m.seq[i+1]||m.pending||'result');return;
-   case 'back':if(i>0)move(m.seq[i-1]);return;
+   case 'segment':return commit(c,Q.selectSegment(c,d,value),null,'[data-q=segment][data-value="'+CSS.escape(value)+'"]');
+   case 'pick':return commit(c,Q.choose(d,m.at,value),null,'[data-q="pick"][data-value="'+CSS.escape(value)+'"]');
+   case 'next':if(d.answers[m.at]){const step=m.seq[i+1]||m.pending||'result';return commit(c,{...d,at:step,section:'outlook'},'title');}return;
+   case 'back':return move(i>0?m.seq[i-1]:'intro');
+   case 'outlook':return commit(c,{...d,at:'result',section:'outlook'},'title');
+   case 'methods':return commit(c,{...d,at:'result',section:'methods'},'title');
    case 'go':if(m.seq.includes(value))move(value);return;
    case 'edit':return edit(c,d,m,value);
-   case 'accept':return commit(c,{...d,edits:{...d.edits,[value]:{type:'accept'}}});
-   case 'clear':{const edits={...d.edits};delete edits[value];return commit(c,{...d,edits})}
+   case 'accept':return commit(c,{...d,edits:{...d.edits,[value]:{type:'accept'}}},null,'[data-q="accept"]');
+   case 'clear':{const edits={...d.edits};delete edits[value];return commit(c,{...d,edits},null,'[data-q="clear"]')}
    case 'compare':main.innerHTML=view(c,value);$('#q-title',main)?.focus({preventScroll:true});return;
    case 'restart':return fresh(c);
    case 'archive':return listSaved(c);

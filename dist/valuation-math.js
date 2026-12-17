@@ -21,15 +21,30 @@ const FinoteValuationMath=(()=>{
   const adj=z.cash-z.debt-z.preferred-z.nci;
   return {equity:enterprise+adj,adjustment:adj,won:won(enterprise+adj,z.shares)};
  }
- function discYear(values,r){return values.reduce((s,x,i)=>s+x/(1+r)**(i+1),0);}
+ function timeline(count,months){
+  if(!months)return Array.from({length:count},(_,i)=>i+1);
+  if(!Array.isArray(months)||months.length!==count||months.at(-1)!==12||
+    months.some((v,i)=>!Number.isInteger(v)||v<1||v>12||(i&&v!==12)))return null;
+  return months.map((_,i)=>months[0]/12+i);
+ }
+ const mismatch='전망 기간과 입력한 값의 개수가 맞지 않아요. 기간별로 한 개씩 입력해 주세요.';
+ function discYear(values,r,t){return values.reduce((s,x,i)=>s+x/(1+r)**t[i],0);}
  function perpetuity(last,r,g){return last*(1+g)/(r-g);}
  function discounted(c,z,mode){
   if(!adequate(z.flows))return no('기간 순서대로 1~15년 예상 값을 넣어 주세요. 0인 해도 직접 적어 주세요.');
   if(!rates(z.r,z.g))return no(rateReason);
   const r=z.r/100,g=z.g/100,n=z.flows.length,last=z.flows.at(-1);
   if(last<=0)return no('마지막 해에 지속 가능한 양의 현금흐름이 없어서 영구가치를 계산하지 않아요.');
-  const pv=discYear(z.flows,r), terminal=perpetuity(last,r,g)/(1+r)**n, value=pv+terminal;
+  const t=timeline(n,z.periods);if(!t)return no(mismatch);
+  const pv=discYear(z.flows,r,t), terminal=perpetuity(last,r,g)/(1+r)**t.at(-1), value=pv+terminal;
   return {pv,terminal,value,n};
+ }
+ function ffoComponents(q={}){
+  if(q.sameBasis!==true||!stock(q.shares)||![q.net,q.dep,q.gain,q.adjust].every(cap)||q.dep<0)
+   return no('같은 12개월·보통주 귀속 기준의 이익, 부동산 조정과 가중평균 주식 수가 모두 필요해요.');
+  const total=q.net+q.dep-q.gain+q.adjust;
+  if(!positive(total))return no('이 가정의 운영이익은 0 이하라 양의 주가 배수를 적용하지 않아요.');
+  return {value:won(total,q.shares),total,unit:'원'};
  }
  function priceMultiple(metric,multiple,what){
   if(!positive(metric)||!positive(multiple)||multiple>1000)return no(what+'와 적용 배수는 확인된 양수로 입력해 주세요.');
@@ -78,32 +93,43 @@ const FinoteValuationMath=(()=>{
   if(kind==='reverse-dcf'){
    if(!adequate(z.flows)||z.flows.at(-1)<=0||!positive(z.r)||z.r>100||!positive(z.sharePrice))return no('양의 마지막 현금흐름, 검토할 주당 가치, 기업 할인율을 확인해 주세요.');
    const b=bridge(0,z);if(!b)return no(bridgeReason);
-   const r=z.r/100,v=z.sharePrice*z.shares/E-b.adjustment,pv=discYear(z.flows,r);
-   const tail=(v-pv)*(1+r)**z.flows.length, f=z.flows.at(-1);
+   const t=timeline(z.flows.length,z.periods);if(!t)return no(mismatch);
+   const r=z.r/100,equity=z.sharePrice*z.shares/E,v=equity-b.adjustment,pv=discYear(z.flows,r,t);
+   const horizon=t.at(-1),remaining=v-pv,tail=remaining*(1+r)**horizon,f=z.flows.at(-1);
    if(!(tail>0))return no('입력한 가치에서 예상 기간 현금을 빼면 양의 영구가치를 역산할 수 없어요.');
    const g=(tail*r-f)/(tail+f)*100;
    if(!rates(z.r,g))return no(rateReason);
-   return ok(g,'%',[['계산에 쓰인 기업가치',v,'억 원'],['예상 기간 현재가치',pv,'억 원']],['가격을 제시하는 계산이 아니라 주어진 가치를 설명하는 장기 성장률이에요.']);
+   return {...ok(g,'%',[['계산에 쓰인 기업가치',v,'억 원'],['예상 기간 현재가치',pv,'억 원']],['가격을 제시하는 계산이 아니라 주어진 가치를 설명하는 장기 성장률이에요.']),
+    trail:{equity,enterprise:v,pv,remaining,tail,horizon,lastFlow:f,
+     flows:z.flows.map((flow,i)=>({time:t[i],flow,pv:flow/(1+r)**t[i]}))}};
   }
   if(kind==='rim'){
    if(!positive(z.bps)||!adequate(z.epsList)||!adequate(z.dpsList)||z.epsList.length!==z.dpsList.length||
       z.dpsList.some(d=>d<0)||!z.clean)return no('양의 기초 BPS와 같은 기간의 보통주 이익·배당, 주식 수·그 밖의 자본 변동이 없다는 가정을 확인해 주세요.');
    if(!rates(z.r,z.g))return no(rateReason);
-   const r=z.r/100,g=z.g/100;let b=z.bps;const flows=[];
+   const t=timeline(z.epsList.length,z.periods);if(!t)return no(mismatch);
+   const r=z.r/100,g=z.g/100;let b=z.bps;const flows=[],rows=[];
    for(let i=0;i<z.epsList.length;i++){
     if(!(b>0))return no('예측 중 기초 순자산이 0 이하라 이 시나리오에는 초과이익 모형을 적용하지 않아요.');
-    flows.push(z.epsList[i]-r*b);b+=z.epsList[i]-z.dpsList[i];
+    const time=t[i],months=z.periods?.[i]??12,rate=(1+r)**(time-(t[i-1]??0))-1;
+    const opening=b,eps=z.epsList[i],dps=z.dpsList[i],residual=eps-rate*opening;
+    flows.push(residual);b+=eps-dps;
+    rows.push({time,months,rate,opening,eps,dps,residual,pv:residual/(1+r)**time,closing:b});
    }
    if(!(b>0))return no('마지막 보통주 순자산이 양수여야 해요.');
-   const present=discYear(flows,r),tail=perpetuity(flows.at(-1),r,g)/(1+r)**flows.length,v=z.bps+present+tail;
+   const present=discYear(flows,r,t),horizon=t.at(-1),last=flows.at(-1),tailAt=perpetuity(last,r,g),tail=tailAt/(1+r)**horizon,v=z.bps+present+tail;
    if(!(v>0))return no(equityReason);
-   return ok(v,'원',[['기초 보통주 BPS',z.bps,'원'],['예상 기간 초과이익 현재가치',present,'원'],['이후 초과이익 현재가치',tail,'원'],['마지막 예상 BPS',b,'원']]);
+   return {...ok(v,'원',[['기초 보통주 BPS',z.bps,'원'],['예상 기간 초과이익 현재가치',present,'원'],['이후 초과이익 현재가치',tail,'원'],['마지막 예상 BPS',b,'원']]),
+    trail:{rows,present,last,horizon,tailAt,tail}};
   }
   if(kind==='ddm'){
-   if(!adequate(z.dividends)||z.dividends.some(n=>n<0)||z.dividends.at(-1)<=0)return no('같은 종류 보통주에 대해 예상한 주당배당을 순서대로 적어 주세요. 마지막 배당은 유지 가능한 양수여야 해요.');
+   if(!adequate(z.dividends)||z.dividends.some(n=>n<0))return no('같은 종류 보통주에 대해 예상한 주당배당을 순서대로 적어 주세요.');
+   const sustainable=z.termBase??z.dividends.at(-1);
+   if(!positive(sustainable)||!cap(sustainable))return no('일회성 배당을 뺀 뒤 오랫동안 유지할 경상 주당배당을 양수로 넣어 주세요.');
    if(!rates(z.r,z.g))return no(rateReason);
-   const r=z.r/100,g=z.g/100,pv=discYear(z.dividends,r),tail=perpetuity(z.dividends.at(-1),r,g)/(1+r)**z.dividends.length;
-   return ok(pv+tail,'원',[['예상 기간 배당 현재가치',pv,'원'],['이후 배당 현재가치',tail,'원']]);
+   const t=timeline(z.dividends.length,z.periods);if(!t)return no(mismatch);
+   const r=z.r/100,g=z.g/100,pv=discYear(z.dividends,r,t),tail=perpetuity(sustainable,r,g)/(1+r)**t.at(-1);
+   return ok(pv+tail,'원',[['예상 기간 배당 현재가치',pv,'원'],['이후 기간의 경상 배당 기준',sustainable,'원'],['이후 배당 현재가치',tail,'원']]);
   }
   if(kind==='sotp'||kind==='nav'){
    const rows=z.parts;
@@ -131,6 +157,6 @@ const FinoteValuationMath=(()=>{
   });
   return a.every(Boolean)?a:null;
  }
- return {calculate,readNum,readList,readParts,bridge,rates};
+ return {calculate,timeline,readNum,readList,readParts,bridge,rates,ffoComponents};
 })();
 if(typeof module!=='undefined')module.exports=FinoteValuationMath;
