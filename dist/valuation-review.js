@@ -148,7 +148,11 @@ const FinoteReview=(()=>{
    const forecastAnswers={...d.forecastAnswers};delete forecastAnswers[key];
    compare(name+' · 기본값과 내 답 비교',{...d,forecastAnswers});
   }
-  if(ss&&finite(d.horizon.costRate))compare('원가율 · 공시 비율과 내 답 비교',{...d,horizon:{...d.horizon,costRate:null}});
+  if(ss&&finite(d.horizon.costRate)){
+   const f=SamsungSimple.baseline(c,FinoteLatestData.companies.ss);
+   if(d.horizon.costRate===100*f.cost/f.sales)rows.push('원가율 · 최근 4분기 수준을 유지해 기본값과 같아요.');
+   else compare('원가율 · 최근 4분기와 내 답 비교',{...d,horizon:{...d.horizon,costRate:null}});
+  }
   if(finite(applied.multiple)&&finite(current.data.multiple)&&current.data.multiple!==applied.multiple){
    const original=FinoteValuationMath.calculate(id,{...applied,multiple:current.data.multiple});
    if(finite(original.value))rows.push('배수만 바꾼 영향 · '+nf(current.data.multiple,5)+'배 → '+nf(applied.multiple,5)+'배. 같은 실적에서 '+fmt(original.value)+' → '+fmt(result.value)+'.');

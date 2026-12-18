@@ -19,7 +19,7 @@ function valuationReportContext(c,id){
    date=(inputs.end||'공시 기간 미확인')+' 최근 4분기 기준 → 2027년 말 실적 전망';
    refs.push({text:'삼성전자 2026년 3분기 연결 공시',url:SamsungSimple.filing.quarter});
    if(!x.hold)rows.push('기준 연간 매출 '+krw(inputs.sales)+' → 전망 '+krw(x.sales)+'.',
-    '연 매출 변화 '+(x.annual>0?'+':'')+x.annual.toLocaleString('ko-KR',{maximumFractionDigits:4})+'%'+' · 매출원가율 '+nf(x.costRate,2)+'%'+(objects.horizon.costRate===null?'(공시와 동일 가정)':'(직접 입력)')+'.',
+    '연 매출 변화 '+(x.annual>0?'+':'')+x.annual.toLocaleString('ko-KR',{maximumFractionDigits:4})+'%'+' · 매출원가율 '+nf(x.costRate,2)+'%'+'('+SamsungSimple.costBasis(inputs,objects.horizon.costRate)+')'+'.',
     '연 변화율을 '+inputs.months+'개월 복리로 적용한 배율은 '+nf(x.multiplier,9)+'배예요. 2027년 1~12월 합계가 아니라 연간 수준이에요.',
     '판관비는 연 물가 가정 '+nf(SamsungSimple.inflation,2)+'%를 한 번 반영했어요. 연구개발비 등은 공시 판관비에 포함된 범위에서 반영했어요.',
     '2027년 말 영업이익 전망 '+krw(x.op)+'. 당시 공시와 전망의 시점을 구분해요.');

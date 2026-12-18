@@ -158,12 +158,12 @@ function projectionQuestionAvailable(p,method,key){
  });
  return results[0]!==results[1];
 }
-function projectionQuestion(host,c,key,onChange){
+function projectionQuestion(host,c,key,onChange,method){
  const P=FinoteProjection,J=FinoteValuationJourney;
- const labels={net:'이자와 세금까지 낸 뒤, 매출 100원 중 최종 얼마가 남을까요?',payout:'벌어들인 돈 중 주주에게 얼마를 배당으로 나눌까요?',investment:'사업에 다시 넣을 돈은 매출 100원 중 얼마일까요?'};
+ const labels={net:'이자와 세금까지 낸 뒤, 매출 100원 중 최종 얼마가 남을까요?',payout:'흑자일 때 이익 100원 중 얼마를 주주에게 나눌까요?',investment:'사업에 다시 넣을 돈은 매출 100원 중 얼마일까요?'};
  if(!labels[key])return false;
  const name=c.name??'이 회사',sector=String(c.ksic??''),code=String(c.code??c.stockCode??'');
- const prompt=key==='net'&&/^6[4-6]/.test(sector)?'이자·보험금 같은 사업비용과 세금까지 빼면, 수익 100원 중 얼마가 남을까요?':labels[key];
+ const defaultPrompt=key==='net'&&/^6[4-6]/.test(sector)?'이자·보험금 같은 사업비용과 세금까지 빼면, 수익 100원 중 얼마가 남을까요?':labels[key];
  const business=key==='investment'&&/^(26)/.test(sector)||key==='investment'&&['005930','000660'].includes(code)?'공장과 생산설비를 늘리거나 바꾸는 데 드는 돈을 떠올려 보세요.':
   key==='investment'&&/^6[2-3]/.test(sector)?'서버·시스템처럼 서비스 운영에 다시 넣을 돈을 떠올려 보세요.':'';
  const label=k=>k==='payout'?'%':'원';
@@ -172,15 +172,20 @@ function projectionQuestion(host,c,key,onChange){
   if(!p)return;
   const x=p.model, opt=p.opts[key]?.choice??'unsure';
   const key0={net:'netChoices',payout:'payoutChoices',investment:'investmentChoices'}[key],def=x.config[{net:'netDefault',payout:'payoutDefault',investment:'investmentDefault'}[key]];
+  const cash=key==='payout'&&x.config.cashBasis;
+  const prompt=cash?'한 해 배당 총액은 어떻게 달라질까요?':defaultPrompt;
+  const purpose=key!=='payout'?'':method==='ddm'?'앞으로 한 주당 받을 배당을 지금 가치로 계산해요. ':
+   '배당으로 더 나누면 회사에 남는 이익이 줄어요. 이 금액으로 앞으로의 순자산을 계산해요. ';
   const hist=x.config.netActual, snapshots=key==='net'&&Number.isFinite(hist)?'최근 확인한 '+name+' 공시에서는 매출 100원 중 최종 '+format(hist,key)+'이 남았어요. ':
+    cash?'연간 '+krw(p.base.annualParentDividend)+' 기준으로 비교해요. 20%는 Finote 예시예요. ':
     key==='payout'&&Number.isFinite(def)?(p.base.dividendLabel||'확인한 연간 배당 지급은 지배주주 이익의 약 '+format(def,key)+'였어요. ')+' ':
     key==='investment'&&Number.isFinite(def)?'기본 투자 가정은 매출 100원 중 '+format(def,key)+'이었어요. ':'';
-  const options=x.config[key0]??[],example=!Number.isFinite(def);
+  const options=x.config[key0]??[],example=!cash&&!Number.isFinite(def);
   const title=J.headline('h3',key==='investment'&&x.config.netInvestment?'기존 설비를 유지하는 비용 외에 매출 100원 중 얼마를 더 투자할까요?':name+' · '+prompt);title.tabIndex=-1;
-  const note=J.E('p',snapshots+(business?business+' ':'')+(example?'아래 숫자는 회사 공시를 대신한 값이 아니라 선택할 수 있는 예시 가정이에요.':''),'valuation-caption');
+  const note=J.E('p',purpose+snapshots+(business?business+' ':'')+(example?'아래 숫자는 회사 공시를 대신한 값이 아니라 선택할 수 있는 예시 가정이에요.':''),'valuation-caption');
   const group=J.E('div',null,'forecast-question');group.setAttribute('role','group');group.setAttribute('aria-label',prompt);
   for(const [i,k] of ['less','same','more','unsure'].entries()){
-   const t=k==='unsure'?'잘 모르겠어요'+(key==='payout'&&Number.isFinite(p.base.annualParentDividend)&&(Number.isFinite(p.base.knownCommonDps)||example)?' · 배당 금액 유지':key==='payout'&&example&&p.base.automatic?' · 35% 가정':!example?' · 기본 가정':' · 숫자는 아직 적용하지 않음'):
+   const t=k==='unsure'?'잘 모르겠어요'+(cash?' · 배당 금액 유지':key==='payout'&&example&&p.base.automatic?' · 35% 가정':!example?' · 기본 가정':' · 숫자는 아직 적용하지 않음'):
     key==='payout'&&x.config.cashBasis?['연 배당 금액 20% 줄어요','연 배당 금액 그대로','연 배당 금액 20% 늘어요'][i]:
     (example?'가정':'전망')+' '+format(options[i],key)+(example?'':k==='less'?' · 덜':k==='more'?' · 더':key==='payout'?' · 배당 비중 유지':' · 기본');
    const b=J.button(t+(opt===k?' ✓':''),'btn '+(opt===k?'primary':'soft'));b.dataset.forecastChoice=k;b.setAttribute('aria-pressed',String(opt===k));
@@ -189,7 +194,7 @@ function projectionQuestion(host,c,key,onChange){
    group.append(b);
   }
   const detail=J.E('details',null,'q-proof');
-  detail.append(J.E('summary','직접 정하기'));const form=J.E('form'),lbl=J.E('label','직접 정할 숫자 ('+label(key)+')','field'),inn=J.E('input'),msg=J.E('p',null,'error');
+  detail.append(J.E('summary','직접 정하기'));const form=J.E('form'),lbl=J.E('label',key==='payout'?'이익 중 배당할 비중 (%)':'직접 정할 숫자 ('+label(key)+')','field'),inn=J.E('input'),msg=J.E('p',null,'error');
   inn.type='number';inn.step='any';inn.inputMode='decimal';lbl.append(inn);
   if(opt==='manual')inn.value=p.opts[key].value;
   const commit=J.button('적용','btn soft');commit.type='submit';commit.dataset.forecastApply='true';form.append(lbl,commit,msg);detail.append(form);
@@ -204,7 +209,7 @@ function projectionQuestion(host,c,key,onChange){
   const status=J.E('p',effect+(applied??'아래 예시 또는 직접 넣을 숫자를 정해 주세요.'),'valuation-caption');status.setAttribute('role','status');
   const sources=J.E('details',null,'q-proof');sources.append(J.E('summary','가정의 기준과 출처'));
   if(!example)sources.append(J.E('p',key==='net'?'최근 손익 구조를 기본으로, 조금 다르게 보는 폭은 기본 순이익률의 20%를 참고해 최대 5%p·최소 0.5%p로 제한했어요. 공시의 미래 예상이 아니에요.':
-   key==='payout'?x.payoutRule:
+   key==='payout'?(p.base.dividendLabel||x.payoutRule):
    '기본값에서 2%p씩 조정하며 0 아래로 낮추지 않아요. '+x.notes.join(' ')+'','valuation-caption'));
   for(const x of p.base.links??[]){if(!x?.url)continue;const a=J.E('a',x.text,'link');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';const li=J.E('p');li.append(a);sources.append(li);}
   // Each individual source stays actionable while the default page is short.

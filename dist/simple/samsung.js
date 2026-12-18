@@ -283,7 +283,7 @@ const SamsungSimple=(()=>{
    return row?.[2]>0?n/100/row[2]:null;
   });
   const normalNetConversion=parentFactors.every(fixed)?median(parentFactors):null;
-  return {...result,sales,cost,selling,op,normalNetConversion,normal:margins.length?median(margins):null,
+  return {...result,annualCostRate:a.cum.sales>0?(filing.cost[0]/100)/a.cum.sales*100:null,sales,cost,selling,op,normalNetConversion,normal:margins.length?median(margins):null,
    history:history.flatMap(([y,s],i)=>i&&y===history[i-1][0]+1&&s>0&&history[i-1][1]>0?[rate(s,history[i-1][1])]:[]),
    ordinaryRatio:filing.eps.ordinary/filing.eps.parent,shares:filing.eps.weighted*1000,
    basic:Math.round(1000*filing.eps.ordinary/filing.eps.weighted),
@@ -329,7 +329,13 @@ const SamsungSimple=(()=>{
   return {annual,multiplier,sales,costRate,cost,selling,op,commonRatio,shares,eps,
    hold:null};
  }
- return {filing,horizonVersion,baseline,monthsBetween,annualMultiplier,magnitudes,calculateHorizon,version,basis,inflation,wage,sources,methods,fields,initial,valid,validStore,sample,suggest,inputOK,sequence,valuationSteps,
+ function costBasis(f,rate){
+  if(rate==null)return '기본값 · 최근 4분기';
+  if(rate===f.annualCostRate)return '2025년 공시 수준';
+  if(rate===100*f.cost/f.sales)return '최근 4분기 수준 유지';
+  return '직접 입력';
+ }
+ return {costBasis,filing,horizonVersion,baseline,monthsBetween,annualMultiplier,magnitudes,calculateHorizon,version,basis,inflation,wage,sources,methods,fields,initial,valid,validStore,sample,suggest,inputOK,sequence,valuationSteps,
   split,drive,fromVolume,operating,earnings,value,evaluate,calculate,applied,needsTotal,needsDriver,isLegacy};
 })();
 if(typeof module!=='undefined')module.exports=SamsungSimple;

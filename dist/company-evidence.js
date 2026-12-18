@@ -26,18 +26,18 @@ const FinoteCompanyEvidence=(()=>{
  };
  const title=(c,year,end=false)=>(Number.isInteger(year)?year+'년'+(end?' 말 기준':'')+', ':'다음 회계연도에 ')+String(c?.name??'이 회사')+'의 연간 매출은 지금보다 어떻게 달라질까요?';
  function questionProfile(c,metric='sales'){
-  const code=String(c?.stockCode??c?.code??''),ks=String(c?.ksic??''),p=lookup(c);
-  if(metric==='net')return {id:'F28-연결순이익',group:'금융',help:'대출 이자·보험금 등을 매출처럼 합치지 않고, 비용과 세금을 모두 반영한 공시 순이익을 전망해요. 개별 금융 사업을 따로 예측한 숫자는 아니에요.',label:'당기순이익'};
+  const code=String(c?.stockCode??c?.code??''),ks=String(c?.ksic??'');
+  if(metric==='net')return {id:'F28-연결순이익',group:'금융',help:'이자나 수수료로 번 돈과 대출 손실·보험금 등 나갈 돈 중 어느 쪽이 더 늘지 떠올려 보세요. 세금까지 뺀 회사 전체 이익으로 답해 주세요.',label:'당기순이익'};
   if(metric==='hold')return {id:'F31-실적우선',group:'금융',help:'비교 가능한 양수 순이익이나 기간을 확인하기 어려워 사업 전망을 먼저 숫자로 정하지 않아요. 실적과 필요한 자료를 볼 수 있어요.',label:'실적'};
-  if(code==='005930')return {id:'F00',group:'전자·반도체',help:'반도체와 스마트폰, 가전 등을 모두 합친 금액이에요.',label:'전체 매출'};
-  if(code==='005380')return {id:'F00-OEM',group:'자동차·금융',help:'자동차와 금융 등을 합친 연결 매출이에요. 자동차 판매 대수만 바꾼 전망이 아니에요.',label:'연결 매출'};
-  if(code==='035420')return {id:'F00-플랫폼',group:'플랫폼',help:'광고, 쇼핑, 결제, 콘텐츠 등 회사 전체 매출이에요. 하나의 사업 변화로만 계산하지 않아요.',label:'연결 매출'};
-  if(/리츠|\bREIT\b/i.test(c?.name??'')&&/^6[48]/.test(ks))return {id:'F00-리츠',group:'리츠',help:'회사가 공시한 전체 영업수익이에요. 계약별 임대료·공실률이나 FFO를 별도로 확인한 것은 아니에요.',label:'공시 영업수익'};
+  if(code==='005930')return {id:'F00',group:'전자·반도체',help:'메모리 가격과 스마트폰 판매 대수를 떠올려 보세요. 가전 등 다른 사업까지 합친 매출로 답해 주세요.',label:'전체 매출'};
+  if(code==='005380')return {id:'F00-OEM',group:'자동차·금융',help:'차가 몇 대 팔릴지, 비싼 모델이 더 많이 팔릴지 떠올려 보세요. 금융 등 다른 사업도 포함해요.',label:'연결 매출'};
+  if(code==='035420')return {id:'F00-플랫폼',group:'플랫폼',help:'광고주가 쓰는 돈과 쇼핑 주문 건수를 떠올려 보세요. 결제와 콘텐츠까지 합친 회사 전체 매출로 답해 주세요.',label:'연결 매출'};
+  if(/리츠|\bREIT\b/i.test(c?.name??'')&&/^6[48]/.test(ks))return {id:'F00-리츠',group:'리츠',help:'빈 공간이 줄거나 임대료가 달라질지 생각해 보세요. 회사 전체 영업수익을 전망해요.',label:'공시 영업수익'};
   if(/^4[12]/.test(ks))return {id:'F00-수주',group:'건설·수주',help:'일이 진행돼 실적으로 잡힐 금액만 떠올려 보세요. 수주잔액을 매출에 더하지 않아요.',label:'전체 매출'};
-  if(/^4[567]/.test(ks))return {id:'F00-유통',group:'유통',help:'상품을 팔고 할인이나 반품을 반영해 회사에 잡히는 금액을 떠올려 보세요.',label:'전체 매출'};
-  if(/^(5[89]|6[123])/.test(ks))return {id:'F00-서비스',group:'정보통신·서비스',help:'회사의 서비스 수익으로 잡히는 금액이에요. 고객 전체 결제액을 말하는 게 아니에요.',label:'전체 매출'};
-  if(/^(1[0-9]|2[0-9]|3[0-3])/.test(ks))return {id:'F00-제조',group:'제조',help:p?'확인된 제품과 그 밖의 사업을 모두 합친 금액이에요. 물량이나 가격 하나를 따로 가정하지 않아요.':'팔린 제품과 서비스 전체 금액이에요. 회사별 제품을 확인하지 못하면 특정 제품을 가정하지 않아요.',label:'전체 매출'};
-  return {id:'F00',group:'공통',help:'제품과 서비스를 팔아 매출로 기록한 총액이에요. 회사별로 확인하지 못한 제품이나 사업은 가정하지 않아요.',label:'전체 매출'};
+  if(/^4[567]/.test(ks))return {id:'F00-유통',group:'유통',help:'손님 수와 한 번에 사는 금액을 떠올려 보세요. 할인과 반품을 뺀 매출로 답해 주세요.',label:'전체 매출'};
+  if(/^(5[89]|6[123])/.test(ks))return {id:'F00-서비스',group:'정보통신·서비스',help:'유료 고객 수나 이용료가 달라질까요? 고객 결제액 중 회사 매출로 잡히는 금액을 생각해 보세요.',label:'전체 매출'};
+  if(/^(1[0-9]|2[0-9]|3[0-3])/.test(ks))return {id:'F00-제조',group:'제조',help:'제품이 더 많이 팔릴지, 받는 가격이 달라질지 떠올려 보세요. 다른 사업까지 합친 전체 매출로 답해 주세요.',label:'전체 매출'};
+  return {id:'F00',group:'공통',help:'고객이 더 자주 사거나 한 번에 더 많이 쓸까요? 회사 전체가 판매로 벌어들일 금액을 생각해 보세요.',label:'전체 매출'};
  }
  const definition='비용을 빼기 전의 회사 전체 매출을 말해요.';
  const noProducts='이 기업의 주요 상품·서비스를 확인한 자료가 아직 없어요.';

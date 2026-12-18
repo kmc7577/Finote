@@ -390,7 +390,7 @@ const samsungFlow=(()=>{
    ['공시 실적',`${period} · 매출 ${money(f.sales)} · 매출원가 ${money(f.cost)} · 판관비 ${money(f.selling)} · 영업이익 ${money(f.op)}`],
    ['매출과 비용 가정',...(x.hold?[]:[
     `${d.answers.sales?.source??'앱 기본값'} · 연 성장률 ${p(x.annual)} → ${f.months}개월 적용 배율 ${nf(x.multiplier,9)} → ${growthLabel} ${money(x.sales)}`,
-    `${d.horizon.costRate===null?'앱 기본값 · 공시 원가율':'사용자 선택 · 원가율'} ${p(x.costRate)} → 매출원가 ${money(x.cost)}`,
+    `${S.costBasis(f,d.horizon.costRate)} · 원가율 ${p(x.costRate)} → 매출원가 ${money(x.cost)}`,
     `앱 기본값 · 판관비 전체에 연 물가 ${p(S.inflation)}를 한 번 적용 → ${money(x.selling)}. 매출에서 원가와 판관비를 빼면 영업이익 ${money(x.op)}.`
    ])],
    ['평가에 쓸 수 있는 한 주의 이익',...(Number.isFinite(project?.eps)?[
@@ -487,7 +487,7 @@ const samsungFlow=(()=>{
    const a=d.answers.sales;
    const proposed=i=>i===2?a?.kind==='same':a?.kind==='proposal'&&a.value===[-steps?.large,-steps?.small,0,steps?.small,steps?.large][i];
    return '<div class="q-step">2/4 · 매출 가정</div>'+heading(esc(FinoteCompanyEvidence.title(company,Number(f.target.slice(0,4)),true)))+companyEvidence(company)+
-    `<p class="q-help">${FinoteCompanyEvidence.definition} ${esc(f.end??'기준일 미확인')}부터 ${esc(f.target)}까지${f.months?` ${f.months}개월`:''}이에요.</p>
+    `<p class="q-help">${esc(FinoteCompanyEvidence.questionProfile(company).help)} ${esc(f.end??'기준일 미확인')}부터 ${esc(f.target)}까지${f.months?` ${f.months}개월`:''}이에요.</p>
     <div class="q-choices">${labels.map((k,i)=>steps||i===2?btn('h-pick',k,i,'q-choice',proposed(i)):'').join('')}</div>
     ${salesEvidence(d)}
     <details class="q-proof"><summary>직접 정할래요</summary>${form('sales',input('sales','1년에 몇 %씩 달라질까요?',a?.kind==='manual'?a.value:null))}</details>
@@ -504,7 +504,12 @@ const samsungFlow=(()=>{
    (x.hold?`<p>${esc(x.hold)}</p>${line('확인된 누적 매출',money(f.quarterSales))}`:
    `<div class="scrolltable"><table class="common-size ss-projections"><caption>매출 100원 기준 · 금액과 비율</caption><thead><tr><th scope="col">항목</th><th scope="col">최근 4분기 실적</th><th scope="col">2027년 말 전망</th></tr></thead><tbody>
     ${[['매출','sales'],['매출원가','cost'],['판매·관리비','selling'],['영업이익','op']].map(([title,k])=>`<tr><th scope="row">${title}</th><td>${sizeCell(f[k],f.sales)}</td><td>${sizeCell(x[k],x.sales)}</td></tr>`).join('')}</tbody></table></div>
-    <p class="valuation-caption ss-default-cost">${d.horizon.costRate===null?'원가율은 최근 4분기와 같다고 봤어요.':'직접 정한 원가율을 적용했어요.'} 2027년 말의 연간 수준으로, 1~12월 합계와는 달라요.</p>
+    <h2 id="cost-question">제품을 만드는 비용은 매출에 비해 늘어날까요?</h2>
+    <p class="q-help">메모리 생산 효율과 부품값을 떠올려 보세요. 매출 100원당 비용을 비교해요. 같은 매출에서 비용이 늘면 영업이익이 줄어요.</p>
+    <div class="q-choices" role="group" aria-labelledby="cost-question">
+    ${costOptions().map(([key,rate,label])=>btn('h-cost',label,key,'q-choice',d.horizon.costRate===rate)).join('')}
+    </div>
+    <p class="valuation-caption ss-default-cost" role="status">${S.costBasis(f,d.horizon.costRate)+' · 100원당 '+nf(x.costRate,2)+'원 적용.'} 2027년 말의 연간 수준으로, 1~12월 합계와는 달라요.</p>
     <details class="q-proof"><summary>원가율을 바꿔 보기</summary><p>${period} 원가율 ${p(100*f.cost/f.sales)} · 적용 ${p(x.costRate)}. 가격이나 제품 구성이 바뀌면 실제 원가율도 달라져요.</p>
     ${form('cost',input('costRate','매출원가율 (%)',d.horizon.costRate))}<p>빈칸이면 공시 원가율을 사용해요.</p></details>
 `)+
@@ -516,6 +521,13 @@ const samsungFlow=(()=>{
   return `<div class="q-shell ss ss-horizon"><div class="q-top">
    <button class="identity" data-action="search">${logo(c,40)}<span>기업 찾기</span></button>
    </div>${shelf()}<section class="card q-card">${body(getDraft(),open())}</section></div>`;
+ }
+ function costOptions(){
+  const recent=100*f.cost/f.sales;
+  const options=[['recent',recent,'최근 4분기 수준 유지 · '+nf(recent,2)+'원']];
+  if(f.annualCostRate>0&&f.annualCostRate<=100&&f.annualCostRate!==recent)
+   options.push(['annual',f.annualCostRate,(f.annualCostRate>recent?'늘어요':'줄어요')+' · 2025년처럼 '+nf(f.annualCostRate,2)+'원']);
+  return [...options,['default',null,'잘 모르겠어요 · 최근 4분기 기준']];
  }
  function update(d,index=null,newSaved=saved(),message,move=true){
   const previous=state.samsung;
@@ -555,6 +567,14 @@ const samsungFlow=(()=>{
    if(value==='sales'&&['forecast','result'].includes(d.at))return update({...d,at:value,edit:d.at});
    delete d.edit;
    return update({...d,at:value});
+  }
+  if(ss==='h-cost'){
+   const option=costOptions().find(([key])=>key===value);
+   if(!option||d.at!=='forecast')return;
+   d.horizon.costRate=option[1];
+   update(d,null,saved(),undefined,false);
+   main.querySelector('[data-ss="h-cost"][data-value="'+value+'"]')?.focus({preventScroll:true});
+   return;
   }
   if(ss==='h-pick'){
    const sizes=S.magnitudes(f.history??[]),i=Number(value);

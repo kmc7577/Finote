@@ -16,7 +16,7 @@ vm.runInContext("const state={questions:{}};\n"+app.match(/^const esc=.*$/m)[0]+
  app.slice(app.indexOf('const nf='),app.indexOf('const krw=')).concat(app.match(/^const krw=.*$/m)[0]),cx);
 const work=()=>{
  const scenarios=pubCompanies(),assets=PUB.dart.companies, Q=FinoteQuestions, H=FinoteForecastHorizon, M=FinoteValuationMath;
- const report={archivedRaw:assets.length,parsedCatalog:scenarios.length,newHistoricAlias:3,forecasts:0,sourceBasedValuation:0,
+ const report={firstQuestions:{},archivedRaw:assets.length,parsedCatalog:scenarios.length,newHistoricAlias:3,forecasts:0,sourceBasedValuation:0,
   sameDateOfficialBps:0,alternateBps:0,bpsHeld:0,perSeedReady:0,perHold:{},financial:0,latestTtm:0,onlyAnnual:0,
   verifiedFiscalDate:0,hypotheticalFiscalDate:0,peerCandidates:0,peerHeld:0,revenuePies:0,revenueFallback:0,sourceProfiles:0,
   proof:{},comparables:{per:0,pbr:0,ecos:0},templateClasses:{},methodReady:{},methodHeld:{},failures:[],sample:{}};
@@ -114,6 +114,7 @@ const work=()=>{
  for(const record of scenarios){
   const c=canon.get(record.code)||record; codes.add(c.code);
   const d=Q.empty(c),m0=Q.model(c,d),h=m0.horizon;
+  cnt(report.firstQuestions,FinoteCompanyEvidence.questionProfile(c,d.focus).id);
   check(Q.valid(d),'new intro did not validate',c);
   check(m0.at==='intro','first state was not pre-question',c);
   check(m0.seq.length===1&&m0.seq[0]==='sales','mandatory cost/duplicate question in current path',c);
@@ -196,6 +197,21 @@ const work=()=>{
   const x=SamsungSimple.calculateHorizon(t,d);
   check(!x.hold&&uk(x.sales,t.sales*(1+n/100)**1.25),'Samsung custom '+v+' compensation calculation');
  }
+ // Change just one assumption at a time, leaving the sales forecast flat.
+ const compareSamsung=(costRate,choice)=>{
+  const d={...SamsungSimple.initial(),at:'result',methods:[],answers:{sales:{kind:'same',value:0}},
+   horizon:{version:SamsungSimple.horizonVersion,receipt:t.receipt,costRate,commonRatio:null,shares:null},
+   forecastAnswers:{payout:{choice}}};
+  const p=currentProjection(ss,{d});
+  const value=id=>valuationPreview(ss,id,p).result.value;
+  return {sales:p.r.sales,op:p.r.op,cash:p.model.config.payoutCash,per:value('per'),pbr:value('pbr'),ddm:value('ddm')};
+ };
+ const recent=compareSamsung(null,'same'),annual=compareSamsung(t.annualCostRate,'same');
+ const less=compareSamsung(t.annualCostRate,'less'),more=compareSamsung(t.annualCostRate,'more');
+ check(uk(recent.sales,annual.sales)&&recent.op>annual.op&&recent.per>annual.per,'Samsung cost comparison',ss);
+ check(less.cash===78400&&annual.cash===98000&&more.cash===117600,'Samsung regular cash dividend',ss);
+ check(less.pbr>annual.pbr&&annual.pbr>more.pbr&&less.ddm<annual.ddm&&annual.ddm<more.ddm,'Samsung dividend direction',ss);
+ report.samsungComparison={recent,annual,less,more};
  check(H.months('2025-12-31')===24&&uk(H.multiplier(5,24),1.1025)&&H.months('2026-09-30')===15&&uk(H.multiplier(5,15),1.0628858461504855),'forecast horizon compound rates');
  for(const id of FinoteValuationLab.order){
   const m=FinoteValuationLab.categories[id],f={...m.example};

@@ -134,7 +134,7 @@ function openValuationLab(c,id,destination={}){
  const step=mountFinoteValuation(method.title,destination.selector),initial=getInputs(p),benchmark=initial.benchmark;
  FinoteValuationLab.render(step.body,id,{name:c.name,benchmark,
   impact:(...args)=>FinoteReview.impact(c,id,...args),initial,autoStart:id==='per'&&!!benchmark&&initial.values.eps>0,compact:true,ffoScale:id==='pffo'&&p?.base.reit?p.model.sales/p.base.sales:null,saved:valuationControls(c,id),persist:value=>valuationControls(c,id,value),reportContext:()=>valuationReportContext(c,id),questionKeys:guideKeys,optionalNet:(q[id]??[]).includes('net')&&projectionQuestionAvailable(p,id,'net'),
-  paintQuestion:(host,key,done)=>projectionQuestion(host,c,key,next=>done(getInputs(next))),
+  paintQuestion:(host,key,done)=>projectionQuestion(host,c,key,next=>done(getInputs(next)),id),
   goBack:destination.back??step.back,
   saveVisual:model=>saveVisualization(c,model,'text')});
  if(id!=='pffo')projectionSettings(c,p,step.body,reopen);
@@ -154,7 +154,7 @@ function openBookValue(c,selector='.method-pick[data-value="PBR"]'){
  const step=mountFinoteValuation('PBR · 가진 순자산으로 계산',selector);
  FinoteBookValue.render(step.body,{basis:actual,forward:convert(forecast),reference,period:prdText(reference?.period),company:c.name,
   impact:(...args)=>FinoteReview.impact(c,'pbr',...args),reportContext:()=>valuationReportContext(c,'pbr'),saved:valuationControls(c,'pbr'),persist:value=>valuationControls(c,'pbr',value),saveVisual:model=>saveVisualization(c,model,'text'),
-  questionKeys:['payout'].filter(key=>projectionQuestionAvailable(forecast,'pbr',key)),optionalNet:projectionQuestionAvailable(forecast,'pbr','net'),paintQuestion:(host,key,done)=>projectionQuestion(host,c,key,updated=>done(convert(updated))),
+  questionKeys:['payout'].filter(key=>projectionQuestionAvailable(forecast,'pbr',key)),optionalNet:projectionQuestionAvailable(forecast,'pbr','net'),paintQuestion:(host,key,done)=>projectionQuestion(host,c,key,updated=>done(convert(updated)),'pbr'),
   goBack:step.back});
  projectionSettings(c,forecast,step.body,reopen);
 }
