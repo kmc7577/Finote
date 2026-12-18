@@ -23,7 +23,7 @@ function salesOverview(c,compact=false){
    <ul class="revenue-pie-key">${filled.map((x,i)=>`<li><i class="revenue-pie-c${i%6}" aria-hidden="true"></i><span>${esc(x.name)}</span><b>${nf(x.ratio,1)}%</b></li>`).join('')}</ul>
   </figure>`;
  };
- const tag={"consolidated-products":"제품별 연결 매출","consolidated-services":"서비스별 연결 영업수익","reported-lines":"공시 항목별 매출",external:"사업별 외부 고객 매출",gross:"부문별 매출과 내부거래 조정",single:"하나로 보고한 사업 부문"};
+ const tag={"consolidated-products":"제품별 연결 매출","consolidated-services":"서비스별 연결 영업수익","reported-lines":"공시 사업별 매출","reported-products":"공시 제품·서비스별 매출","reported-geography":"공시 지역별 매출",external:"사업별 외부 고객 매출",gross:"부문별 매출과 내부거래 조정",single:"하나로 보고한 사업 부문"};
  const h=compact?R.title:data?'매출 구조':'전체 매출 흐름';
  if(data){
   const sum=data.totalEok;

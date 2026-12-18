@@ -80,12 +80,13 @@ const FinoteResearchVisual=(()=>{
     text(''+(i+1)+' / '+total,W-48,height-10,9.5,'#29496f',680));
   return svg;
  }
- function normalize(input){
+ function normalize(input,{retainRowBreaks=false}={}){
+  const rowText=t=>retainRowBreaks?String(t??'').split(/\r\n?|\n/).map(plain).filter(Boolean).join('\n'):plain(t);
   return {company:plain(input?.company||'기업'),date:plain(input?.date),method:plain(input?.method),headline:plain(input?.headline),
    sections:(Array.isArray(input?.sections)?input.sections:[]).map(s=>({title:plain(s?.title||'참고'),
     rows:(Array.isArray(s?.rows)?s.rows:[]).map(item=>{
-     if(typeof item==='string')return link(item)&&item.startsWith('https:')?{text:'공시 또는 통계 원문',url:link(item)}:plain(item);
-     return {text:plain(item?.text),url:link(item?.url)};
+     if(typeof item==='string')return link(item)&&item.startsWith('https:')?{text:'공시 또는 통계 원문',url:link(item)}:rowText(item);
+     return {text:rowText(item?.text),url:link(item?.url)};
     }).filter(v=>typeof v==='string'?!!v:!!v.text)}))};
  }
  function render(host,input){

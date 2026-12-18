@@ -22,7 +22,7 @@ const FinoteRevenueComposition=(()=>{
  const cleanId=c=>!c?.demo&&!c?.custom&&!c?.quick?String(c?.stockCode??c?.code??''):'';
  const rowValid=([k,v])=>typeof k==='string'&&k.length>0&&k.length<=160&&num(v)&&v>=0;
  const near=(a,b,unit)=>Math.abs(a-b)<=Math.max(unit||0,1,Math.abs(b)*1e-7);
- const kindOK=new Set(['external','consolidated-products','consolidated-services','reported-lines','gross','single']);
+ const kindOK=new Set(['external','consolidated-products','consolidated-services','reported-lines','reported-products','reported-geography','gross','single']);
  function validate(x){
   if(!x||!kindOK.has(x.kind)||!Array.isArray(x.rows)||!x.rows.length||x.rows.length>80||!x.rows.every(z=>Array.isArray(z)&&rowValid(z))||
     !num(x.total)||x.total<=0||![1,1e3,1e6,1e8,1e9].includes(x.unit)||!['연결','별도'].includes(x.scope)||!x.period||
@@ -36,7 +36,7 @@ const FinoteRevenueComposition=(()=>{
  }
  function match(c){
   const code=cleanId(c);if(!/^\d{6}$/.test(code))return null;
-  return validate(curated[code]||(typeof FinoteSegmentBulk!=='undefined'?FinoteSegmentBulk?.companies?.[code]:null));
+  return validate(curated[code]||(typeof FinoteAuditStatements!=='undefined'?FinoteAuditStatements.segments?.[code]:null)||(typeof FinoteSegmentBulk!=='undefined'?FinoteSegmentBulk?.companies?.[code]:null));
  }
  function trend(c){
   if(!c||c.demo||c.custom||c.quick||!Array.isArray(c.rows))return [];

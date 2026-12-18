@@ -143,7 +143,7 @@
    context:Number.isFinite(model.sales)?['2027년 말 기준 연간 매출 수준 '+shorten({value:model.sales,currency:model.currency})+'.']:[]};
   const saveVisual=model=>{try{
    const prior=reports(),normalized=FinoteResearchVisual.normalize(model);
-   localStorage.setItem(shareKey,JSON.stringify([{version:1,savedAt:Date.now(),company,data,scenario:{visual:normalized,assumptions:a,forecast:FinoteDartModel.forecast(data,a,company)}},...prior]));
+   localStorage.setItem(shareKey,JSON.stringify([{version:1,savedAt:Date.now(),company,data,scenario:{visual:normalized,renderAs:'text',assumptions:a,forecast:FinoteDartModel.forecast(data,a,company)}},...prior]));
    archive();status('이 리포트를 이 브라우저에 따로 저장했어요.');return true;
   }catch{status('기존 기록을 유지했어요. 이 리포트를 저장할 공간을 확인해 주세요.');return false;}};
   const run=key=>{
@@ -155,14 +155,14 @@
    if(['psr','ev-sales'].includes(key)&&model.sales>0&&model.currency==='KRW')seed.base=model.sales/1e8;
    if(key==='rim'&&data.common?.bps>0)seed.bps=data.common.bps;
    if(key==='per'&&model.eps>0&&!perReason)seed.eps=model.eps;
-   FinoteValuationLab.render(lab,key,{...ctx,name:company.name,seed,benchmark,refs,saveVisual});
+   FinoteValuationLab.render(lab,key,{...ctx,name:company.name,seed,benchmark,refs,saveVisual,goBack:()=>stage.querySelector('button')?.click()});
   };
   const open=card=>{
    stage.replaceChildren();const back=el('button','평가법으로 돌아가기','btn soft');back.type='button';
    back.onclick=()=>{stage.replaceChildren();methodCards.hidden=false;methodCards.querySelector('button')?.focus();};
    methodCards.hidden=true;stage.append(el('h3',card.label),back);
    if(card.id==='PBR'){
-    const box=el('div');stage.append(box);FinoteBookValue.render(box,{...ctx,company:company.name,basis:bps,reference:ref,period:prdText(ref?.period),contextRefs:baseRef,saveVisual});
+    const box=el('div');stage.append(box);FinoteBookValue.render(box,{...ctx,company:company.name,basis:bps,reference:ref,period:prdText(ref?.period),contextRefs:baseRef,saveVisual,goBack:back.onclick});
    }else{
     const ids=VALUATION_LAB_LINKS[card.id]||[];
     if(ids.length===1)run(ids[0]);
@@ -271,7 +271,7 @@
    const box=el('details');box.append(el('summary',r.company.name+' · '+r.data.year+' '+r.data.reportName+' · '+new Date(r.savedAt).toLocaleDateString('ko-KR')));
    const p=el('p','저장한 공시 기준 · '+(r.data.fs==='CFS'?'연결':'별도')+' · ');p.append(refLink('DART 원문',r.data.url));box.append(p);
    for(const [k,label] of [['sales','매출'],['operating','영업이익'],['net','순이익']])box.append(el('p',label+': '+shorten(r.data.statement?.[k])));
-   if(r.scenario?.visual){const panel=el('div');box.append(panel);box.addEventListener('toggle',()=>{if(box.open&&!panel.children.length)FinoteResearchVisual.render(panel,r.scenario.visual);});}
+   if(r.scenario?.visual){const panel=el('div');box.append(panel);box.addEventListener('toggle',()=>{if(box.open&&!panel.children.length){if(r.scenario.renderAs==='text')FinoteValuationJourney.renderReportText(panel,r.scenario.visual);else FinoteResearchVisual.render(panel,r.scenario.visual);}});}
    const a=r.scenario?.assumptions??{},x=r.scenario?.forecast??{};
    box.append(el('p','저장한 변화율 · 매출 '+(Number.isFinite(a.sales)?num(a.sales)+'%':'미입력')+' · EPS '+(Number.isFinite(a.eps)?num(a.eps)+'%':'미입력')+' · BPS '+(Number.isFinite(a.bps)?num(a.bps)+'%':'미입력')));
    box.append(el('p','예상 매출 '+shorten({value:x.sales,currency:x.currency})+' · 예상 영업이익 '+shorten({value:x.op,currency:x.currency})));

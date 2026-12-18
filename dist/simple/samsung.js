@@ -40,7 +40,7 @@ const SamsungSimple=(()=>{
  }
  function valid(d){
   return !!d&&(!d.edit||['result','forecast'].includes(d.edit))&&typeof d==='object'&&['start',...fields,'forecast','methods','result','report'].includes(d.at)
-   &&(d.horizon===undefined||validHorizon(d.horizon))
+   &&(d.horizon===undefined||validHorizon(d.horizon))&&(typeof FinoteProjection==='undefined'||(FinoteProjection.valid(d.forecastAnswers)&&FinoteProjection.validControls(d.valuationInputs)))
    &&[null,true,false].includes(d.allocation)&&['normal','next'].includes(d.basis)
    &&typeof d.memo==='string'&&d.memo.length<=3000&&Array.isArray(d.methods)&&d.methods.every(k=>methods.includes(k))
    &&d.answers&&typeof d.answers==='object'&&!Array.isArray(d.answers)
@@ -305,11 +305,12 @@ const SamsungSimple=(()=>{
  }
  function validHorizon(h){
   return h&&h.version===horizonVersion&&(h.receipt===null||typeof h.receipt==='string')&&
-   (h.marketPer===undefined||typeof h.marketPer==='boolean')&&
+   (h.marketPer===undefined||typeof h.marketPer==='boolean')&&(h.deferSales===undefined||typeof h.deferSales==='boolean')&&
    [h.costRate,h.commonRatio].every(n=>n===null||(fixed(n)&&n>=0&&n<=100))&&
    (h.shares===null||(Number.isSafeInteger(h.shares)&&h.shares>0));
  }
  function calculateHorizon(f,d){
+  if(d.horizon.deferSales)return {hold:'매출 전망을 보류했어요. 0% 또는 과거 추세를 자동으로 넣지 않았어요.'};
   const annual=d.answers.sales?.value??0;
   const multiplier=annualMultiplier(annual,f.months);
   if(f.sales===null||multiplier===null||f.receipt!==d.horizon.receipt)return {hold:'동일 기준의 최근 네 분기 자료를 확인해 주세요.'};

@@ -136,3 +136,50 @@ header .head .workspace-saved{min-height:44px}
 .pbr-options{display:flex;gap:.4rem;flex-wrap:wrap;margin:.3rem 0}
 .pbr-options button{font-size:.8rem}
 #pbr-calculator h3:focus,.valuation-journey h3:focus{outline:none}
+
+/* Keep the approved company charts unchanged. These styles are scoped to steps and evidence. */
+.forecast-highlight{padding:.85rem .9rem;margin:.6rem 0 .9rem;background:#f2f6fc;border:1px solid #d9e5f6;border-radius:16px;color:#1c355e}
+.forecast-kicker{font-size:.78rem;font-weight:675;color:#4b6283;line-height:1.4;margin-bottom:.55rem}
+.forecast-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.forecast-metrics>div{display:flex;min-width:0;flex-direction:column;gap:.15rem;padding:.58rem .62rem;background:#fff;border:1px solid #e0e9f5;border-radius:9px;overflow-wrap:anywhere}
+.forecast-metrics strong{font-size:clamp(1rem,4.7vw,1.53rem);line-height:1.16;font-variant-numeric:tabular-nums;color:#173b73}
+.forecast-metrics small{font-size:.75rem;font-weight:650;line-height:1.4}
+.forecast-metrics span,.val-mini-basis small{font-size:.72rem;color:#465a77;line-height:1.4}
+.forecast-highlight .caption{margin:.54rem 0 .28rem}
+.val-mini-basis{display:grid;gap:.12rem;background:#eef4fd;border:1px solid #dce7f6;border-radius:.68rem;padding:.57rem .64rem;margin:.42rem 0;overflow-wrap:anywhere}
+.val-mini-basis:empty{display:none}
+.val-mini-basis strong,.applied-multiple{font-size:1.2rem;color:#184779;font-variant-numeric:tabular-nums;font-weight:775}
+.forecast-question{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.42rem;margin:.55rem 0}
+.forecast-question button{min-height:44px;white-space:normal;font-size:.87rem;text-align:start;line-height:1.35}
+.val-step-question h3,.val-input-pane>h3{font-size:1.14rem;line-height:1.45;margin:.34rem 0 .5rem}
+.valuation-exchange{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:.48rem;position:relative}
+.valuation-exchange button,.pbr-options button{min-height:44px}
+.val-input-pane .q-step,.val-calc-pane .q-step,.val-report-pane .q-step{font-size:.75rem;color:#425e85;margin:.35rem 0 .5rem}
+@media(max-width:350px){.forecast-metrics>div{padding:.47rem .5rem}.forecast-question{grid-template-columns:1fr}.valuation-exchange button{padding-inline:.42rem}}
+
+/* Ordinary web steps, not a modal. The analysis shell and its saved-case controls remain. */
+.inline-valuation h1{margin:.15rem 0 .75rem;font-size:clamp(1.28rem,5vw,1.72rem);line-height:1.25;overflow-wrap:anywhere}
+.inline-valuation-step{min-width:0}
+.inline-valuation-step h2{margin:.55rem 0;font-size:1.17rem;line-height:1.4}
+.inline-valuation-step .method-pick-grid{margin:.4rem 0 .7rem}
+.finote-written-report{overflow-wrap:anywhere;color:#233957;line-height:1.55}
+.finote-written-report .written-result{color:#173a77;font-size:clamp(1.32rem,5.5vw,1.92rem);margin:.35rem 0}
+.finote-written-report>section{border-top:1px solid #dbe4f0;padding:.67rem 0}
+.finote-written-report>section h3{font-size:1rem;margin:.05rem 0 .34rem}
+.finote-written-report ul{padding-inline-start:1.28rem;margin:.2rem 0}
+.finote-written-report li{white-space:pre-line}
+.finote-written-report li+li{margin-top:.28rem}
+
+.pdf-controls{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;margin:.6rem 0 .85rem}
+.pdf-controls .btn{min-height:44px}.finote-pdf-status{font-size:.78rem}
+.auto-values{margin:0 0 1rem}
+.auto-values>button{width:100%;display:grid;grid-template-columns:1.25fr 1.1fr 1fr;align-items:center;gap:4px;padding:.65rem .1rem;border:0;border-top:1px solid #dee6ef;background:transparent;color:#173655;text-align:left;cursor:pointer;font:inherit;font-size:.82rem}
+.auto-values>button:hover,.auto-values>button:focus-visible{background:#edf5fc}
+.auto-values small{color:#46617d}
+.auto-values b{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.auto-values summary{font-weight:700;color:#214c85}
+.inline-valuation .val-mini-basis strong{overflow-wrap:anywhere}
+
+.auto-values .method-why{grid-column:1/-1;font-size:.86rem;line-height:1.55;color:#445970;overflow-wrap:anywhere}
+.valuation-picker .method-pick-reason{font-size:.86rem;line-height:1.5}
+.val-result-box .answer-impact{border-top:1px solid currentColor;margin:.8rem 0 0;padding-top:.7rem;font-size:.94rem;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
