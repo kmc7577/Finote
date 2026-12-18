@@ -1,0 +1,2370 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Finote 간단 모드: 사업별 가격·판매량 질문으로 예상 실적과 주당가치, 한 장 리포트를 만든다.">
+<title>Finote 간단 모드</title>
+<style>
+/*
+ * Finote S1 간단 모드. 기존 Finote(V2, dist/style.css·studio.css)의 색·글꼴·머리·카드·버튼·표 모양을 따른다.
+ * 대비가 모자란 두 값(--muted, 포커스 링)은 접근성 수정(PR #7)과 같은 값을 쓴다. 외부 글꼴·이미지는 쓰지 않는다.
+ */
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Pretendard", "Segoe UI", Arial, "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif;
+  --blue: #306aff;
+  --deep: #2459e7;
+  --navy: #183b90;
+  --green: #0bb49b;
+  --ink: #172339;
+  --muted: #5f6d85;
+  --soft: #f4f7fc;
+  --border: #e3e8f1;
+  --line: #ecf0f6;
+  --bg: #f5f7fb;
+  --ring: #2459e7;
+  --up: #c8283a;
+  --down: #2459e7;
+  --gap: 20px;
+  --pad: 26px;
+  --seg1: #2459e7;
+  --seg2: #077d71;
+  --seg3: #6a45c9;
+  color: var(--ink);
+  background: var(--bg);
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p { margin: 0; }
+body { min-width: 320px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+button, input, select, textarea { font: inherit; letter-spacing: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip { position: absolute; left: 8px; top: -60px; z-index: 50; background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 10px; text-decoration: none; }
+.skip:focus { top: 8px; }
+.shell { width: min(1200px, calc(100% - 104px)); margin: 0 auto; }
+
+/* ───────── 머리(V2 header) ───────── */
+header.site { background: #fff; border-bottom: 1px solid var(--border); }
+.head { display: flex; align-items: center; height: 76px; gap: clamp(26px, 4.3vw, 66px); }
+.brand { display: flex; align-items: center; gap: 5px; flex: none; font-size: 1.7rem; letter-spacing: -1.4px; font-weight: 800; color: #15223e; white-space: nowrap; }
+.brand svg { width: 32px; height: 34px; }
+.brand .mode { margin-left: 8px; padding: 3px 9px; border-radius: 7px; background: #eef4ff; color: var(--deep); font-size: 0.8rem; font-weight: 650; letter-spacing: -0.02em; }
+#steps-nav { height: 100%; min-width: 0; }
+.steps { display: flex; height: 100%; gap: clamp(22px, 2.5vw, 40px); margin: 0; padding: 0; list-style: none; }
+.steps li { display: flex; }
+.steps button { position: relative; height: 100%; padding: 0; border: 0; background: none; color: #616d81; font-size: 1rem; font-weight: 600; white-space: nowrap; }
+.steps button:hover:not(:disabled), .steps button[aria-current="step"] { color: var(--deep); }
+.steps button[aria-current="step"]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 3px; border-radius: 2px; background: var(--blue); }
+.actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+
+/* ───────── 실시간 주당가치 줄 ───────── */
+.live-wrap { position: sticky; top: 0; z-index: 20; background: rgba(255, 255, 255, 0.96); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); box-shadow: 0 3px 12px #435e9a0a; }
+.live-wrap[hidden] { display: none; }
+.live { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; padding: 10px 0; font-size: 0.95rem; }
+.live .lv { display: inline-flex; align-items: baseline; gap: 7px; }
+.live .lv > span { color: var(--muted); font-weight: 600; }
+.live b { color: var(--navy); font-size: 1.15rem; letter-spacing: -0.04em; }
+.live small { font-size: 0.84rem; font-weight: 650; }
+.live .note { margin-left: auto; color: var(--muted); font-size: 0.84rem; }
+.live .need { color: #8a4b00; font-weight: 700; }
+
+/* ───────── 본문 ───────── */
+main.shell { display: flex; flex-direction: column; gap: var(--gap); min-height: 72vh; padding: 35px 0 0; }
+main.shell:focus { outline: none; }
+main > * { margin: 0; }
+h1 { font-size: 1.875rem; letter-spacing: -0.045em; font-weight: 750; line-height: 1.28; }
+h1:focus { outline: none; }
+h1:focus-visible { outline: 2px solid var(--ring); }
+h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; font-size: 1.23rem; line-height: 1.35; font-weight: 700; letter-spacing: -0.035em; margin-bottom: 12px; }
+h3 { font-size: 1.025rem; line-height: 1.55; font-weight: 650; letter-spacing: -0.026em; margin-bottom: 8px; }
+p { line-height: 1.66; color: #535f74; }
+.card p + p, .cell p + p { margin-top: 8px; }
+.lede { color: #535f74; max-width: 52em; margin-top: -10px; }
+.card { background: #fff; border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 2px 4px rgba(25, 44, 78, 0.023); padding: var(--pad); min-width: 0; }
+.card.flat { background: var(--soft); box-shadow: none; }
+.muted { color: var(--muted); }
+.small { font-size: 0.875rem; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.row.end { justify-content: flex-end; }
+.row.between { justify-content: space-between; }
+.grid2 { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .grid2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+footer.site-foot { padding: 26px 0 38px; color: var(--muted); font-size: 0.83rem; }
+
+/* ───────── 버튼(V2 .btn·.primary·.soft·.tiny·.link) ───────── */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 16px; border: 1px solid #dce2ec; border-radius: 10px; background: #fff; color: #36435b; font-weight: 600; font-size: 0.91rem; white-space: nowrap; box-shadow: 0 1px 2px #1a366505; text-decoration: none; }
+.btn:hover { border-color: #c3cde0; background: #fafbff; }
+.btn:active:not(:disabled) { opacity: 0.8; }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn.primary:hover { background: var(--deep); border-color: var(--deep); }
+.btn.soft { border-color: transparent; background: #eef4ff; color: var(--deep); }
+.btn.ghost { border-color: transparent; background: none; box-shadow: none; color: var(--deep); padding: 0 8px; }
+.btn.ghost:hover { background: #eef4ff; }
+.btn.small { min-height: 40px; padding: 0 12px; font-size: 0.875rem; }
+.btn.ghost.small { padding: 0 8px; }
+.btn.danger { color: #c8283a; }
+.btn[aria-pressed="true"] { background: #eef4ff; border-color: #b8ccff; color: var(--deep); box-shadow: inset 0 0 0 1px #b8ccff; }
+
+.big-choices { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .big-choices { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.choice { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 104px; padding: 22px 23px; border: 1px solid var(--border); border-radius: 18px; background: #fff; text-align: left; box-shadow: 0 2px 4px rgba(25, 44, 78, 0.023); }
+.choice b { font-size: 1.16rem; font-weight: 700; letter-spacing: -0.035em; color: var(--ink); }
+.choice span { color: #535f74; font-size: 0.93rem; }
+.choice:hover { border-color: #b8ccff; background: #fafbff; }
+.choice.main { background: linear-gradient(160deg, #f0f5ff 0, #fff 59%); border-color: #c9d8fb; }
+.choice.main b { color: var(--navy); }
+.resume { border-left: 4px solid var(--blue); }
+
+/* ───────── 출처 꼬리표 ───────── */
+.tag { display: inline-block; padding: 3px 8px; border-radius: 7px; font-size: 0.75rem; font-weight: 650; line-height: 1.2; white-space: nowrap; vertical-align: 0.08em; letter-spacing: -0.01em; }
+.tag-virtual { background: #f2f5fa; color: #475c7d; }
+.tag-input { background: #fff4e0; color: #8a4b00; }
+.tag-rule { background: #eaf1ff; color: var(--deep); }
+.tag-mine { background: #f1ebff; color: #5b34b8; }
+.tag-example { background: #e6f7f4; color: #06695f; }
+.tag-auto { background: #f2f5fa; color: #475c7d; }
+
+/* ───────── 표(V2 table) ───────── */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; width: 100%; }
+table { width: 100%; border-collapse: collapse; font-size: 0.95rem; overflow-wrap: normal; }
+th, td { padding: 13px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { font-weight: 500; color: #53617b; }
+thead { background: #f6f8fc; }
+thead th { font-weight: 600; font-size: 0.9rem; }
+tbody th[scope="row"] { color: #36435b; font-weight: 600; }
+td.r, th.r { text-align: right; white-space: nowrap; }
+tr.total th, tr.total td { font-weight: 700; color: var(--ink); border-top: 1px solid #c8d4e4; }
+
+/* ───────── 사업 비중 막대 ───────── */
+.mix { display: flex; height: 38px; border-radius: 10px; overflow: hidden; margin: 2px 0 10px; background: #f2f5fa; }
+.mix div { display: flex; align-items: center; min-width: 0; padding: 0 12px; overflow: hidden; color: #fff; font-weight: 650; font-size: 0.875rem; white-space: nowrap; }
+.mix div + div { border-left: 2px solid #fff; }
+.mix .c0 { background: var(--seg1); } .mix .c1 { background: var(--seg2); } .mix .c2 { background: var(--seg3); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; list-style: none; font-size: 0.9rem; color: #536079; }
+.legend li { display: inline-flex; align-items: center; }
+.legend i { display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 3px; }
+.legend .c0 i { background: var(--seg1); } .legend .c1 i { background: var(--seg2); } .legend .c2 i { background: var(--seg3); }
+
+/* V2 .metrics·.metric */
+.kpis { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 18px; }
+@media (min-width: 760px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.kpi { padding: 18px 20px; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
+.kpi span { display: block; color: #5c6980; font-size: 0.93rem; font-weight: 600; }
+.kpi b { display: block; margin-top: 6px; color: #131f35; font-size: clamp(1.35rem, 2vw, 1.75rem); font-weight: 700; letter-spacing: -0.04em; line-height: 1.2; }
+
+/* ───────── 질문 ───────── */
+.seg-tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 3px; list-style: none; background: #f1f4f9; border-radius: 9px; align-self: flex-start; }
+.seg-tabs button { min-height: 40px; padding: 5px 16px; border: 0; border-radius: 7px; background: none; color: #4c5b75; font-weight: 550; font-size: 0.93rem; }
+.seg-tabs button[aria-current="true"] { background: #fff; color: var(--deep); font-weight: 650; box-shadow: 0 1px 4px #2038661c; }
+.seg-tabs small { margin-left: 6px; font-weight: 600; font-size: 0.8rem; }
+fieldset.q { min-width: 0; margin: 22px 0 0; padding: 0; border: 0; }
+fieldset.q legend { padding: 0; margin-bottom: 12px; font-size: 1.07rem; font-weight: 650; letter-spacing: -0.03em; color: var(--ink); }
+fieldset.q legend .qn { display: inline-block; margin-right: 8px; padding: 2px 8px; border-radius: 7px; background: #eef4ff; color: var(--deep); font-size: 0.85rem; font-weight: 700; vertical-align: 0.1em; }
+.opts { display: grid; gap: 4px; padding: 4px; background: #f1f4f9; border-radius: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 760px) { .opts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.opt { position: relative; display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 10px; border-radius: 9px; color: #4c5b75; font-weight: 600; font-size: 0.95rem; text-align: center; cursor: pointer; }
+.opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.opt:hover { color: var(--deep); }
+.opt:has(input:checked) { background: #fff; color: var(--deep); font-weight: 700; box-shadow: 0 1px 4px #2038661c, inset 0 0 0 1px #c9d8fb; }
+.opt:has(input:checked)::before { content: "✓"; margin-right: 6px; }
+.opt:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 1px; }
+.applied { margin-top: 12px; padding: 16px; border-radius: 12px; background: var(--soft); }
+.applied p { font-size: 0.95rem; }
+.applied .value { font-size: 1.45rem; font-weight: 750; letter-spacing: -0.04em; color: var(--navy); margin-left: 4px; }
+.applied .value.up { color: var(--up); }
+.applied .value.down { color: var(--down); }
+.case-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.case-list li { padding: 3px 10px; border-radius: 18px; background: #fff; border: 1px solid #dce4f1; color: #4c6081; font-size: 0.85rem; }
+.case-list li.hit { background: #eaf1ff; border-color: #c9d8fb; color: var(--deep); font-weight: 650; }
+details.why summary { display: inline-flex; align-items: center; min-height: 40px; color: #3462c7; font-weight: 600; font-size: 0.91rem; cursor: pointer; }
+.stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.stepper .input-row { width: 11em; }
+
+/* ───────── 입력(V2 .field) ───────── */
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; min-width: 0; align-content: start; }
+.field > label, .field .label { color: #485873; font-size: 0.92rem; font-weight: 600; }
+.field .hint { color: var(--muted); font-size: 0.82rem; line-height: 1.5; }
+.field .err, .err { color: #c8283a; font-size: 0.86rem; font-weight: 600; }
+.field .err:empty { display: none; }
+.input-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+input[type="text"], textarea { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid #dbe1eb; border-radius: 9px; background: #fbfcfe; color: var(--ink); font-size: 1rem; line-height: 1.5; font-weight: 400; }
+input[type="text"]:focus, textarea:focus { border-color: var(--blue); background: #fff; }
+input::placeholder, textarea::placeholder { color: #8c96a8; }
+textarea { display: block; min-height: 120px; resize: vertical; }
+textarea.short { min-height: 64px; }
+input[type="file"] { width: 100%; max-width: 100%; min-width: 0; font-size: 0.93rem; }
+input[aria-invalid="true"] { border-color: #c8283a; box-shadow: 0 0 0 1px #c8283a; }
+.unit { flex: none; color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+.fields { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.fields .wide { grid-column: 1 / -1; }
+.seg-box { margin-bottom: 14px; padding: 18px; border-radius: 14px; background: var(--soft); }
+.seg-box h3 { margin: 0; }
+.derived { display: grid; gap: 0; font-size: 0.95rem; }
+.derived div { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.derived div > span:first-child { color: #53617b; }
+
+/* ───────── 알림(V2 .prompt·#quickmsg 계열) ───────── */
+.notice { margin: 10px 0 0; padding: 13px 16px; border-radius: 12px; background: #fff4e0; color: #8a4b00; font-weight: 600; font-size: 0.93rem; line-height: 1.55; }
+main > .notice { margin: 0; }
+.notice.info { background: #eef4ff; color: var(--deep); }
+.notice.ok { background: #e6f7f4; color: #06695f; }
+.notice.bad { background: #fff0f1; color: #b4233a; }
+
+/* ───────── 결과(V2 .valueview·.bigvalue·.delta) ───────── */
+.values { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .values { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.vcard { padding: 22px 24px; border: 1px solid #dae3f6; border-radius: 18px; background: linear-gradient(160deg, #f0f5ff 0, #fff 59%); }
+.vcard > span { color: #5c6980; font-size: 0.97rem; font-weight: 600; }
+.vcard .value { display: block; margin: 12px 0 8px; color: var(--navy); font-size: clamp(2.1rem, 3.4vw, 3rem); font-weight: 750; letter-spacing: -0.055em; line-height: 1.18; }
+.vcard .delta { display: block; color: #50617e; font-size: 0.95rem; }
+.vcard.held { background: #fff; border-color: var(--border); }
+.vcard.held .value { font-size: 1.4rem; color: #536079; }
+.pos, .neg, .zero { padding: 2px 7px; border-radius: 6px; font-weight: 650; letter-spacing: -0.02em; }
+.pos { color: var(--up); background: #fff0f1; }
+.neg { color: var(--down); background: #eaf2ff; }
+.zero { color: var(--muted); background: #f4f6fa; }
+td .pos, td .neg, td .zero { padding: 0; background: none; }
+.vcard .delta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.vcard .cap { color: #50617e; font-size: 0.875rem; }
+ul.plain { margin: 0; padding-left: 1.15em; color: #36435b; }
+ul.plain li + li { margin-top: 8px; }
+
+/* ───────── 리포트 ───────── */
+.status { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 8px; font-weight: 650; font-size: 0.93rem; }
+.status.done { background: #e6f7f4; color: #06695f; }
+.status.todo { background: #fff4e0; color: #8a4b00; }
+.cells { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 820px) { .cells { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .cells .span2 { grid-column: 1 / -1; } }
+.cell { min-width: 0; padding: 22px 24px; border: 1px solid var(--border); border-radius: 18px; background: #fff; box-shadow: 0 2px 4px rgba(25, 44, 78, 0.023); }
+.cell h2 { font-size: 1.1rem; }
+.cell h2 .mk { color: var(--blue); font-size: 1.3rem; line-height: 1; }
+.cell.empty { border: 1px dashed #c3cde0; background: #fafbfd; box-shadow: none; }
+.cell .empty-label { margin: -4px 0 10px; color: #8a4b00; font-weight: 650; font-size: 0.875rem; }
+.foot { padding-top: 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.83rem; }
+
+/* ───────── 반응형(V2 기준점) ───────── */
+@media (max-width: 1150px) {
+  .shell { width: calc(100% - 56px); }
+  :root { --gap: 16px; --pad: 22px; }
+  .head { gap: 36px; }
+  .steps { gap: 24px; }
+}
+@media (max-width: 980px) {
+  .head { gap: 28px; height: 68px; }
+  .steps { gap: 20px; }
+  .shell { width: calc(100% - 44px); }
+  h1 { font-size: 1.65rem; }
+  main.shell { padding-top: 27px; }
+}
+@media (max-width: 795px) {
+  .head { gap: 17px; }
+  .steps { gap: 16px; }
+  .steps button { font-size: 0.91rem; }
+  .brand { font-size: 1.45rem; }
+  .brand svg { width: 27px; height: 29px; }
+  .shell { width: calc(100% - 32px); }
+  :root { --gap: 13px; --pad: 18px; }
+  .card, .cell, .vcard, .choice { border-radius: 15px; }
+}
+/* 휴대폰: V2처럼 머리를 두 줄(로고·버튼 / 단계)로. 넓은 표는 카드처럼 쌓는다. */
+@media (max-width: 720px) {
+  .head { display: grid; grid-template-columns: 1fr auto; grid-template-rows: 60px 43px; height: auto; gap: 0; }
+  .brand { font-size: 1.52rem; justify-self: start; }
+  .brand svg { width: 28px; height: 30px; }
+  .actions { grid-column: 2; grid-row: 1; gap: 8px; }
+  .actions .btn { min-height: 36px; height: 36px; padding: 0 10px; border-radius: 9px; font-size: 0.84rem; }
+  #steps-nav { grid-column: 1 / -1; }
+  .steps { gap: 0; justify-content: space-between; }
+  .steps button { font-size: 0.93rem; padding: 0 5px; }
+  main.shell { padding-top: 21px; }
+  h1 { font-size: 1.5rem; }
+  .lede { margin-top: -6px; }
+  .live { gap: 2px 14px; font-size: 0.875rem; }
+  .live b { font-size: 1.05rem; }
+  .live .note { display: none; }
+  th, td { padding: 11px 9px; }
+  table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  table.stack, table.stack tbody, table.stack tr, table.stack th, table.stack td { display: block; width: 100%; }
+  table.stack tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  table.stack th, table.stack td { padding: 2px 0; border: 0; text-align: left; white-space: normal; }
+  table.stack th[scope="row"] { color: var(--ink); font-size: 1rem; font-weight: 700; }
+  table.stack td[data-label]::before { content: attr(data-label); display: inline-block; min-width: 4.5em; margin-right: 8px; color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
+  .stepper .input-row { order: -1; flex-basis: 100%; width: auto; }
+}
+@media (max-width: 430px) {
+  .brand .mode { display: none; }
+  .shell { width: calc(100% - 28px); }
+  .card, .cell { padding: 18px 16px; }
+  .vcard { padding: 18px; }
+}
+@media (max-width: 360px) {
+  .opts { grid-template-columns: minmax(0, 1fr); }
+  .brand { font-size: 1.35rem; }
+  .actions .btn { padding: 0 8px; font-size: 0.8rem; }
+  .steps button { font-size: 0.86rem; padding: 0 3px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+@media print {
+  header.site, .live-wrap, .no-print, footer.site-foot { display: none !important; }
+  :root { background: #fff; }
+  .card, .cell { box-shadow: none; break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="site">
+  <div class="shell head">
+    <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true" focusable="false"><path d="M3 6a3 3 0 0 1 3-3h28l-5.6 8H3z" fill="#215af2"/><path fill="#1543cc" d="M3 11h12l-4.5 5H3z"/><path fill="#447fff" d="M3 15h23l-5.5 8H3z"/><path fill="#215af2" d="M3 23h8v7l-5.5 4A1.55 1.55 0 0 1 3 32.7z"/></svg>Finote<span class="mode">간단 모드</span></div>
+    <nav aria-label="단계" id="steps-nav"></nav>
+    <div class="actions" id="top-actions"></div>
+  </div>
+</header>
+<div class="live-wrap" id="live-wrap" hidden><div class="shell live" id="live" role="status" aria-live="polite" aria-atomic="true"></div></div>
+<main class="shell" id="main" tabindex="-1"></main>
+<footer class="shell site-foot">Finote 간단 모드 · 이 브라우저에만 저장됩니다. 투자 권유가 아닙니다.</footer>
+<noscript><p style="padding:16px">이 화면은 JavaScript를 켜야 동작해요.</p></noscript>
+<script>
+/*
+ * Finote S1 간단 모드 계산 모듈 (명세: docs/s1-simple-mode.md, 규칙 버전 S1-2026-12-15)
+ *
+ * 화면과 분리된 순수 함수만 둔다. Node(require)와 브라우저(window.FinoteSimple)에서 같은 코드를 쓴다.
+ * 금액은 억 원, 주식 수는 주, EPS·주당가치는 원, 변화율 입력은 % 숫자(2.25 = 2.25%)로 다룬다.
+ * 계산 중간값은 반올림하지 않고, 마지막 주당가치만 roundWon으로 원 단위 반올림한다.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.FinoteSimple = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const RULES_VERSION = 'S1-2026-12-15';
+  const FORMAT = 'finote-simple';
+  const FORMAT_VERSION = 1;
+  const STORAGE_KEY = 'finote-simple-s1';
+  const EOK = 100000000; // 1억 원
+  const ITEMS = ['price', 'volume'];
+  const PCT_MIN = -50;
+  const PCT_MAX = 50;
+  const STEP = 0.5;
+  const MAX_CASES = 5;
+  const MAX_SEGMENTS = 3;
+  const MAX_IMPORT_CHARS = 1000000;
+  const SCREENS = ['start', 'input', 'check', 'questions', 'multiples', 'results', 'report', 'expert', 'data'];
+
+  const TAGS = { virtual: '가상', input: '직접 입력(미검증)', rule: '앱 규칙', mine: '내 가정', example: '예시' };
+  const ITEM_LABEL = { price: '가격', volume: '판매량' };
+  const DIR_LABEL = {
+    price: { down: '내려갈 것 같아요', same: '비슷할 것 같아요', up: '오를 것 같아요', unsure: '잘 모르겠어요' },
+    volume: { down: '줄어들 것 같아요', same: '비슷할 것 같아요', up: '늘어날 것 같아요', unsure: '잘 모르겠어요' },
+  };
+  const DIR_ORDER = ['down', 'same', 'up', 'unsure'];
+  const ANSWER_DIRS = ['none', 'same', 'unsure', 'up', 'down'];
+  const ANSWER_SRCS = [null, 'rule', 'case', 'mine'];
+
+  // ───────────────────────── 숫자 읽기·표시 ─────────────────────────
+
+  /** 입력 칸 글자를 숫자로 읽는다. 빈 칸은 null, 숫자가 아니면 NaN. 쉼표·공백·유니코드 빼기 기호를 허용한다. */
+  function parseNum(x) {
+    if (x === null || x === undefined) return null;
+    if (typeof x === 'number') return Number.isFinite(x) ? x : NaN;
+    if (typeof x !== 'string') return NaN;
+    const s = x.replace(/[\s,]/g, '').replace(/[−–—]/g, '-').replace(/^\+/, '').replace(/%$/, '');
+    if (s === '') return null;
+    if (!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return NaN;
+    return Number(s);
+  }
+
+  /** 과거 사례 목록("1.5, 4, −1")을 숫자 배열로 읽는다. */
+  function parseList(x) {
+    if (x === null || x === undefined) return { values: [], error: null };
+    if (Array.isArray(x)) x = x.join(',');
+    if (typeof x !== 'string') return { values: [], error: '사례를 읽을 수 없어요' };
+    const parts = x.replace(/[−–—]/g, '-').split(/[,，;\s]+/).filter(Boolean);
+    const values = [];
+    for (const part of parts) {
+      const n = parseNum(part);
+      if (n === null) continue;
+      if (Number.isNaN(n)) return { values, error: `‘${part}’를 숫자로 읽을 수 없어요` };
+      if (n <= -100 || n > 1000) return { values, error: '사례는 −100%보다 크고 1,000% 이하로 넣어 주세요' };
+      values.push(n);
+    }
+    if (values.length > MAX_CASES) return { values: values.slice(0, MAX_CASES), error: `사례는 최대 ${MAX_CASES}개까지 넣을 수 있어요` };
+    return { values, error: null };
+  }
+
+  function group(intText) {
+    return intText.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  /** 표시용 숫자. 계산에는 쓰지 않는다. */
+  function fmtNum(x, maxFrac, minFrac) {
+    if (x === null || x === undefined || !Number.isFinite(x)) return '–';
+    maxFrac = maxFrac || 0;
+    minFrac = Math.min(minFrac || 0, maxFrac);
+    let text = Math.abs(x).toFixed(maxFrac);
+    let [intPart, frac = ''] = text.split('.');
+    frac = frac.replace(/0+$/, '');
+    while (frac.length < minFrac) frac += '0';
+    const zero = Number(intPart) === 0 && !/[1-9]/.test(frac);
+    return (x < 0 && !zero ? '−' : '') + group(intPart) + (frac ? '.' + frac : '');
+  }
+  const fmtEok = (x) => (x === null || x === undefined ? '–' : fmtNum(x, 3) + '억');
+  const fmtEps = (x) => (x === null || x === undefined ? '–' : fmtNum(x, 2) + '원');
+  const fmtWon = (x) => (x === null || x === undefined ? '–' : fmtNum(roundWon(x)) + '원');
+  const fmtMult = (x) => (x === null || x === undefined ? '–' : fmtNum(x, 2) + '배');
+  const fmtShares = (x) => (x === null || x === undefined ? '–' : fmtNum(x) + '주');
+  /** % 숫자(2.25)를 “+2.25%”로. */
+  function fmtPct(x, signed) {
+    if (x === null || x === undefined || !Number.isFinite(x)) return '–';
+    const body = fmtNum(x, 2, 1) + '%';
+    return signed !== false && x > 0 ? '+' + body : body;
+  }
+  /** 비율(0.0476)을 “4.76%”로. */
+  const fmtRatio = (r) => fmtNum(r * 100, 2, 2) + '%';
+  /** 주당가치만 원 단위로 반올림한다. 부동소수 잡음(…9999)을 먼저 정리한다. */
+  function roundWon(x) {
+    if (x === null || x === undefined || !Number.isFinite(x)) return null;
+    return Math.round(Number(x.toPrecision(12)));
+  }
+  const sum = (list) => list.reduce((a, b) => a + b, 0);
+  const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+
+  function median(values) {
+    const sorted = values.slice().sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  // ───────────────────────── 기업 ─────────────────────────
+
+  /** 4-1 가상 A사. 모든 숫자는 ‘가상’. */
+  function virtualCompany() {
+    return {
+      kind: 'virtual',
+      name: '가상 A사',
+      year: null,
+      archetype: '브랜드 소비재',
+      segments: [
+        { id: 'food', name: '식품', sales: 600, v: 0.6, vTag: 'virtual', cases: { price: [1.5, 4.0, 2.5, -1.0, 2.0], volume: [-5.0, 1.0, -2.0, 3.0, -6.0] } },
+        { id: 'beverage', name: '음료', sales: 400, v: 0.6, vTag: 'virtual', cases: { price: [1.0, 0.0, 2.0, -0.5, 1.5], volume: [3.0, -2.0, 5.0, 7.0, -4.0] } },
+      ],
+      fixed: 270,
+      da: 70,
+      nonOp: -5,
+      tax: 0.2,
+      attrib: 1,
+      shares: 10000000,
+      netDebt: 100,
+      price: null,
+      tags: { data: 'virtual', nonOp: 'virtual', tax: 'virtual', attrib: 'rule', cases: 'virtual' },
+      exampleMultiples: { per: 15, ev: 8 },
+    };
+  }
+
+  let segmentCounter = 0;
+  function newSegmentId(existing) {
+    const used = new Set((existing || []).map((s) => s.id));
+    for (let i = 1; i <= 99; i += 1) {
+      const id = 's' + i;
+      if (!used.has(id)) return id;
+    }
+    segmentCounter += 1;
+    return 'x' + segmentCounter;
+  }
+
+  function emptySegment(existing) {
+    return { id: newSegmentId(existing), name: '', sales: '', v: '', casesPrice: '', casesVolume: '' };
+  }
+
+  /** 4-2 직접 입력 칸. 입력한 글자를 그대로 둔다(숫자 해석은 buildCompany에서). */
+  function emptyInput() {
+    return {
+      name: '', year: '',
+      segments: [emptySegment([])],
+      cogs: '', sga: '', da: '', pretax: '', taxExpense: '', taxRate: '', controllingNI: '',
+      issued: '', treasury: '', netDebt: '', price: '',
+      opCheck: null,
+    };
+  }
+
+  /**
+   * 직접 입력 → 계산용 기업. 막는 오류는 errors(칸 이름 → 문구)에, 안내는 warnings에 담는다.
+   * 오류가 하나라도 있으면 company는 null.
+   */
+  function buildCompany(input) {
+    const errors = {};
+    const warnings = [];
+    const derived = {};
+    const need = (key, value, label) => {
+      if (value === null) errors[key] = `${label}을(를) 넣어 주세요`;
+      else if (Number.isNaN(value)) errors[key] = `${label}을(를) 숫자로 넣어 주세요`;
+      return value;
+    };
+    if (!input || typeof input !== 'object') return { company: null, errors: { form: '입력값이 없어요' }, warnings, derived };
+
+    const name = String(input.name || '').trim();
+    if (!name) errors.name = '회사 이름을 넣어 주세요';
+    const yearNum = parseNum(input.year);
+    if (yearNum === null) errors.year = '기준 연도를 넣어 주세요';
+    else if (!Number.isInteger(yearNum) || yearNum < 1990 || yearNum > 2100) errors.year = '기준 연도는 1990~2100 사이 네 자리로 넣어 주세요';
+
+    const rawSegs = Array.isArray(input.segments) ? input.segments : [];
+    if (rawSegs.length < 1 || rawSegs.length > MAX_SEGMENTS) errors.segments = `사업은 1~${MAX_SEGMENTS}개로 넣어 주세요`;
+
+    const cogs = need('cogs', parseNum(input.cogs), '매출원가 합계');
+    const sga = need('sga', parseNum(input.sga), '판관비 합계');
+    const da = need('da', parseNum(input.da), '감가상각비');
+    const pretax = need('pretax', parseNum(input.pretax), '세전이익');
+    const taxExpense = need('taxExpense', parseNum(input.taxExpense), '법인세비용');
+    const issued = need('issued', parseNum(input.issued), '보통주 발행주식수');
+    let treasury = parseNum(input.treasury);
+    if (treasury === null) treasury = 0;
+    if (Number.isNaN(treasury)) errors.treasury = '자기주식수를 숫자로 넣어 주세요';
+    const netDebt = need('netDebt', parseNum(input.netDebt), '순차입금');
+    const price = parseNum(input.price);
+    if (Number.isNaN(price)) errors.price = '현재 주가를 숫자로 넣어 주세요';
+    else if (price !== null && price <= 0) errors.price = '현재 주가는 0보다 크게 넣거나 비워 두세요';
+
+    if (Number.isFinite(cogs) && cogs < 0) errors.cogs = '매출원가는 0 이상으로 넣어 주세요';
+    if (Number.isFinite(sga) && sga < 0) errors.sga = '판관비는 0 이상으로 넣어 주세요';
+    if (Number.isFinite(da) && da < 0) errors.da = '감가상각비는 0 이상으로 넣어 주세요';
+    if (Number.isFinite(issued) && (!Number.isInteger(issued) || issued <= 0)) errors.issued = '발행주식수는 1 이상의 정수로 넣어 주세요';
+    if (Number.isFinite(treasury) && (!Number.isInteger(treasury) || treasury < 0)) errors.treasury = '자기주식수는 0 이상의 정수로 넣어 주세요';
+    if (Number.isFinite(issued) && Number.isFinite(treasury) && !errors.issued && !errors.treasury && treasury >= issued) errors.treasury = '자기주식수는 발행주식수보다 적어야 해요';
+
+    const segments = [];
+    rawSegs.slice(0, MAX_SEGMENTS).forEach((seg, i) => {
+      const key = `seg${i}`;
+      const segName = String((seg && seg.name) || '').trim();
+      if (!segName) errors[`${key}.name`] = '사업 이름을 넣어 주세요';
+      const sales = parseNum(seg && seg.sales);
+      if (sales === null) errors[`${key}.sales`] = '외부매출을 넣어 주세요';
+      else if (Number.isNaN(sales)) errors[`${key}.sales`] = '외부매출을 숫자로 넣어 주세요';
+      const vPct = parseNum(seg && seg.v);
+      if (Number.isNaN(vPct)) errors[`${key}.v`] = '변동비율을 숫자로 넣거나 비워 두세요';
+      else if (vPct !== null && (vPct < 0 || vPct > 200)) errors[`${key}.v`] = '변동비율은 0~200% 사이로 넣어 주세요';
+      const cp = parseList(seg && seg.casesPrice);
+      const cv = parseList(seg && seg.casesVolume);
+      if (cp.error) errors[`${key}.casesPrice`] = cp.error;
+      if (cv.error) errors[`${key}.casesVolume`] = cv.error;
+      segments.push({
+        id: seg && typeof seg.id === 'string' ? seg.id : 's' + (i + 1),
+        name: segName,
+        sales,
+        vPct,
+        cases: { price: cp.values, volume: cv.values },
+      });
+    });
+    const ids = new Set(segments.map((s) => s.id));
+    if (ids.size !== segments.length) errors.segments = '사업 구분값이 겹쳐요. 사업을 지우고 다시 넣어 주세요';
+
+    const totalSales = sum(segments.map((s) => (Number.isFinite(s.sales) ? s.sales : 0)));
+    const salesOk = segments.length > 0 && segments.every((s) => Number.isFinite(s.sales));
+    if (salesOk && !(totalSales > 0)) errors.segments = '사업 매출 합이 0보다 커야 계산할 수 있어요';
+
+    if (salesOk && totalSales > 0 && Number.isFinite(cogs)) {
+      derived.vDefault = cogs / totalSales;
+      if (derived.vDefault > 2) errors.cogs = '매출원가가 매출의 2배를 넘어요. 숫자를 확인해 주세요';
+    }
+    if (salesOk && Number.isFinite(cogs) && Number.isFinite(sga)) {
+      derived.opStatement = totalSales - cogs - sga; // 사업보고서식 영업이익(매출 − 매출원가 − 판관비)
+    }
+    if (Number.isFinite(pretax) && Number.isFinite(derived.opStatement)) derived.nonOp = pretax - derived.opStatement;
+
+    // 세율: 법인세 ÷ 세전이익. 세전 ≤ 0 이거나 세율이 0 미만·50% 초과면 직접 입력을 요구한다.
+    const manualRate = parseNum(input.taxRate);
+    if (Number.isNaN(manualRate)) errors.taxRate = '세율을 숫자로 넣어 주세요';
+    else if (manualRate !== null && (manualRate < 0 || manualRate >= 100)) errors.taxRate = '세율은 0% 이상 100% 미만으로 넣어 주세요';
+    let tax = null;
+    let taxTag = null;
+    if (Number.isFinite(pretax) && Number.isFinite(taxExpense)) {
+      if (pretax > 0) derived.taxAuto = taxExpense / pretax;
+      derived.taxNeeded = !(pretax > 0) || derived.taxAuto < 0 || derived.taxAuto > 0.5;
+      if (manualRate !== null && Number.isFinite(manualRate) && !errors.taxRate) {
+        tax = manualRate / 100;
+        taxTag = 'mine';
+      } else if (!derived.taxNeeded) {
+        tax = derived.taxAuto;
+        taxTag = 'rule';
+      } else {
+        warnings.push(!(pretax > 0)
+          ? '세전이익이 0 이하라 세율을 계산할 수 없어요. 세율을 직접 넣기 전에는 순이익부터 계산하지 않아요.'
+          : '계산한 세율이 0 미만이거나 50%를 넘어요. 세율을 직접 넣기 전에는 순이익부터 계산하지 않아요.');
+      }
+    }
+
+    // 귀속비율: 지배 순이익 ÷ (세전이익 − 법인세). 비우면 1.
+    let attrib = 1;
+    let attribTag = 'rule';
+    const ctrl = parseNum(input.controllingNI);
+    if (Number.isNaN(ctrl)) errors.controllingNI = '지배기업 소유주 순이익을 숫자로 넣거나 비워 두세요';
+    else if (ctrl !== null && Number.isFinite(pretax) && Number.isFinite(taxExpense)) {
+      const afterTax = pretax - taxExpense;
+      if (!(afterTax > 0)) errors.controllingNI = '세후 순이익이 0 이하라 귀속비율을 계산할 수 없어요. 이 칸을 비워 주세요';
+      else if (!(ctrl > 0)) errors.controllingNI = '지배 순이익이 0 이하면 귀속비율을 쓸 수 없어요. 이 칸을 비워 주세요';
+      else {
+        attrib = ctrl / afterTax;
+        attribTag = 'rule';
+        if (attrib > 1.5) warnings.push('귀속비율이 150%를 넘어요. 지배 순이익과 세전이익·법인세를 다시 확인해 주세요.');
+      }
+    }
+    derived.attrib = attrib;
+    derived.shares = Number.isFinite(issued) && Number.isFinite(treasury) ? issued - treasury : null;
+
+    if (Object.keys(errors).length) return { company: null, errors, warnings, derived };
+
+    const company = {
+      kind: 'direct',
+      name,
+      year: yearNum,
+      archetype: '브랜드 소비재',
+      segments: segments.map((s) => ({
+        id: s.id,
+        name: s.name,
+        sales: s.sales,
+        v: s.vPct !== null ? s.vPct / 100 : derived.vDefault,
+        vTag: s.vPct !== null ? 'mine' : 'rule',
+        cases: s.cases,
+      })),
+      fixed: sga,
+      da,
+      nonOp: derived.nonOp,
+      tax,
+      attrib,
+      shares: derived.shares,
+      netDebt,
+      price,
+      tags: { data: 'input', nonOp: 'rule', tax: taxTag, attrib: attribTag, cases: 'input' },
+      exampleMultiples: null,
+      statement: { sales: totalSales, cogs, sga, pretax, taxExpense, controllingNI: ctrl, issued, treasury },
+    };
+    derived.opModel = sum(company.segments.map((s) => s.sales * (1 - s.v))) - company.fixed;
+    if (!near(derived.opModel, derived.opStatement)) {
+      warnings.push(`사업별 변동비율로 계산한 영업이익(${fmtEok(derived.opModel)})이 매출 − 매출원가 − 판관비(${fmtEok(derived.opStatement)})와 달라요.`);
+    }
+    return { company, errors, warnings, derived };
+  }
+
+  /** 매출이 큰 사업부터(같으면 입력 순서). */
+  function sortedSegments(company) {
+    return company.segments.map((s, i) => ({ s, i })).sort((a, b) => b.s.sales - a.s.sales || a.i - b.i).map((x) => x.s);
+  }
+
+  // ───────────────────────── 답과 방향 → 숫자(6-1) ─────────────────────────
+
+  const DIR_WORDS = {
+    price: { up: ['올랐고', '상승률', '올랐어요'], down: ['내렸고', '하락률', '내렸어요'] },
+    volume: { up: ['늘었고', '증가율', '늘었어요'], down: ['줄었고', '감소율', '줄었어요'] },
+  };
+
+  /**
+   * 과거 사례에서 선택한 방향의 값만 모은다(오름 = 양수, 내림 = 음수, 0 제외).
+   * 3건 이상이면 중앙값(auto), 1~2건이면 고르기(pick), 0건이면 none. 반대 방향 값을 부호만 바꿔 쓰지 않는다.
+   */
+  function suggest(cases, dir, item) {
+    const all = Array.isArray(cases) ? cases.filter((x) => Number.isFinite(x)) : [];
+    if (dir !== 'up' && dir !== 'down') return { status: 'none', matched: [], total: all.length, value: null, text: '' };
+    const matched = all.filter((x) => (dir === 'up' ? x > 0 : x < 0));
+    const words = DIR_WORDS[item === 'volume' ? 'volume' : 'price'][dir];
+    if (matched.length >= 3) {
+      const value = median(matched);
+      const text = dir === 'up'
+        ? `지난 ${all.length}번 중 ${matched.length}번 ${words[0]} 그때 ${words[1]} 중앙값은 ${fmtPct(value, false)}였어요. 이번 계산에 이만큼 적용했어요.`
+        : `지난 ${all.length}번 중 ${matched.length}번 ${words[0]} 그때 ${words[1]} 중앙값은 ${fmtPct(-value, false)}였어요. 이번 계산에 ${fmtPct(value)}를 적용했어요.`;
+      return { status: 'auto', matched, total: all.length, value, text };
+    }
+    if (matched.length >= 1) {
+      const list = matched.map((x) => fmtPct(x)).join(', ');
+      return {
+        status: 'pick', matched, total: all.length, value: null,
+        text: `지난 ${all.length}번 중 ${matched.length}번 ${words[2]}(${list}). 사례가 적어 자동으로 넣지 않았어요. 사례 하나를 고르거나 직접 넣어 주세요.`,
+      };
+    }
+    return { status: 'none', matched: [], total: all.length, value: null, text: '근거가 될 과거 사례가 없어요.' };
+  }
+
+  function noAnswer() {
+    return { dir: 'none', pct: null, src: null };
+  }
+
+  /** 방향을 고르면 규칙에 따라 숫자를 정한다. */
+  function chooseDirection(dir, cases, item) {
+    if (dir === 'same') return { dir: 'same', pct: 0, src: 'rule' };
+    if (dir === 'unsure') return { dir: 'unsure', pct: null, src: null };
+    if (dir === 'up' || dir === 'down') {
+      const s = suggest(cases, dir, item);
+      return s.status === 'auto' ? { dir, pct: s.value, src: 'rule' } : { dir, pct: null, src: null };
+    }
+    return noAnswer();
+  }
+
+  function validPct(value) {
+    return Number.isFinite(value) && value >= PCT_MIN && value <= PCT_MAX;
+  }
+
+  /** 사례 하나 고르기(1~2건일 때). 고른 값은 ‘내 가정’. */
+  function pickCase(answer, value) {
+    if (!answer || (answer.dir !== 'up' && answer.dir !== 'down') || !validPct(value)) return answer;
+    return { dir: answer.dir, pct: value, src: 'case' };
+  }
+
+  /** 직접 넣기. 허용 범위 −50% ~ +50%. 범위를 벗어나면 null. */
+  function setMine(answer, value) {
+    if (!answer || (answer.dir !== 'up' && answer.dir !== 'down') || !validPct(value)) return null;
+    return { dir: answer.dir, pct: value, src: 'mine' };
+  }
+
+  /** ±0.5%p 버튼. 입력값 자체를 다루므로 0.5 단위 잡음만 정리한다. */
+  function nudge(answer, delta) {
+    if (!answer || (answer.dir !== 'up' && answer.dir !== 'down')) return answer;
+    const base = Number.isFinite(answer.pct) ? answer.pct : 0;
+    const next = Math.min(PCT_MAX, Math.max(PCT_MIN, Math.round((base + delta) * 1e6) / 1e6));
+    return { dir: answer.dir, pct: next, src: 'mine' };
+  }
+
+  /** none | same | unsure | pending(방향만 정함) | applied */
+  function answerStatus(answer) {
+    if (!answer || answer.dir === 'none' || !answer.dir) return 'none';
+    if (answer.dir === 'same') return 'same';
+    if (answer.dir === 'unsure') return 'unsure';
+    return Number.isFinite(answer.pct) ? 'applied' : 'pending';
+  }
+
+  /** 계산에 쓰는 % 값. 미응답·유보·방향만 정함은 0. */
+  function appliedPct(answer) {
+    return answerStatus(answer) === 'applied' ? answer.pct : 0;
+  }
+
+  function answerTag(answer) {
+    if (!answer) return 'rule';
+    return answer.src === 'mine' || answer.src === 'case' ? 'mine' : 'rule';
+  }
+
+  function getAnswer(answers, segId, item) {
+    return (answers && answers[segId] && answers[segId][item]) || noAnswer();
+  }
+
+  /** 리포트 ③에 넣을 ‘내 생각 / 적용 숫자 / 근거’. */
+  function describeAnswer(seg, item, answer) {
+    const status = answerStatus(answer);
+    const cases = seg.cases ? seg.cases[item] : [];
+    if (status === 'none') return { status, thought: '기준 실적 유지(미응답)', applied: '0%', basis: '답하지 않아 기준 실적을 그대로 두었어요', tag: 'rule' };
+    if (status === 'unsure') return { status, thought: '판단 유보', applied: '0%', basis: '잘 모르겠다고 답해 0%로 계산했어요', tag: 'rule' };
+    if (status === 'same') return { status, thought: DIR_LABEL[item].same, applied: '0%', basis: '비슷함은 0%로 계산해요', tag: 'rule' };
+    const thought = DIR_LABEL[item][answer.dir];
+    const s = suggest(cases, answer.dir, item);
+    if (status === 'pending') return { status, thought, applied: '0%(숫자 미정)', basis: `${s.text} 숫자를 정하기 전에는 0%로 계산해요`.trim(), tag: 'rule' };
+    let basis;
+    if (answer.src === 'rule') basis = s.text;
+    else if (answer.src === 'case') basis = `과거 사례 ${fmtPct(answer.pct)}를 골랐어요`;
+    else basis = s.status === 'auto' ? `직접 정한 값(앱 규칙 제안 ${fmtPct(s.value)})` : '직접 정한 값';
+    return { status, thought, applied: fmtPct(answer.pct), basis, tag: answerTag(answer) };
+  }
+
+  // ───────────────────────── 계산(6-2 ~ 6-4) ─────────────────────────
+
+  /**
+   * 사업별 → 회사 → 주당가치. override = { segId, item }이면 그 답만 0%로 되돌린다(6-5).
+   * 반환값의 perValue·evValue는 반올림 전, perWon·evWon은 원 단위 반올림.
+   */
+  function compute(company, answers, multiples, override) {
+    const m = multiples || {};
+    const segs = company.segments.map((s) => {
+      let p = appliedPct(getAnswer(answers, s.id, 'price')) / 100;
+      let q = appliedPct(getAnswer(answers, s.id, 'volume')) / 100;
+      if (override && override.segId === s.id) {
+        if (override.item === 'price') p = 0;
+        if (override.item === 'volume') q = 0;
+      }
+      const sales = s.sales * (1 + p) * (1 + q);
+      const varCost = s.sales * s.v * (1 + q); // 단위당 변동비 유지
+      return {
+        id: s.id, name: s.name, baseSales: s.sales, v: s.v, p, q,
+        sales, varCost, contrib: sales - varCost,
+        baseContrib: s.sales * (1 - s.v),
+      };
+    });
+    const r = {
+      segs,
+      sales: sum(segs.map((s) => s.sales)),
+      contrib: null, op: null, ebitda: null, preTax: null, ni: null, eps: null,
+      perValue: null, evValue: null, perWon: null, evWon: null, equity: null,
+      held: { all: null, ni: null, per: null, ev: null },
+      need: { per: null, ev: null },
+    };
+    if (!(r.sales > 0)) {
+      r.held.all = r.held.ni = r.held.per = r.held.ev = '매출 합이 0 이하라 계산을 보류해요';
+      return r;
+    }
+    r.contrib = sum(segs.map((s) => s.contrib));
+    r.op = r.contrib - company.fixed; // 고정비 유지
+    r.ebitda = r.op + company.da;
+    if (company.tax === null || company.tax === undefined || !Number.isFinite(company.tax)) {
+      r.held.ni = '세율이 정해지지 않아 순이익부터 계산하지 않아요';
+      r.held.per = r.held.ni;
+    } else {
+      r.preTax = r.op + company.nonOp;
+      r.ni = r.preTax * (1 - company.tax) * company.attrib;
+      r.eps = (r.ni * EOK) / company.shares;
+      if (!(r.eps > 0)) r.held.per = '이익이 0 이하라 PER로 계산하지 않아요';
+      else if (!(m.per > 0)) r.need.per = '배수를 정해 주세요';
+      else {
+        r.perValue = r.eps * m.per;
+        r.perWon = roundWon(r.perValue);
+      }
+    }
+    if (!(r.ebitda > 0)) r.held.ev = 'EBITDA가 0 이하라 EV/EBITDA로 계산하지 않아요';
+    else if (!(m.ev > 0)) r.need.ev = '배수를 정해 주세요';
+    else {
+      r.equity = r.ebitda * m.ev - company.netDebt;
+      if (!(r.equity > 0)) r.held.ev = 'EBITDA × 배수에서 순차입금을 빼면 0 이하라 EV/EBITDA로 계산하지 않아요';
+      else {
+        r.evValue = (r.equity * EOK) / company.shares;
+        r.evWon = roundWon(r.evValue);
+      }
+    }
+    return r;
+  }
+
+  /** 각 답을 0%로 되돌린 PER 가치(없으면 EPS)와 현재 값의 차이(6-5). */
+  function effects(company, answers, multiples) {
+    const cur = compute(company, answers, multiples);
+    const base = compute(company, {}, multiples);
+    const metric = cur.perValue !== null && base.perValue !== null ? 'per' : cur.eps !== null && base.eps !== null ? 'eps' : 'op';
+    const pick = (r) => (metric === 'per' ? r.perValue : metric === 'eps' ? r.eps : r.op);
+    const rows = [];
+    for (const seg of sortedSegments(company)) {
+      for (const item of ITEMS) {
+        const a = getAnswer(answers, seg.id, item);
+        if (appliedPct(a) === 0) continue;
+        const reset = compute(company, answers, multiples, { segId: seg.id, item });
+        const now = pick(cur);
+        const without = pick(reset);
+        rows.push({ segId: seg.id, segName: seg.name, item, pct: a.pct, effect: now !== null && without !== null ? now - without : null });
+      }
+    }
+    const total = pick(cur) !== null && pick(base) !== null ? pick(cur) - pick(base) : null;
+    const known = rows.every((r) => r.effect !== null);
+    const effectSum = known ? sum(rows.map((r) => r.effect)) : null;
+    const mismatch = rows.length > 0 && known && total !== null && !near(effectSum, total);
+    return {
+      metric, rows, total, sum: effectSum, mismatch,
+      message: mismatch ? '답끼리 서로 영향을 줘서 합이 전체 변화와 달라요' : '',
+    };
+  }
+
+  /** 6-6 손익분기 문장. 공헌이익률 m = 1 − v가 0 이하면 생략. */
+  function breakEven(company, answers) {
+    const out = [];
+    for (const seg of sortedSegments(company)) {
+      const m = 1 - seg.v;
+      if (!(m > 0)) continue;
+      const p = appliedPct(getAnswer(answers, seg.id, 'price')) / 100;
+      const q = appliedPct(getAnswer(answers, seg.id, 'volume')) / 100;
+      if (p > 0) {
+        const threshold = p / (m + p);
+        out.push({ segId: seg.id, segName: seg.name, kind: 'price', threshold,
+          text: `${seg.name}: 판매량이 ${fmtRatio(threshold)}보다 많이 줄면 이 사업 이익이 지금보다 줄어요.` });
+      }
+      if (q < 0 && q > -1) {
+        const d = -q;
+        const threshold = (m * d) / (1 - d);
+        out.push({ segId: seg.id, segName: seg.name, kind: 'volume', threshold,
+          text: `${seg.name}: 가격을 ${fmtRatio(threshold)}보다 많이 올려야 이 사업 이익이 유지돼요.` });
+      }
+    }
+    return out;
+  }
+
+  // ───────────────────────── 상태·저장(8장) ─────────────────────────
+
+  function newState(kind, today) {
+    const virtual = kind === 'virtual';
+    return {
+      format: FORMAT,
+      version: FORMAT_VERSION,
+      rules: RULES_VERSION,
+      createdAt: today,
+      updatedAt: today,
+      kind: virtual ? 'virtual' : 'direct',
+      input: virtual ? null : emptyInput(),
+      answers: {},
+      multiples: virtual
+        ? { per: 15, ev: 8, perSrc: 'example', evSrc: 'example' }
+        : { per: null, ev: null, perSrc: null, evSrc: null },
+      memo: '',
+      memoSig: null,
+      next: [null, null],
+      ui: { screen: virtual ? 'check' : 'input', segment: null },
+    };
+  }
+
+  /** 상태 → 계산용 기업. 직접 입력이 완성되지 않았으면 company는 null. */
+  function companyOf(state) {
+    if (!state) return { company: null, errors: { form: '상태가 없어요' }, warnings: [], derived: {} };
+    if (state.kind === 'virtual') return { company: virtualCompany(), errors: {}, warnings: [], derived: {} };
+    return buildCompany(state.input);
+  }
+
+  function isObj(x) {
+    return x !== null && typeof x === 'object' && !Array.isArray(x);
+  }
+  function rawField(x, max) {
+    if (x === null || x === undefined) return '';
+    if (typeof x === 'number' && Number.isFinite(x)) return String(x);
+    if (typeof x === 'string' && x.length <= (max || 60)) return x;
+    throw new Error('입력 칸 값의 형식이 맞지 않아요');
+  }
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const ID_RE = /^[A-Za-z0-9_-]{1,20}$/;
+
+  /**
+   * 불러온 객체를 검사하고 알려진 칸만 골라 새 상태를 만든다. 틀리면 { ok: false, error }.
+   * ‘앱 규칙’으로 정한 숫자는 현재 규칙으로 다시 계산한다(파일 속 숫자를 믿지 않음).
+   */
+  function validateState(obj) {
+    try {
+      if (!isObj(obj)) throw new Error('Finote 간단 모드 파일이 아니에요');
+      if (obj.format !== FORMAT) throw new Error('Finote 간단 모드 파일이 아니에요');
+      if (obj.version !== FORMAT_VERSION) throw new Error('지원하지 않는 파일 버전이에요');
+      if (obj.kind !== 'virtual' && obj.kind !== 'direct') throw new Error('기업 종류를 알 수 없어요');
+      if (typeof obj.createdAt !== 'string' || !DATE_RE.test(obj.createdAt)) throw new Error('작성일 형식이 맞지 않아요');
+      const state = newState(obj.kind, obj.createdAt);
+      state.updatedAt = typeof obj.updatedAt === 'string' && DATE_RE.test(obj.updatedAt) ? obj.updatedAt : obj.createdAt;
+      state.rules = typeof obj.rules === 'string' && obj.rules.length <= 40 ? obj.rules : RULES_VERSION;
+
+      if (obj.kind === 'direct') {
+        const inp = obj.input;
+        if (!isObj(inp) || !Array.isArray(inp.segments) || inp.segments.length < 1 || inp.segments.length > MAX_SEGMENTS) throw new Error('직접 입력 기업 정보가 맞지 않아요');
+        const input = emptyInput();
+        for (const key of ['name', 'year', 'cogs', 'sga', 'da', 'pretax', 'taxExpense', 'taxRate', 'controllingNI', 'issued', 'treasury', 'netDebt', 'price']) {
+          input[key] = rawField(inp[key]);
+        }
+        input.opCheck = inp.opCheck === 'yes' || inp.opCheck === 'no' ? inp.opCheck : null;
+        const seen = new Set();
+        input.segments = inp.segments.map((seg) => {
+          if (!isObj(seg) || typeof seg.id !== 'string' || !ID_RE.test(seg.id) || seen.has(seg.id)) throw new Error('사업 정보가 맞지 않아요');
+          seen.add(seg.id);
+          return {
+            id: seg.id,
+            name: rawField(seg.name, 40),
+            sales: rawField(seg.sales),
+            v: rawField(seg.v),
+            casesPrice: rawField(seg.casesPrice, 200),
+            casesVolume: rawField(seg.casesVolume, 200),
+          };
+        });
+        state.input = input;
+      }
+      const built = companyOf(state);
+      const segIds = state.kind === 'virtual'
+        ? virtualCompany().segments.map((s) => s.id)
+        : state.input.segments.map((s) => s.id);
+      const caseOf = (segId, item) => {
+        const c = built.company && built.company.segments.find((s) => s.id === segId);
+        return c ? c.cases[item] : [];
+      };
+
+      if (obj.answers !== undefined && !isObj(obj.answers)) throw new Error('답 형식이 맞지 않아요');
+      for (const [segId, pair] of Object.entries(obj.answers || {})) {
+        if (!segIds.includes(segId)) throw new Error('없는 사업의 답이 들어 있어요');
+        if (!isObj(pair)) throw new Error('답 형식이 맞지 않아요');
+        state.answers[segId] = {};
+        for (const item of ITEMS) {
+          const a = pair[item];
+          if (a === undefined) continue;
+          if (!isObj(a) || !ANSWER_DIRS.includes(a.dir) || !ANSWER_SRCS.includes(a.src === undefined ? null : a.src)) throw new Error('답 형식이 맞지 않아요');
+          if (a.pct !== null && a.pct !== undefined && !validPct(a.pct)) throw new Error('적용 숫자가 허용 범위(−50% ~ +50%)를 벗어나요');
+          let answer;
+          if (a.dir === 'none') answer = noAnswer();
+          else if (a.dir === 'same' || a.dir === 'unsure') answer = chooseDirection(a.dir, [], item);
+          else if (a.src === 'rule' || a.pct === null || a.pct === undefined) answer = chooseDirection(a.dir, caseOf(segId, item), item);
+          else answer = { dir: a.dir, pct: a.pct, src: a.src === 'case' ? 'case' : 'mine' };
+          state.answers[segId][item] = answer;
+        }
+      }
+
+      const mul = obj.multiples;
+      if (mul !== undefined) {
+        if (!isObj(mul)) throw new Error('배수 형식이 맞지 않아요');
+        for (const key of ['per', 'ev']) {
+          const v = mul[key];
+          if (v === null || v === undefined) {
+            state.multiples[key] = null;
+            state.multiples[key + 'Src'] = null;
+          } else if (Number.isFinite(v) && v > 0 && v <= 1000) {
+            state.multiples[key] = v;
+            const src = mul[key + 'Src'];
+            state.multiples[key + 'Src'] = state.kind === 'virtual' && src === 'example' && v === virtualCompany().exampleMultiples[key] ? 'example' : 'mine';
+          } else throw new Error('배수는 0보다 크고 1,000 이하여야 해요');
+        }
+      }
+
+      if (obj.memo !== undefined) {
+        if (typeof obj.memo !== 'string' || obj.memo.length > 5000) throw new Error('메모 형식이 맞지 않아요');
+        state.memo = obj.memo;
+      }
+      if (obj.memoSig !== undefined && obj.memoSig !== null) {
+        if (typeof obj.memoSig !== 'string' || obj.memoSig.length > 5000) throw new Error('메모 확인 정보가 맞지 않아요');
+        state.memoSig = obj.memoSig;
+      }
+      if (obj.next !== undefined) {
+        if (!Array.isArray(obj.next) || obj.next.length !== 2) throw new Error('다음 확인 숫자 형식이 맞지 않아요');
+        state.next = obj.next.map((x) => {
+          if (x === null) return null;
+          if (typeof x !== 'string' || x.length > 200) throw new Error('다음 확인 숫자 형식이 맞지 않아요');
+          return x;
+        });
+      }
+      if (isObj(obj.ui)) {
+        if (SCREENS.includes(obj.ui.screen)) state.ui.screen = obj.ui.screen;
+        if (typeof obj.ui.segment === 'string' && segIds.includes(obj.ui.segment)) state.ui.segment = obj.ui.segment;
+      }
+      return { ok: true, state, error: null };
+    } catch (err) {
+      return { ok: false, state: null, error: err && err.message ? err.message : '파일을 읽을 수 없어요' };
+    }
+  }
+
+  /** 내보내기용 JSON. 적용 숫자와 근거(applied)는 사람이 읽도록 함께 적고, 불러올 때는 다시 계산한다. */
+  function serialize(state, today) {
+    const built = companyOf(state);
+    const applied = {};
+    if (built.company) {
+      for (const seg of built.company.segments) {
+        applied[seg.id] = { name: seg.name };
+        for (const item of ITEMS) {
+          const a = getAnswer(state.answers, seg.id, item);
+          const d = describeAnswer(seg, item, a);
+          applied[seg.id][item] = { thought: d.thought, appliedPct: appliedPct(a), tag: TAGS[d.tag], basis: d.basis };
+        }
+      }
+    }
+    const out = {
+      format: FORMAT,
+      version: FORMAT_VERSION,
+      rules: state.rules || RULES_VERSION,
+      createdAt: state.createdAt,
+      updatedAt: today || state.updatedAt,
+      kind: state.kind,
+      input: state.kind === 'direct' ? state.input : null,
+      answers: state.answers,
+      applied,
+      multiples: state.multiples,
+      memo: state.memo,
+      memoSig: state.memoSig,
+      next: state.next,
+      ui: state.ui,
+    };
+    return JSON.stringify(out, null, 2);
+  }
+
+  function parseState(text) {
+    if (typeof text !== 'string' || !text.trim()) return { ok: false, state: null, error: '파일이 비어 있어요' };
+    if (text.length > MAX_IMPORT_CHARS) return { ok: false, state: null, error: '파일이 너무 커요' };
+    let obj;
+    try {
+      obj = JSON.parse(text);
+    } catch (err) {
+      return { ok: false, state: null, error: '파일을 읽을 수 없어요(JSON 형식이 아니에요)' };
+    }
+    return validateState(obj);
+  }
+
+  /** 불러오기: 형식이 맞으면 전체 교체, 손상 파일이면 기존 상태를 그대로 돌려준다. */
+  function applyImport(current, text) {
+    const parsed = parseState(text);
+    return parsed.ok ? { ok: true, state: parsed.state, error: null } : { ok: false, state: current, error: parsed.error };
+  }
+
+  // ───────────────────────── 분석·리포트(7장) ─────────────────────────
+
+  /** 메모를 쓴 뒤 가정이 바뀌었는지 알기 위한 서명. */
+  function assumptionSig(state, company) {
+    const c = company || companyOf(state).company;
+    if (!c) return 'no-company';
+    const applied = sortedSegments(c).map((s) => [s.id, s.sales, s.v, appliedPct(getAnswer(state.answers, s.id, 'price')), appliedPct(getAnswer(state.answers, s.id, 'volume'))]);
+    return JSON.stringify([state.kind, c.fixed, c.da, c.nonOp, c.tax, c.attrib, c.shares, c.netDebt, applied, state.multiples.per, state.multiples.ev]);
+  }
+
+  function nextSuggestions(company, answers, eff) {
+    const byEffect = new Map(eff.rows.map((r) => [r.segId + ':' + r.item, Math.abs(r.effect || 0)]));
+    const items = [];
+    sortedSegments(company).forEach((seg, rank) => {
+      for (const item of ITEMS) {
+        const a = getAnswer(answers, seg.id, item);
+        const status = answerStatus(a);
+        if (status === 'none') continue;
+        const label = `${seg.name} ${item === 'price' ? '판매가격' : '판매량'} 변화율`;
+        const note = status === 'applied' ? `내 가정 ${fmtPct(a.pct)}` : status === 'same' ? '내 가정 0%(비슷함)' : status === 'unsure' ? '판단 유보' : '방향만 정함';
+        items.push({ text: `${label} (${note})`, weight: byEffect.get(seg.id + ':' + item) || 0, rank, item });
+      }
+    });
+    items.sort((a, b) => b.weight - a.weight || a.rank - b.rank || (a.item === 'price' ? -1 : 1));
+    return [items[0] ? items[0].text : '', items[1] ? items[1].text : ''];
+  }
+
+  const CELL_TITLES = ['한 줄 결론', '이 회사는 어떻게 돈을 버나', '내가 세운 가정', '계산 경로', '다른 방법으로 본 값', '내가 틀린다면', '다음에 확인할 숫자 2개'];
+  const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
+
+  function valueLine(label, won, held, need) {
+    if (won !== null) return `${label} 기준 ${fmtNum(won)}원`;
+    if (held) return `${label} 기준 보류(${held})`;
+    return `${label} 기준 미정(${need || '배수를 정해 주세요'})`;
+  }
+
+  /** 화면·리포트·텍스트 복사가 함께 쓰는 분석 결과. */
+  function analyze(state) {
+    const built = companyOf(state);
+    const company = built.company;
+    if (!company) return { ok: false, built, company: null };
+    const answers = state.answers || {};
+    const mult = state.multiples || {};
+    const cur = compute(company, answers, mult);
+    const base = compute(company, {}, mult);
+    const eff = effects(company, answers, mult);
+    const be = breakEven(company, answers);
+    const segs = sortedSegments(company);
+    const total = sum(company.segments.map((s) => s.sales));
+    const sig = assumptionSig(state, company);
+    const memoStale = !!(state.memo && state.memo.trim() && state.memoSig !== sig);
+    const multiplesSet = mult.per > 0 && mult.ev > 0;
+
+    const assumptions = [];
+    const counts = { none: 0, same: 0, unsure: 0, pending: 0, applied: 0 };
+    for (const seg of segs) {
+      for (const item of ITEMS) {
+        const a = getAnswer(answers, seg.id, item);
+        const d = describeAnswer(seg, item, a);
+        counts[d.status] += 1;
+        assumptions.push({ segId: seg.id, segName: seg.name, item, itemLabel: ITEM_LABEL[item], ...d });
+      }
+    }
+    const suggestionsNext = nextSuggestions(company, answers, eff);
+    const next = [0, 1].map((i) => (typeof state.next[i] === 'string' ? state.next[i] : suggestionsNext[i]));
+    const nextAuto = [0, 1].map((i) => typeof state.next[i] !== 'string');
+
+    // ① 한 줄 결론
+    const c1 = [];
+    if (cur.held.all) c1.push(`계산 보류: ${cur.held.all}`);
+    else {
+      c1.push(`${valueLine('PER', cur.perWon, cur.held.per, cur.need.per)}, ${valueLine('EV/EBITDA', cur.evWon, cur.held.ev, cur.need.ev)}.`);
+      if (company.price) {
+        const vs = [];
+        if (cur.perWon !== null) vs.push(`PER 기준 ${fmtPct(((cur.perWon - company.price) / company.price) * 100)}`);
+        if (cur.evWon !== null) vs.push(`EV/EBITDA 기준 ${fmtPct(((cur.evWon - company.price) / company.price) * 100)}`);
+        if (vs.length) c1.push(`현재 주가 ${fmtNum(company.price)}원 대비 ${vs.join(', ')}.`);
+      }
+      c1.push('두 값을 평균하지 않아요. 투자 권유가 아닙니다.');
+    }
+    // ② 돈 버는 법
+    const c2 = segs.map((s) => `${s.name} ${fmtNum((s.sales / total) * 100, 1)}% (${fmtEok(s.sales)})`);
+    c2.push('매출 = 가격 × 판매량. 사업마다 가격과 판매량이 바뀌면 이익이 바뀌어요.');
+    c2.push(`사업 원형: ${company.archetype}(이번 버전은 한 가지로 고정)`);
+    // ③ 가정
+    const c3 = assumptions.map((a) => `${a.segName} ${a.itemLabel}: 내 생각 ${a.thought} / 적용 ${a.applied} [${TAGS[a.tag]}] / 근거 ${a.basis}`);
+    // ④ 계산 경로
+    const path = [
+      { label: '매출', base: fmtEok(base.sales), now: fmtEok(cur.sales) },
+      { label: '공헌이익', base: fmtEok(base.contrib), now: fmtEok(cur.contrib) },
+      { label: '영업이익', base: fmtEok(base.op), now: fmtEok(cur.op) },
+      { label: '순이익', base: base.ni === null ? '보류' : fmtEok(base.ni), now: cur.ni === null ? '보류' : fmtEok(cur.ni) },
+      { label: 'EPS', base: base.eps === null ? '보류' : fmtEps(base.eps), now: cur.eps === null ? '보류' : fmtEps(cur.eps) },
+      { label: '× PER', base: fmtMult(mult.per), now: fmtMult(mult.per) },
+      { label: '주당가치(PER)', base: base.perWon === null ? '보류·미정' : fmtNum(base.perWon) + '원', now: cur.perWon === null ? '보류·미정' : fmtNum(cur.perWon) + '원' },
+    ];
+    const c4 = path.map((p) => `${p.label}: 기준 ${p.base} → 예상 ${p.now}`);
+    // ⑤ 다른 방법
+    const c5 = [];
+    if (cur.perWon !== null && cur.evWon !== null) {
+      const diff = cur.evWon - cur.perWon;
+      c5.push(`EV/EBITDA 기준 ${fmtNum(cur.evWon)}원은 PER 기준 ${fmtNum(cur.perWon)}원보다 ${fmtNum(Math.abs(diff))}원${diff === 0 ? ' 차이로 같아요' : diff > 0 ? '(' + fmtPct((diff / cur.perWon) * 100, false) + ') 높아요' : '(' + fmtPct((-diff / cur.perWon) * 100, false) + ') 낮아요'}.`);
+      c5.push(`EV/EBITDA는 감가상각 전 이익(EBITDA ${fmtEok(cur.ebitda)}) × ${fmtMult(mult.ev)}에서 순차입금 ${fmtEok(company.netDebt)}을 빼서 봐요. 두 값은 평균하지 않아요.`);
+    } else if (multiplesSet || cur.held.per || cur.held.ev) {
+      c5.push(valueLine('EV/EBITDA', cur.evWon, cur.held.ev, cur.need.ev));
+      c5.push(valueLine('PER', cur.perWon, cur.held.per, cur.need.per));
+    }
+    // ⑥ 내가 틀린다면
+    const c6 = be.map((b) => b.text);
+    if (!be.length) c6.push('가격 상승이나 판매량 감소로 답한 사업이 없어 손익분기 문장이 없어요.');
+    c6.push(`모든 답이 ‘비슷함’이면: ${valueLine('PER', base.perWon, base.held.per, base.need.per)}, ${valueLine('EV/EBITDA', base.evWon, base.held.ev, base.need.ev)}.`);
+    // ⑦ 다음 확인 숫자
+    const c7 = next.map((t, i) => `${i + 1}. ${t || '(비어 있음)'}`);
+
+    const answered = counts.same + counts.unsure + counts.applied + counts.pending;
+    const filled = [
+      !cur.held.all && multiplesSet,
+      true,
+      answered > 0 && counts.pending === 0,
+      !cur.held.all,
+      multiplesSet && !cur.held.all,
+      !cur.held.all && multiplesSet,
+      !!(next[0] && next[0].trim() && next[1] && next[1].trim()),
+    ];
+    const cells = [c1, c2, c3, c4, c5, c6, c7].map((lines, i) => ({ no: i + 1, mark: CIRCLED[i], title: CELL_TITLES[i], lines, filled: filled[i] }));
+    const empty = cells.filter((c) => !c.filled).map((c) => c.mark);
+    return {
+      ok: true, built, company, cur, base, eff, be, segs, total, assumptions, counts, path,
+      next, nextAuto, nextSuggestions: suggestionsNext, sig, memoStale, multiplesSet,
+      cells, complete: empty.length === 0, empty,
+      footer: {
+        year: company.year === null ? '가상(연도 없음)' : String(company.year),
+        source: company.kind === 'virtual' ? TAGS.virtual : TAGS.input,
+        rules: state.rules || RULES_VERSION,
+        date: state.updatedAt || state.createdAt,
+      },
+    };
+  }
+
+  /** ‘텍스트로 복사’에 쓰는 글. */
+  function reportText(state) {
+    const a = analyze(state);
+    if (!a.ok) return '';
+    const lines = [`Finote 간단 모드 리포트 — ${a.company.name}`, a.complete ? '상태: 완성' : `상태: 빈 칸 ${a.empty.join(' ')}`, ''];
+    for (const cell of a.cells) {
+      lines.push(`${cell.mark} ${cell.title}${cell.filled ? '' : ' (빈 칸)'}`);
+      for (const line of cell.lines) lines.push('  ' + line);
+      lines.push('');
+    }
+    if (a.eff.rows.length) {
+      lines.push(`답별 효과(${a.eff.metric === 'per' ? 'PER 주당가치' : a.eff.metric === 'eps' ? 'EPS' : '영업이익'} 기준)`);
+      for (const r of a.eff.rows) lines.push(`  ${r.segName} ${ITEM_LABEL[r.item]} ${fmtPct(r.pct)}: ${effectText(r.effect, a.eff.metric)}`);
+      lines.push(`  합 ${effectText(a.eff.sum, a.eff.metric)} / 전체 변화 ${effectText(a.eff.total, a.eff.metric)}`);
+      if (a.eff.message) lines.push('  ' + a.eff.message);
+      lines.push('');
+    }
+    lines.push('메모');
+    lines.push(state.memo && state.memo.trim() ? state.memo.trim() : '(비어 있음)');
+    if (a.memoStale) lines.push('※ 메모를 쓴 뒤 가정이 바뀌었어요. 메모를 다시 확인하세요.');
+    lines.push('');
+    lines.push(`기준 연도: ${a.footer.year} · 자료 출처: ${a.footer.source} · 규칙 버전: ${a.footer.rules} · 작성일: ${a.footer.date}`);
+    return lines.join('\n');
+  }
+
+  function effectText(x, metric) {
+    if (x === null || x === undefined) return '보류';
+    if (metric === 'op') return (x > 0 ? '+' : '') + fmtEok(x);
+    if (metric === 'eps') return (x > 0 ? '+' : '') + fmtEps(x);
+    const won = roundWon(x);
+    return (won > 0 ? '+' : '') + fmtNum(won) + '원';
+  }
+
+  return {
+    RULES_VERSION, FORMAT, FORMAT_VERSION, STORAGE_KEY, EOK, ITEMS, PCT_MIN, PCT_MAX, STEP, MAX_CASES, MAX_SEGMENTS, SCREENS,
+    TAGS, ITEM_LABEL, DIR_LABEL, DIR_ORDER,
+    parseNum, parseList, fmtNum, fmtEok, fmtEps, fmtWon, fmtMult, fmtShares, fmtPct, fmtRatio, roundWon, median,
+    virtualCompany, emptyInput, emptySegment, buildCompany, sortedSegments, companyOf,
+    suggest, noAnswer, chooseDirection, pickCase, setMine, nudge, answerStatus, appliedPct, answerTag, getAnswer, describeAnswer,
+    compute, effects, breakEven, effectText,
+    newState, validateState, serialize, parseState, applyImport, assumptionSig, analyze, reportText,
+  };
+});
+</script>
+<script>
+/* Finote S1 간단 모드 화면. 계산은 model.js(window.FinoteSimple)에만 있다. */
+(function () {
+  'use strict';
+  const S = window.FinoteSimple;
+  const KEY = S.STORAGE_KEY;
+  const WORK = ['input', 'check', 'questions', 'multiples', 'results', 'report'];
+  const main = document.getElementById('main');
+  const live = document.getElementById('live');
+  const liveWrap = document.getElementById('live-wrap');
+  const stepsNav = document.getElementById('steps-nav');
+  const topActions = document.getElementById('top-actions');
+
+  let state = null;
+  const view = {
+    screen: 'start',
+    back: 'start',
+    msg: null,
+    open: {},
+    pctErr: {},
+    multErr: {},
+    showErrors: false,
+    storage: 'unknown',
+    storageNote: '',
+    copyFallback: '',
+  };
+
+  // ───────── 도움 함수 ─────────
+  const esc = (s) => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const tag = (key, text) => (key ? `<span class="tag tag-${key}">${esc(text || S.TAGS[key] || key)}</span>` : '');
+  const dataTag = (c) => (c.kind === 'virtual' ? 'virtual' : 'input');
+  function today() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+  function signed(x, fmt) {
+    if (x === null || x === undefined || !Number.isFinite(x)) return '–';
+    const cls = x > 1e-12 ? 'pos' : x < -1e-12 ? 'neg' : 'zero';
+    const text = fmt(x);
+    return `<span class="${cls}">${x > 1e-12 ? '+' : ''}${text}</span>`;
+  }
+  const wonDelta = (x) => signed(x === null ? null : S.roundWon(x), (v) => S.fmtNum(v) + '원');
+  const eokDelta = (x) => signed(x, S.fmtEok);
+
+  // ───────── 저장 ─────────
+  function persist() {
+    if (!state) return;
+    state.updatedAt = today();
+    try {
+      window.localStorage.setItem(KEY, S.serialize(state, state.updatedAt));
+      view.storage = 'ok';
+    } catch (err) {
+      view.storage = 'fail';
+    }
+  }
+  function loadSaved() {
+    let raw = null;
+    try {
+      raw = window.localStorage.getItem(KEY);
+    } catch (err) {
+      view.storage = 'fail';
+      return null;
+    }
+    if (!raw) return null;
+    const res = S.parseState(raw);
+    if (res.ok) {
+      view.storage = 'ok';
+      return res.state;
+    }
+    try {
+      window.localStorage.setItem(KEY + '-broken', raw);
+    } catch (err) { /* 보관 실패는 무시 */ }
+    view.storageNote = `이 브라우저에 저장된 내용을 읽지 못했어요(${res.error}). 원본은 따로 보관했어요.`;
+    return null;
+  }
+  function storageLine() {
+    if (view.storage === 'fail') return '<p class="notice">이 브라우저에 저장하지 못하고 있어요(개인 정보 보호 모드 등). 떠나기 전에 꼭 JSON으로 내보내 두세요.</p>';
+    return '';
+  }
+
+  // ───────── 이동 ─────────
+  function go(screen, opts) {
+    if (WORK.includes(screen) && !state) screen = 'start';
+    view.screen = screen;
+    if (state && WORK.includes(screen)) {
+      state.ui.screen = screen;
+      persist();
+    }
+    render(Object.assign({ focusTitle: true }, opts || {}));
+  }
+  function workScreen() {
+    if (!state) return 'start';
+    const a = S.analyze(state);
+    if (!a.ok) return 'input';
+    return WORK.includes(state.ui.screen) ? state.ui.screen : 'check';
+  }
+  function hasWork() {
+    if (!state) return false;
+    if (Object.keys(state.answers || {}).length || state.memo) return true;
+    if (state.kind === 'direct') return !!(state.input && (state.input.name || state.input.segments.some((s) => s.sales)));
+    return true;
+  }
+
+  // ───────── 머리·단계·실시간 값 ─────────
+  function renderTop() {
+    if (view.screen === 'expert') {
+      topActions.innerHTML = '';
+      return;
+    }
+    const parts = [];
+    if (view.screen !== 'data') parts.push('<button class="btn" id="top-data" data-act="open-data">저장·불러오기</button>');
+    if (view.screen !== 'start') parts.push('<button class="btn soft" id="top-home" data-act="home">처음 화면</button>');
+    topActions.innerHTML = parts.join('');
+  }
+  function renderSteps(a) {
+    if (!state || !WORK.includes(view.screen)) {
+      stepsNav.innerHTML = '';
+      return;
+    }
+    const valid = a && a.ok;
+    const companyScreen = state.kind === 'direct' && (!valid || view.screen === 'input') ? 'input' : 'check';
+    const steps = [['company', companyScreen, '기업'], ['questions', 'questions', '질문'], ['multiples', 'multiples', '배수'], ['results', 'results', '결과'], ['report', 'report', '리포트']];
+    const current = view.screen === 'input' || view.screen === 'check' ? 'company' : view.screen;
+    stepsNav.innerHTML = '<ol class="steps">' + steps.map(([key, screen, label], i) => {
+      const cur = key === current ? ' aria-current="step"' : '';
+      const dis = !valid && key !== 'company' ? ' disabled' : '';
+      return `<li><button id="step-${key}" data-act="step" data-screen="${screen}"${cur}${dis}><span class="sr">${i + 1}단계 </span>${label}</button></li>`;
+    }).join('') + '</ol>';
+  }
+  function liveValue(label, won, baseWon, held, need) {
+    if (won !== null) return `<span class="lv"><span>${label} 기준</span> <b>${S.fmtNum(won)}원</b>${baseWon !== null ? ` <small>${wonDelta(won - baseWon)}</small>` : ''}</span>`;
+    return `<span class="lv"><span>${label} 기준</span> <b>${held ? '보류' : '미정'}</b> <small>${esc(held || need)}</small></span>`;
+  }
+  function renderLive(a) {
+    const show = a && a.ok && ['questions', 'multiples', 'results'].includes(view.screen);
+    liveWrap.hidden = !show;
+    if (!show) {
+      live.innerHTML = '';
+      return;
+    }
+    const c = a.cur;
+    const b = a.base;
+    if (c.held.all) {
+      live.innerHTML = `<span class="lv"><b>계산 보류</b> <small>${esc(c.held.all)}</small></span>`;
+      return;
+    }
+    if (!a.multiplesSet && (c.need.per || c.need.ev)) {
+      live.innerHTML = `<span class="lv"><span>예상 EPS</span> <b>${c.eps === null ? '보류' : S.fmtEps(c.eps)}</b></span><span class="lv"><span>예상 EBITDA</span> <b>${S.fmtEok(c.ebitda)}</b></span><span class="need">배수를 정해 주세요</span>`;
+      return;
+    }
+    live.innerHTML = liveValue('PER', c.perWon, b.perWon, c.held.per, c.need.per) + liveValue('EV/EBITDA', c.evWon, b.evWon, c.held.ev, c.need.ev) + '<span class="note">두 값은 평균하지 않아요 · 옆 숫자는 답이 없을 때 대비</span>';
+  }
+
+  // ───────── 그리기 ─────────
+  function render(opts) {
+    opts = opts || {};
+    const active = document.activeElement;
+    const activeId = active && active.id ? active.id : null;
+    let sel = null;
+    if (activeId && typeof active.selectionStart === 'number') {
+      try {
+        sel = [active.selectionStart, active.selectionEnd];
+      } catch (err) { sel = null; }
+    }
+    const a = state ? S.analyze(state) : null;
+    renderTop();
+    renderSteps(a);
+    renderLive(a);
+    const msg = view.msg;
+    view.msg = null;
+    const flash = msg ? `<p class="notice ${msg.kind}" role="${msg.kind === 'bad' ? 'alert' : 'status'}">${esc(msg.text)}</p>` : '';
+    main.innerHTML = flash + screenHtml(a);
+    labelScrollers();
+    if (opts.focus && document.getElementById(opts.focus)) {
+      document.getElementById(opts.focus).focus();
+    } else if (opts.focusTitle) {
+      const h = main.querySelector('h1');
+      if (h) h.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    } else if (activeId) {
+      const el = document.getElementById(activeId);
+      if (el && el !== document.activeElement) {
+        el.focus({ preventScroll: true });
+        if (sel && el.setSelectionRange) {
+          try { el.setSelectionRange(sel[0], sel[1]); } catch (err) { /* 선택 복원 실패는 무시 */ }
+        }
+      }
+    }
+  }
+  /** 좁은 화면에서 옆으로 넘치는 표는 키보드로도 밀 수 있게 이름 붙은 영역으로 만든다. */
+  function labelScrollers() {
+    for (const wrap of main.querySelectorAll('.table-wrap')) {
+      const scrolls = wrap.scrollWidth > wrap.clientWidth + 1;
+      if (scrolls) {
+        let heading = wrap.previousElementSibling;
+        while (heading && !/^H[23]$/.test(heading.tagName)) heading = heading.previousElementSibling;
+        if (!heading) heading = wrap.closest('section') && wrap.closest('section').querySelector('h2');
+        wrap.setAttribute('tabindex', '0');
+        wrap.setAttribute('role', 'region');
+        wrap.setAttribute('aria-label', `${heading ? heading.textContent.trim() : '표'} (옆으로 밀어 보기)`);
+      } else {
+        wrap.removeAttribute('tabindex');
+        wrap.removeAttribute('role');
+        wrap.removeAttribute('aria-label');
+      }
+    }
+  }
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(labelScrollers, 150);
+  });
+  function screenHtml(a) {
+    switch (view.screen) {
+      case 'input': return screenInput();
+      case 'check': return a && a.ok ? screenCheck(a) : screenInput();
+      case 'questions': return a && a.ok ? screenQuestions(a) : screenInput();
+      case 'multiples': return a && a.ok ? screenMultiples(a) : screenInput();
+      case 'results': return a && a.ok ? screenResults(a) : screenInput();
+      case 'report': return a && a.ok ? screenReport(a) : screenInput();
+      case 'expert': return screenExpert();
+      case 'data': return screenData();
+      default: return screenStart();
+    }
+  }
+
+  // ───────── 1. 시작 ─────────
+  function screenStart() {
+    let resume = '';
+    if (state) {
+      const a = S.analyze(state);
+      const name = a.ok ? a.company.name : (state.input && state.input.name) || '직접 입력 중인 회사';
+      resume = `<div class="card resume"><h2>이어서 하기</h2><p>${esc(name)} · 마지막 저장 ${esc(state.updatedAt)}</p><button class="btn primary" id="act-resume" data-act="resume">이어서 하기</button></div>`;
+    }
+    const note = view.storageNote ? `<p class="notice">${esc(view.storageNote)}</p>` : '';
+    return `
+      <h1 tabindex="-1">가격과 판매량, 두 질문으로 회사 가치를 계산해 봐요</h1>
+      <p class="lede">사업마다 가격과 판매량이 어떻게 될지 답하면 예상 영업이익 → 순이익 → EPS → 주당가치를 계산하고 한 장 리포트로 정리해요. 모든 숫자에는 출처 꼬리표 ${tag('virtual')} ${tag('input')} ${tag('rule')} ${tag('mine')}가 붙어요.</p>
+      ${note}${storageLine()}${resume}
+      <div class="big-choices">
+        <button class="choice main" id="act-virtual" data-act="start-virtual"><b>가상 A사로 해 보기</b><span>식품·음료 두 사업. 숫자는 모두 가상이에요</span></button>
+        <button class="choice" id="act-direct" data-act="start-direct"><b>내 회사 직접 입력</b><span>사업보고서 숫자를 넣어요. 앱이 검증하지 않아요</span></button>
+        <button class="choice" id="act-load" data-act="open-data"><b>불러오기</b><span>내보낸 JSON 파일이나 글을 다시 불러와요</span></button>
+        <button class="choice" id="act-expert" data-act="open-expert"><b>전문가 모드</b><span>재무제표와 가정 직접 편집(준비 중)</span></button>
+      </div>
+      <p class="small muted">투자 권유가 아닙니다. 내용은 이 브라우저에만 자동 저장돼요. iPad Safari는 저장 내용을 지울 수 있으니 ‘저장·불러오기’에서 JSON으로 내보내 두세요.</p>`;
+  }
+
+  // ───────── 2-1. 직접 입력 ─────────
+  const PL_FIELDS = [
+    { key: 'cogs', label: '매출원가 합계', unit: '억 원' },
+    { key: 'sga', label: '판관비 합계', unit: '억 원', hint: '고정비로 써요(감가상각 포함)' },
+    { key: 'da', label: '감가상각비', unit: '억 원', hint: '유형·무형자산 상각비 합' },
+    { key: 'pretax', label: '법인세비용차감전순이익', unit: '억 원', neg: true },
+    { key: 'taxExpense', label: '법인세비용', unit: '억 원', neg: true },
+    { key: 'taxRate', label: '세율 직접 입력', unit: '%', hint: '비우면 법인세 ÷ 세전이익으로 계산해요' },
+    { key: 'controllingNI', label: '지배기업 소유주 순이익(선택)', unit: '억 원', neg: true, hint: '넣으면 귀속비율 = 지배 순이익 ÷ (세전이익 − 법인세)' },
+  ];
+  const SHARE_FIELDS = [
+    { key: 'issued', label: '보통주 발행주식수', unit: '주', mode: 'numeric' },
+    { key: 'treasury', label: '자기주식수', unit: '주', mode: 'numeric', hint: '없으면 비워 두세요(0)' },
+    { key: 'netDebt', label: '순차입금', unit: '억 원', neg: true, hint: '차입금 − 현금성자산. 순현금이면 음수(± 버튼)' },
+    { key: 'price', label: '현재 주가(선택)', unit: '원', mode: 'numeric' },
+  ];
+  const SEG_FIELDS = [
+    { prop: 'name', label: '사업 이름', text: true },
+    { prop: 'sales', label: '외부매출', unit: '억 원' },
+    { prop: 'v', label: '변동비율(선택)', unit: '%', hint: '비우면 매출원가 ÷ 매출(모든 사업 공통, 단순화)' },
+    { prop: 'casesPrice', label: '과거 가격 변화(선택)', unit: '%', text: true, hint: '전년 대비 %, 최대 5개, 쉼표로 구분. 예: 1.5, 4, -1' },
+    { prop: 'casesVolume', label: '과거 판매량 변화(선택)', unit: '%', text: true, hint: '전년 대비 %, 최대 5개. 예: -5, 1, -2' },
+  ];
+  function errKeyFor(field) {
+    if (!field.startsWith('seg:')) return field;
+    const [, sid, prop] = field.split(':');
+    const idx = state.input.segments.findIndex((s) => s.id === sid);
+    return `seg${idx}.${prop}`;
+  }
+  function inputField(id, field, label, value, opts, err) {
+    opts = opts || {};
+    const describe = [opts.hint ? id + '-hint' : '', id + '-err'].filter(Boolean).join(' ');
+    const mode = opts.text ? 'text' : opts.mode || 'decimal';
+    return `<div class="field${opts.wide ? ' wide' : ''}">
+      <label for="${id}">${esc(label)}</label>
+      <div class="input-row">
+        <input type="text" id="${id}" data-field="${esc(field)}" inputmode="${mode}" autocomplete="off" value="${esc(value)}"${err ? ' aria-invalid="true"' : ''} aria-describedby="${describe}">
+        ${opts.unit ? `<span class="unit">${esc(opts.unit)}</span>` : ''}
+        ${opts.neg ? `<button type="button" class="btn small" data-act="flip" data-target="${id}" aria-label="${esc(label)} 부호 바꾸기">±</button>` : ''}
+      </div>
+      ${opts.hint ? `<span class="hint" id="${id}-hint">${esc(opts.hint)}</span>` : ''}
+      <span class="err" id="${id}-err">${err ? esc(err) : ''}</span>
+    </div>`;
+  }
+  function screenInput() {
+    if (!state || state.kind !== 'direct') return screenStart();
+    const inp = state.input;
+    const built = S.buildCompany(inp);
+    const errs = view.showErrors ? built.errors : {};
+    const segs = inp.segments.map((seg, i) => {
+      const fields = SEG_FIELDS.map((f) => inputField(`f-seg-${seg.id}-${f.prop}`, `seg:${seg.id}:${f.prop}`, f.label, seg[f.prop], { unit: f.unit, hint: f.hint, text: f.text, wide: f.prop.startsWith('cases') }, errs[`seg${i}.${f.prop}`])).join('');
+      const remove = inp.segments.length > 1 ? `<button type="button" class="btn small ghost danger" id="seg-remove-${seg.id}" data-act="seg-remove" data-seg="${seg.id}">이 사업 지우기</button>` : '';
+      return `<div class="seg-box"><div class="row between"><h3>사업 ${i + 1}</h3>${remove}</div><div class="fields">${fields}</div></div>`;
+    }).join('');
+    const errCount = Object.keys(errs).length;
+    return `
+      <h1 tabindex="-1">내 회사 직접 입력</h1>
+      <p class="lede">사업보고서의 연간 숫자를 억 원 단위로 넣어 주세요. 넣은 숫자는 앱이 검증하지 않아 ${tag('input')}로 표시돼요. 계산으로 정한 값은 ${tag('rule')}, 직접 정한 값은 ${tag('mine')}예요.</p>
+      ${errCount ? `<p class="notice bad" role="alert">고칠 칸이 ${errCount}개 있어요. 빨간 안내를 확인해 주세요.${errs.segments ? ' ' + esc(errs.segments) : ''}</p>` : ''}
+      <section class="card" aria-labelledby="h-co"><h2 id="h-co">회사</h2><div class="fields">
+        ${inputField('f-name', 'name', '회사 이름', inp.name, { text: true }, errs.name)}
+        ${inputField('f-year', 'year', '기준 연도', inp.year, { mode: 'numeric', unit: '년', hint: '예: 2025' }, errs.year)}
+      </div></section>
+      <section class="card" aria-labelledby="h-seg"><h2 id="h-seg">사업(1~${S.MAX_SEGMENTS}개)</h2>
+        <p class="small muted">사업별 외부매출 합을 회사 매출로 봐요. 연결조정이 있으면 ‘기타’ 사업으로 넣어 주세요.</p>
+        ${segs}
+        ${inp.segments.length < S.MAX_SEGMENTS ? '<button type="button" class="btn" id="seg-add" data-act="seg-add">사업 추가</button>' : ''}
+      </section>
+      <section class="card" aria-labelledby="h-pl"><h2 id="h-pl">손익</h2><div class="fields">
+        ${PL_FIELDS.map((f) => inputField('f-' + f.key, f.key, f.label + (f.key === 'taxRate' && built.derived.taxNeeded ? ' (필요)' : ''), inp[f.key], f, errs[f.key])).join('')}
+      </div></section>
+      <section class="card" aria-labelledby="h-sh"><h2 id="h-sh">주식·부채·주가</h2><div class="fields">
+        ${SHARE_FIELDS.map((f) => inputField('f-' + f.key, f.key, f.label, inp[f.key], f, errs[f.key])).join('')}
+      </div></section>
+      <section class="card flat" aria-labelledby="h-dv"><h2 id="h-dv">앱이 계산한 값</h2><div id="derived">${derivedHtml(built)}</div></section>
+      <div class="row end"><button class="btn primary" id="to-check" data-act="to-check">기업 확인으로</button></div>`;
+  }
+  function derivedHtml(built) {
+    const d = built.derived || {};
+    const rows = [];
+    const add = (label, value, t) => rows.push(`<div><span>${esc(label)}</span><span class="num">${value} ${t || ''}</span></div>`);
+    add('변동비율 기본값(매출원가 ÷ 매출, 단순화)', Number.isFinite(d.vDefault) ? S.fmtNum(d.vDefault * 100, 2) + '%' : '–', tag('rule'));
+    add('영업이익(매출 − 매출원가 − 판관비)', Number.isFinite(d.opStatement) ? S.fmtEok(d.opStatement) : '–', tag('rule'));
+    add('영업외손익(세전이익 − 영업이익)', Number.isFinite(d.nonOp) ? S.fmtEok(d.nonOp) : '–', tag('rule'));
+    let tax = '–';
+    if (built.company && built.company.tax !== null) tax = S.fmtNum(built.company.tax * 100, 2) + '% ' + tag(built.company.tags.tax);
+    else if (d.taxNeeded) tax = '<b>세율 직접 입력 필요</b>';
+    else if (Number.isFinite(d.taxAuto)) tax = S.fmtNum(d.taxAuto * 100, 2) + '% ' + tag('rule');
+    add('법인세율', tax);
+    add('귀속비율', Number.isFinite(d.attrib) ? S.fmtNum(d.attrib * 100, 2) + '%' : '–', tag('rule'));
+    add('계산에 쓰는 주식 수(발행 − 자기주식)', Number.isFinite(d.shares) ? S.fmtShares(d.shares) : '–');
+    const warns = (built.warnings || []).map((w) => `<p class="notice">${esc(w)}</p>`).join('');
+    return `<div class="derived">${rows.join('')}</div>${warns}`;
+  }
+  function refreshInput() {
+    const built = S.buildCompany(state.input);
+    const box = document.getElementById('derived');
+    if (box) box.innerHTML = derivedHtml(built);
+    if (!view.showErrors) return;
+    for (const el of main.querySelectorAll('input[data-field]')) {
+      const err = built.errors[errKeyFor(el.dataset.field)];
+      const errEl = document.getElementById(el.id + '-err');
+      if (errEl) errEl.textContent = err || '';
+      if (err) el.setAttribute('aria-invalid', 'true');
+      else el.removeAttribute('aria-invalid');
+    }
+  }
+
+  // ───────── 2-2. 기업 확인 ─────────
+  function mixBar(a) {
+    const parts = a.segs.map((s, i) => {
+      const share = (s.sales / a.total) * 100;
+      return { s, i, share };
+    });
+    const label = parts.map((p) => `${p.s.name} ${S.fmtNum(p.share, 1)}%`).join(', ');
+    return `<div class="mix" role="img" aria-label="사업 비중: ${esc(label)}">${parts.map((p) => `<div class="c${p.i}" style="width:${p.share.toFixed(4)}%">${p.share >= 14 ? esc(p.s.name) : ''}</div>`).join('')}</div>
+      <ul class="legend">${parts.map((p) => `<li class="c${p.i}"><i aria-hidden="true"></i>${esc(p.s.name)} ${S.fmtNum(p.share, 1)}% · ${S.fmtEok(p.s.sales)}</li>`).join('')}</ul>`;
+  }
+  function screenCheck(a) {
+    const c = a.company;
+    const b = a.base;
+    const dt = tag(dataTag(c));
+    const segRows = a.segs.map((s) => `<tr><td>${esc(s.name)}</td><td class="r">${S.fmtEok(s.sales)} ${dt}</td><td class="r">${S.fmtNum(s.v * 100, 2)}% ${tag(s.vTag)}</td><td class="r">${S.fmtEok(s.sales * (1 - s.v))}</td></tr>`).join('');
+    const caseRows = a.segs.map((s) => `<tr><td>${esc(s.name)}</td><td>${s.cases.price.length ? s.cases.price.map((x) => S.fmtPct(x)).join(', ') : '없음'}</td><td>${s.cases.volume.length ? s.cases.volume.map((x) => S.fmtPct(x)).join(', ') : '없음'}</td></tr>`).join('');
+    const taxText = c.tax === null ? '미정(직접 입력 필요)' : `${S.fmtNum(c.tax * 100, 2)}% ${tag(c.kind === 'virtual' ? 'virtual' : c.tags.tax)}`;
+    const rows = [
+      ['고정비(감가상각 포함)', `${S.fmtEok(c.fixed)} ${dt}`],
+      ['감가상각비', `${S.fmtEok(c.da)} ${dt}`],
+      ['영업외손익', `${S.fmtEok(c.nonOp)} ${tag(c.kind === 'virtual' ? 'virtual' : 'rule')}`],
+      ['법인세율', taxText],
+      ['보통주 귀속비율', `${S.fmtNum(c.attrib * 100, 2)}% ${tag('rule')}`],
+      ['주식 수', `${S.fmtShares(c.shares)} ${dt}`],
+      ['순차입금', `${S.fmtEok(c.netDebt)} ${dt}`],
+    ];
+    if (c.kind === 'direct') rows.push(['현재 주가', c.price ? `${S.fmtNum(c.price)}원 ${dt}` : '넣지 않음']);
+    let opCheck = '';
+    if (c.kind === 'direct') {
+      const v = state.input.opCheck;
+      opCheck = `<section class="card" aria-labelledby="h-op"><h2 id="h-op">사업보고서의 영업이익과 같나요?</h2>
+        <p>계산한 기준 영업이익은 <b>${S.fmtEok(b.op)}</b>이에요.</p>
+        <div class="row" role="group" aria-labelledby="h-op">
+          <button class="btn" id="op-yes" data-act="opcheck" data-value="yes" aria-pressed="${v === 'yes'}">네, 같아요</button>
+          <button class="btn" id="op-no" data-act="opcheck" data-value="no" aria-pressed="${v === 'no'}">아니요, 달라요</button>
+        </div>
+        ${v === 'no' ? '<p class="notice">사업 매출 합과 매출원가·판관비 합계가 같은 기준(연결/별도, 같은 연도)인지, 연결조정을 ‘기타’ 사업으로 넣었는지 확인해 주세요. 사업별 변동비율을 바꿔도 차이가 생겨요.</p>' : ''}
+        ${a.built.warnings.map((w) => `<p class="notice">${esc(w)}</p>`).join('')}
+      </section>`;
+    }
+    return `
+      <h1 tabindex="-1">기업 확인: ${esc(c.name)}</h1>
+      <p class="lede">${c.kind === 'virtual' ? '연습용 가상 회사예요. 원형은 브랜드 소비재로 고정했어요.' : '넣은 숫자로 계산한 기준 실적이에요. 원형은 이번 버전에서 브랜드 소비재로 고정했어요.'} 아래 값이 질문에 답하기 전의 기준이에요.</p>
+      <section class="card" aria-labelledby="h-mix"><h2 id="h-mix">사업 비중</h2>${mixBar(a)}
+        <div class="kpis">
+          <div class="kpi"><span>기준 영업이익</span><b>${S.fmtEok(b.op)}</b></div>
+          <div class="kpi"><span>기준 순이익</span><b>${b.ni === null ? '보류' : S.fmtEok(b.ni)}</b></div>
+          <div class="kpi"><span>기준 EPS</span><b>${b.eps === null ? '보류' : S.fmtEps(b.eps)}</b></div>
+          <div class="kpi"><span>기준 EBITDA</span><b>${S.fmtEok(b.ebitda)}</b></div>
+        </div>
+        ${b.held.ni ? `<p class="notice">${esc(b.held.ni)}</p>` : ''}
+      </section>
+      ${opCheck}
+      <section class="card" aria-labelledby="h-in"><h2 id="h-in">계산에 쓰는 숫자</h2>
+        <div class="table-wrap"><table><thead><tr><th scope="col">사업</th><th scope="col" class="r">외부매출</th><th scope="col" class="r">변동비율</th><th scope="col" class="r">공헌이익</th></tr></thead><tbody>${segRows}</tbody></table></div>
+        <div class="table-wrap" style="margin-top:12px"><table><tbody>${rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td class="r">${v}</td></tr>`).join('')}</tbody></table></div>
+        <h3 style="margin-top:14px">과거 전년 대비 변화 사례 ${tag(c.kind === 'virtual' ? 'virtual' : 'input')}</h3>
+        <div class="table-wrap"><table><thead><tr><th scope="col">사업</th><th scope="col">가격</th><th scope="col">판매량</th></tr></thead><tbody>${caseRows}</tbody></table></div>
+      </section>
+      <div class="row end">
+        ${c.kind === 'direct' ? '<button class="btn" id="edit-input" data-act="step" data-screen="input">입력 고치기</button>' : ''}
+        <button class="btn primary" id="to-questions" data-act="step" data-screen="questions">질문 시작</button>
+      </div>`;
+  }
+
+  // ───────── 3. 질문 ─────────
+  function currentSegment(a) {
+    return a.segs.find((s) => s.id === state.ui.segment) || a.segs[0];
+  }
+  function answered(seg) {
+    return S.ITEMS.filter((item) => S.answerStatus(S.getAnswer(state.answers, seg.id, item)) !== 'none').length;
+  }
+  function screenQuestions(a) {
+    const seg = currentSegment(a);
+    const idx = a.segs.indexOf(seg);
+    const tabs = a.segs.map((s) => `<li><button id="segtab-${s.id}" data-act="seg" data-seg="${s.id}" aria-current="${s.id === seg.id}">${esc(s.name)}<small>${answered(s)}/2</small></button></li>`).join('');
+    const price = S.getAnswer(state.answers, seg.id, 'price');
+    const q2 = price.dir === 'up' ? '가격이 올라도 지금만큼 팔릴까요?' : '판매량은 어떻게 될까요?';
+    const prev = idx > 0 ? `<button class="btn" id="seg-prev" data-act="seg" data-seg="${a.segs[idx - 1].id}">← ${esc(a.segs[idx - 1].name)}</button>` : '';
+    const next = idx < a.segs.length - 1
+      ? `<button class="btn primary" id="seg-next" data-act="seg" data-seg="${a.segs[idx + 1].id}" data-focus="title">다음 사업: ${esc(a.segs[idx + 1].name)} →</button>`
+      : '<button class="btn primary" id="to-multiples" data-act="step" data-screen="multiples">배수 정하기 →</button>';
+    return `
+      <h1 tabindex="-1">질문: 사업별 가격과 판매량</h1>
+      <p class="lede">매출 = 가격 × 판매량. 매출이 큰 사업부터 물어요. 다른 사업으로 바로 건너뛰어도 돼요. 답하지 않은 질문은 기준 실적을 유지(0%)해요.</p>
+      <nav aria-label="사업 고르기"><ul class="seg-tabs">${tabs}</ul></nav>
+      <section class="card" aria-labelledby="h-seg-q">
+        <h2 id="h-seg-q" tabindex="-1">${esc(seg.name)} <span class="muted small">매출 ${S.fmtEok(seg.sales)} · ${S.fmtNum((seg.sales / a.total) * 100, 1)}% · 변동비율 ${S.fmtNum(seg.v * 100, 2)}%</span></h2>
+        ${question(seg, 'price', 'Q1', '같은 제품을 팔 때 회사가 실제로 받는 가격이 어떻게 될까요?')}
+        ${question(seg, 'volume', 'Q2', q2)}
+      </section>
+      <div class="row between">${prev || '<span></span>'}${next}</div>`;
+  }
+  function question(seg, item, qn, text) {
+    const answer = S.getAnswer(state.answers, seg.id, item);
+    const name = `q-${seg.id}-${item}`;
+    const opts = S.DIR_ORDER.map((dir) => {
+      const id = `${name}-${dir}`;
+      return `<label class="opt" for="${id}"><input type="radio" id="${id}" name="${name}" value="${dir}" data-seg="${seg.id}" data-item="${item}"${answer.dir === dir ? ' checked' : ''}>${esc(S.DIR_LABEL[item][dir])}</label>`;
+    }).join('');
+    return `<fieldset class="q"><legend><span class="qn">${qn}</span>${esc(text)}</legend><div class="opts">${opts}</div>${answerPanel(seg, item, answer)}</fieldset>`;
+  }
+  function stepperHtml(seg, item, answer) {
+    const key = `${seg.id}-${item}`;
+    const label = `${seg.name} ${S.ITEM_LABEL[item]} 변화율`;
+    const err = view.pctErr[key];
+    return `<div class="stepper">
+        <button type="button" class="btn small" id="nudge-dn-${key}" data-act="nudge" data-seg="${seg.id}" data-item="${item}" data-delta="-0.5" aria-label="${esc(label)} 0.5%p 내리기">−0.5%p</button>
+        <div class="input-row"><input type="text" id="pct-${key}" inputmode="decimal" autocomplete="off" value="${Number.isFinite(answer.pct) ? esc(String(answer.pct)) : ''}" data-pct="${key}" data-seg="${seg.id}" data-item="${item}" aria-label="${esc(label)} 직접 입력(%)"${err ? ` aria-invalid="true" aria-describedby="pct-err-${key}"` : ''}><span class="unit">%</span>
+        <button type="button" class="btn small" data-act="flip" data-target="pct-${key}" aria-label="${esc(label)} 부호 바꾸기">±</button></div>
+        <button type="button" class="btn small" id="nudge-up-${key}" data-act="nudge" data-seg="${seg.id}" data-item="${item}" data-delta="0.5" aria-label="${esc(label)} 0.5%p 올리기">+0.5%p</button>
+        <button type="button" class="btn small primary" id="set-${key}" data-act="set-pct" data-seg="${seg.id}" data-item="${item}">적용</button>
+      </div>
+      ${err ? `<p class="err small" id="pct-err-${key}" role="alert">${esc(err)}</p>` : ''}
+      <p class="small muted">허용 범위 −50% ~ +50%(임시). 직접 정한 값은 ${tag('mine')}예요.</p>`;
+  }
+  function casesList(cases, matched) {
+    if (!cases.length) return '<p class="small muted">입력된 과거 사례가 없어요.</p>';
+    const hit = new Set(matched);
+    return `<ul class="case-list">${cases.map((x) => `<li class="${hit.has(x) ? 'hit' : ''}">${S.fmtPct(x)}${hit.has(x) ? '<span class="sr">(이번 방향에 해당)</span>' : ''}</li>`).join('')}</ul>`;
+  }
+  function answerPanel(seg, item, answer) {
+    const status = S.answerStatus(answer);
+    const key = `${seg.id}-${item}`;
+    const cases = seg.cases[item];
+    const clear = `<button type="button" class="btn small ghost" id="clear-${key}" data-act="clear" data-seg="${seg.id}" data-item="${item}">답 지우기</button>`;
+    if (status === 'none') return '<p class="small muted" style="margin-top:10px">아직 답하지 않았어요. 이대로 두면 기준 실적을 유지(0%)하고 리포트에 ‘기준 실적 유지(미응답)’로 표시해요.</p>';
+    if (status === 'same') return `<div class="applied" aria-live="polite"><div class="row between"><span class="value">0%</span>${tag('rule')}</div><p class="small">비슷함은 0%로 계산해요.</p>${clear}</div>`;
+    if (status === 'unsure') return `<div class="applied" aria-live="polite"><p><b>판단 유보</b> ${tag('rule')}</p><p class="small">계산에는 0%로 두고, 리포트에 ‘판단 유보’로 따로 표시해요.</p>${clear}</div>`;
+    const sug = S.suggest(cases, answer.dir, item);
+    if (status === 'pending') {
+      const picks = sug.status === 'pick'
+        ? `<div class="row" style="margin-top:8px">${sug.matched.map((x, i) => `<button type="button" class="btn small" id="pick-${key}-${i}" data-act="pick" data-seg="${seg.id}" data-item="${item}" data-value="${x}">${S.fmtPct(x)} 고르기</button>`).join('')}</div>`
+        : '';
+      return `<div class="applied" aria-live="polite">
+        <p><b>숫자를 정해 주세요.</b> 정하기 전에는 계산에 반영하지 않아요(0%).</p>
+        <p class="small">${esc(sug.text)}</p>${picks}
+        ${stepperHtml(seg, item, answer)}
+        <div class="row">${sug.status === 'none' ? `<button type="button" class="btn small" id="unsure-${key}" data-act="unsure" data-seg="${seg.id}" data-item="${item}">판단 유보로 두기</button>` : ''}${clear}</div>
+      </div>`;
+    }
+    const dirSign = answer.dir === 'up' ? 1 : -1;
+    const wrongSign = answer.pct * dirSign < 0;
+    let basis;
+    if (answer.src === 'rule') basis = sug.text;
+    else if (answer.src === 'case') basis = `과거 사례 ${S.fmtPct(answer.pct)}를 골랐어요.`;
+    else basis = sug.status === 'auto' ? `직접 정한 값이에요. 앱 규칙 제안은 ${S.fmtPct(sug.value)}였어요.` : '직접 정한 값이에요.';
+    const open = !!view.open[key];
+    return `<div class="applied" aria-live="polite">
+      <div class="row between"><span>계산에 적용 <span class="value ${answer.pct > 0 ? 'up' : answer.pct < 0 ? 'down' : ''}">${S.fmtPct(answer.pct)}</span></span>${tag(S.answerTag(answer))}</div>
+      <p class="small">${esc(basis)}</p>
+      ${wrongSign ? '<p class="notice">고른 방향과 부호가 반대예요. 의도한 값인지 확인해 주세요.</p>' : ''}
+      <div class="row">
+        <details class="why"><summary>근거 보기</summary>${casesList(cases, sug.matched)}<p class="small muted">${sug.status === 'auto' ? '같은 방향 사례 3건 이상 → 중앙값을 적용해요. 반대 방향 값은 쓰지 않아요.' : '같은 방향 사례가 3건 미만이면 자동으로 넣지 않아요.'}</p></details>
+        <button type="button" class="btn small" id="change-${key}" data-act="toggle" data-key="${key}" aria-expanded="${open}">바꾸기</button>
+        ${answer.src !== 'rule' && sug.status === 'auto' ? `<button type="button" class="btn small ghost" id="rule-${key}" data-act="rule" data-seg="${seg.id}" data-item="${item}">앱 규칙 값으로 되돌리기</button>` : ''}
+        ${clear}
+      </div>
+      ${open ? stepperHtml(seg, item, answer) : ''}
+    </div>`;
+  }
+
+  // ───────── 4. 배수 ─────────
+  function screenMultiples(a) {
+    const c = a.company;
+    const m = state.multiples;
+    const virtual = c.kind === 'virtual';
+    const card = (key, title, formula, valueLine) => {
+      const v = m[key];
+      const src = m[key + 'Src'];
+      const err = view.multErr[key];
+      return `<section class="card" aria-labelledby="h-m-${key}">
+        <h2 id="h-m-${key}">${title}</h2>
+        <p class="small muted">${formula}</p>
+        <div class="row between"><span class="value" style="font-size:1.75rem;font-weight:800">${v ? S.fmtMult(v) : '미정'}</span>${src === 'example' ? tag('example', '예시 · 가상') : src === 'mine' ? tag('mine') : ''}</div>
+        <div class="stepper">
+          <button type="button" class="btn small" id="mult-dn-${key}" data-act="mult-nudge" data-key="${key}" data-delta="-0.5" aria-label="${title} 0.5배 내리기">−0.5배</button>
+          <div class="input-row"><input type="text" id="mult-${key}" inputmode="decimal" autocomplete="off" value="${v ? esc(String(v)) : ''}" data-mult="${key}" aria-label="${title} 배수 직접 입력"${err ? ` aria-invalid="true" aria-describedby="mult-err-${key}"` : ''}><span class="unit">배</span></div>
+          <button type="button" class="btn small" id="mult-up-${key}" data-act="mult-nudge" data-key="${key}" data-delta="0.5" aria-label="${title} 0.5배 올리기">+0.5배</button>
+          <button type="button" class="btn small primary" id="mult-set-${key}" data-act="mult-set" data-key="${key}">적용</button>
+        </div>
+        ${err ? `<p class="err small" id="mult-err-${key}" role="alert">${esc(err)}</p>` : ''}
+        <p style="margin-top:10px">${valueLine}</p>
+      </section>`;
+    };
+    const cur = a.cur;
+    const perLine = cur.perWon !== null ? `예상 EPS ${S.fmtEps(cur.eps)} × ${S.fmtMult(m.per)} = <b>${S.fmtNum(cur.perWon)}원</b>` : esc(cur.held.per || cur.need.per || '');
+    const evLine = cur.evWon !== null ? `(예상 EBITDA ${S.fmtEok(cur.ebitda)} × ${S.fmtMult(m.ev)} − 순차입금 ${S.fmtEok(c.netDebt)}) ÷ ${S.fmtShares(c.shares)} = <b>${S.fmtNum(cur.evWon)}원</b>` : esc(cur.held.ev || cur.need.ev || '');
+    const changed = virtual && (m.per !== c.exampleMultiples.per || m.ev !== c.exampleMultiples.ev);
+    return `
+      <h1 tabindex="-1">배수 정하기</h1>
+      <p class="lede">${virtual
+        ? `PER 15배, EV/EBITDA 8배는 계산 연습용 ${tag('example', '예시 · 가상')}예요. ±0.5배 버튼이나 직접 입력으로 바꿀 수 있고, 바꾼 값은 ${tag('mine')}예요.`
+        : `직접 입력한 회사에는 배수 기본값이 없어요. 업종 평균이라며 제시하는 숫자도 넣지 않았어요. 정한 배수는 ${tag('mine')}예요. 정하기 전에는 예상 EPS·EBITDA까지만 보여 줘요.`}</p>
+      <div class="grid2">
+        ${card('per', 'PER', 'PER 가치 = 예상 EPS × PER', perLine)}
+        ${card('ev', 'EV/EBITDA', 'EV/EBITDA 가치 = (예상 EBITDA × 배수 − 순차입금) ÷ 주식 수', evLine)}
+      </div>
+      <div class="row between">
+        ${changed ? '<button class="btn ghost" id="mult-reset" data-act="mult-reset">예시 배수로 되돌리기</button>' : '<span></span>'}
+        <button class="btn primary" id="to-results" data-act="step" data-screen="results">결과 보기 →</button>
+      </div>`;
+  }
+
+  // ───────── 5. 결과 ─────────
+  function vcard(label, won, baseWon, held, need) {
+    if (won === null) return `<div class="vcard held"><span>${label} 기준</span><b class="value">${held ? '보류' : '미정'}</b><span class="delta">${esc(held || need)}</span></div>`;
+    let delta = '';
+    if (baseWon !== null) {
+      const d = won - baseWon;
+      delta = `${wonDelta(d)} ${signed((d / baseWon) * 100, (v) => S.fmtNum(v, 1, 1) + '%')} <span class="cap">답이 없을 때 ${S.fmtNum(baseWon)}원 대비</span>`;
+    }
+    return `<div class="vcard"><span>${label} 기준 주당가치</span><b class="value">${S.fmtNum(won)}원</b><span class="delta">${delta}</span></div>`;
+  }
+  function screenResults(a) {
+    const c = a.company;
+    const cur = a.cur;
+    const base = a.base;
+    const m = state.multiples;
+    const dt = tag(dataTag(c));
+    const row = (label, b, n, d, t) => `<tr><th scope="row">${label} ${t || ''}</th><td class="r">${b}</td><td class="r">${n}</td><td class="r">${d || ''}</td></tr>`;
+    const varCost = (r) => r.segs.reduce((s, x) => s + x.varCost, 0);
+    const held = (x, f) => (x === null ? '보류' : f(x));
+    const pathRows = [
+      row('매출', S.fmtEok(base.sales), S.fmtEok(cur.sales), eokDelta(cur.sales - base.sales)),
+      row('변동비', S.fmtEok(varCost(base)), S.fmtEok(varCost(cur)), eokDelta(varCost(cur) - varCost(base))),
+      row('공헌이익', S.fmtEok(base.contrib), S.fmtEok(cur.contrib), eokDelta(cur.contrib - base.contrib)),
+      row('고정비', S.fmtEok(c.fixed), S.fmtEok(c.fixed), '', dt),
+      row('<b>영업이익</b>', S.fmtEok(base.op), `<b>${S.fmtEok(cur.op)}</b>`, eokDelta(cur.op - base.op)),
+      row('영업외손익', S.fmtEok(c.nonOp), S.fmtEok(c.nonOp), '', tag(c.kind === 'virtual' ? 'virtual' : 'rule')),
+      row('법인세율', c.tax === null ? '미정' : S.fmtNum(c.tax * 100, 2) + '%', c.tax === null ? '미정' : S.fmtNum(c.tax * 100, 2) + '%', '', tag(c.kind === 'virtual' ? 'virtual' : c.tags.tax || 'rule')),
+      row('귀속비율', S.fmtNum(c.attrib * 100, 2) + '%', S.fmtNum(c.attrib * 100, 2) + '%', '', tag('rule')),
+      row('<b>순이익</b>', held(base.ni, S.fmtEok), `<b>${held(cur.ni, S.fmtEok)}</b>`, cur.ni !== null && base.ni !== null ? eokDelta(cur.ni - base.ni) : ''),
+      row('주식 수', S.fmtShares(c.shares), S.fmtShares(c.shares), '', dt),
+      row('<b>EPS</b>', held(base.eps, S.fmtEps), `<b>${held(cur.eps, S.fmtEps)}</b>`, cur.eps !== null && base.eps !== null ? signed(cur.eps - base.eps, S.fmtEps) : ''),
+      row('× PER', S.fmtMult(m.per), S.fmtMult(m.per), '', m.per ? tag(m.perSrc === 'example' ? 'example' : 'mine', m.perSrc === 'example' ? '예시 · 가상' : '') : ''),
+      row('<b>PER 주당가치</b>', base.perWon === null ? '–' : S.fmtNum(base.perWon) + '원', `<b>${cur.perWon === null ? esc(cur.held.per || cur.need.per) : S.fmtNum(cur.perWon) + '원'}</b>`, cur.perWon !== null && base.perWon !== null ? wonDelta(cur.perWon - base.perWon) : ''),
+    ].join('');
+    const evRows = [
+      row('감가상각비', S.fmtEok(c.da), S.fmtEok(c.da), '', dt),
+      row('<b>EBITDA</b>', S.fmtEok(base.ebitda), `<b>${S.fmtEok(cur.ebitda)}</b>`, eokDelta(cur.ebitda - base.ebitda)),
+      row('× EV/EBITDA', S.fmtMult(m.ev), S.fmtMult(m.ev), '', m.ev ? tag(m.evSrc === 'example' ? 'example' : 'mine', m.evSrc === 'example' ? '예시 · 가상' : '') : ''),
+      row('− 순차입금', S.fmtEok(c.netDebt), S.fmtEok(c.netDebt), '', dt),
+      row('주주 몫', base.equity === null ? '–' : S.fmtEok(base.equity), cur.equity === null ? '–' : S.fmtEok(cur.equity), cur.equity !== null && base.equity !== null ? eokDelta(cur.equity - base.equity) : ''),
+      row('<b>EV/EBITDA 주당가치</b>', base.evWon === null ? '–' : S.fmtNum(base.evWon) + '원', `<b>${cur.evWon === null ? esc(cur.held.ev || cur.need.ev) : S.fmtNum(cur.evWon) + '원'}</b>`, cur.evWon !== null && base.evWon !== null ? wonDelta(cur.evWon - base.evWon) : ''),
+    ].join('');
+    const segRows = cur.segs.map((s) => `<tr role="row"><th scope="row" role="rowheader">${esc(s.name)}</th><td role="cell" class="r" data-label="가격">${S.fmtPct(s.p * 100)}</td><td role="cell" class="r" data-label="판매량">${S.fmtPct(s.q * 100)}</td><td role="cell" class="r" data-label="매출">${S.fmtEok(s.baseSales)} → ${S.fmtEok(s.sales)}</td><td role="cell" class="r" data-label="공헌이익">${S.fmtEok(s.baseContrib)} → ${S.fmtEok(s.contrib)}</td></tr>`).join('');
+    const eff = a.eff;
+    const metricLabel = eff.metric === 'per' ? 'PER 주당가치' : eff.metric === 'eps' ? 'EPS' : '영업이익';
+    const effRows = eff.rows.map((r) => `<tr><th scope="row">${esc(r.segName)} ${S.ITEM_LABEL[r.item]} ${S.fmtPct(r.pct)}</th><td class="r">${effHtml(r.effect, eff.metric)}</td></tr>`).join('');
+    const effTable = eff.rows.length
+      ? `<div class="table-wrap"><table><thead><tr><th scope="col">답(그 답만 0%로 되돌렸을 때와 비교)</th><th scope="col" class="r">효과(${metricLabel})</th></tr></thead><tbody>${effRows}
+          <tr class="total"><th scope="row">효과의 합</th><td class="r">${effHtml(eff.sum, eff.metric)}</td></tr>
+          <tr><th scope="row">전체 변화(답이 없을 때 대비)</th><td class="r">${effHtml(eff.total, eff.metric)}</td></tr></tbody></table></div>
+          ${eff.message ? `<p class="notice info">${esc(eff.message)}</p>` : ''}`
+      : '<p class="muted">0%가 아닌 숫자를 적용한 답이 아직 없어요.</p>';
+    const be = a.be.length ? `<ul class="plain">${a.be.map((b) => `<li>${esc(b.text)}</li>`).join('')}</ul>` : '<p class="muted">가격 상승이나 판매량 감소로 답한 사업이 없어 손익분기 문장이 없어요.</p>';
+    return `
+      <h1 tabindex="-1">결과</h1>
+      <div class="values">${vcard('PER', cur.perWon, base.perWon, cur.held.per, cur.need.per)}${vcard('EV/EBITDA', cur.evWon, base.evWon, cur.held.ev, cur.need.ev)}</div>
+      <p class="small muted">두 방법의 값을 평균하지 않아요. 계산 중간값은 반올림하지 않고 마지막 주당가치만 원 단위로 반올림해요. 투자 권유가 아닙니다.</p>
+      <section class="card" aria-labelledby="h-path"><h2 id="h-path">계산 경로</h2>
+        <div class="table-wrap"><table><thead><tr><th scope="col">항목</th><th scope="col" class="r">기준</th><th scope="col" class="r">예상</th><th scope="col" class="r">변화</th></tr></thead><tbody>${pathRows}</tbody></table></div>
+        <h3 style="margin-top:16px">EV/EBITDA 경로</h3>
+        <div class="table-wrap"><table><thead><tr><th scope="col">항목</th><th scope="col" class="r">기준</th><th scope="col" class="r">예상</th><th scope="col" class="r">변화</th></tr></thead><tbody>${evRows}</tbody></table></div>
+      </section>
+      <section class="card" aria-labelledby="h-segs"><h2 id="h-segs">사업별 변화</h2>
+        <div class="table-wrap"><table class="stack" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">사업</th><th scope="col" class="r" role="columnheader">가격</th><th scope="col" class="r" role="columnheader">판매량</th><th scope="col" class="r" role="columnheader">매출</th><th scope="col" class="r" role="columnheader">공헌이익</th></tr></thead><tbody role="rowgroup">${segRows}</tbody></table></div>
+        <p class="small muted">매출′ = 매출 × (1 + 가격 변화) × (1 + 판매량 변화), 변동비′ = 매출 × 변동비율 × (1 + 판매량 변화). 고정비는 그대로 둬요.</p>
+      </section>
+      <div class="grid2">
+        <section class="card" aria-labelledby="h-eff"><h2 id="h-eff">답별 효과</h2>${effTable}</section>
+        <section class="card" aria-labelledby="h-be"><h2 id="h-be">손익분기 문장</h2>${be}</section>
+      </div>
+      <div class="row end"><button class="btn primary" id="to-report" data-act="step" data-screen="report">한 장 리포트 →</button></div>`;
+  }
+  function effHtml(x, metric) {
+    if (x === null || x === undefined) return '보류';
+    const text = S.effectText(x, metric);
+    const cls = text.startsWith('+') ? 'pos' : text.startsWith('−') ? 'neg' : '';
+    return `<span class="${cls}">${esc(text)}</span>`;
+  }
+
+  // ───────── 6. 리포트 ─────────
+  const EMPTY_HINT = {
+    1: '배수를 정하면 채워져요.',
+    3: '질문에 답해 주세요. 방향만 고른 답은 숫자를 정해야 채워져요.',
+    4: '계산을 보류해서 비어 있어요.',
+    5: '두 배수를 모두 정하면 채워져요.',
+    6: '두 배수를 모두 정하면 채워져요.',
+    7: '두 칸을 모두 채워 주세요.',
+  };
+  function cellBody(a, cell) {
+    if (cell.no === 2) return `${mixBar(a)}<p style="margin-top:8px">${esc(cell.lines[cell.lines.length - 2])}</p><p class="small muted">${esc(cell.lines[cell.lines.length - 1])}</p>`;
+    if (cell.no === 3) {
+      return `<div class="table-wrap"><table class="stack" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">답</th><th scope="col" role="columnheader">내 생각</th><th scope="col" class="r" role="columnheader">적용 숫자</th><th scope="col" role="columnheader">근거</th></tr></thead><tbody role="rowgroup">${a.assumptions.map((x) => `<tr role="row"><th scope="row" role="rowheader">${esc(x.segName)} ${x.itemLabel}</th><td role="cell" data-label="내 생각">${esc(x.thought)}</td><td role="cell" class="r" data-label="적용 숫자">${esc(x.applied)} ${tag(x.tag)}</td><td role="cell" class="small" data-label="근거">${esc(x.basis)}</td></tr>`).join('')}</tbody></table></div>`;
+    }
+    if (cell.no === 4) {
+      return `<div class="table-wrap"><table><thead><tr><th scope="col">단계</th><th scope="col" class="r">기준</th><th scope="col" class="r">예상</th></tr></thead><tbody>${a.path.map((p) => `<tr><th scope="row">${esc(p.label)}</th><td class="r">${esc(p.base)}</td><td class="r">${esc(p.now)}</td></tr>`).join('')}</tbody></table></div>`;
+    }
+    if (cell.no === 6) return `<ul class="plain">${cell.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`;
+    if (cell.no === 7) {
+      return [0, 1].map((i) => `<div class="field" style="margin-bottom:10px">
+        <label for="next-${i}">${i + 1}번 숫자</label>
+        <textarea id="next-${i}" class="short" rows="2" maxlength="200" data-next="${i}" aria-describedby="next-${i}-hint">${esc(a.next[i])}</textarea>
+        <span class="hint" id="next-${i}-hint">${a.nextAuto[i] ? `${tag('auto', '자동 채움')} 답한 항목에서 가져왔어요. 고쳐 써도 돼요.` : `직접 고친 내용이에요. <button type="button" class="btn small ghost" id="next-auto-${i}" data-act="next-auto" data-i="${i}">자동으로 다시 채우기</button>`}</span>
+      </div>`).join('');
+    }
+    return cell.lines.map((l) => `<p>${esc(l)}</p>`).join('');
+  }
+  function reportStatus(a) {
+    return a.complete ? '<span class="status done">완성 · 7칸이 모두 찼어요</span>' : `<span class="status todo">빈 칸 ${a.empty.length}개: ${a.empty.join(' ')}</span>`;
+  }
+  function screenReport(a) {
+    const cells = a.cells.map((cell) => `<section class="cell${cell.filled ? '' : ' empty'}${cell.no === 3 || cell.no === 4 ? ' span2' : ''}" id="cell-${cell.no}" aria-labelledby="h-cell-${cell.no}">
+        <h2 id="h-cell-${cell.no}"><span class="mk" aria-hidden="true">${cell.mark}</span><span class="sr">${cell.no}번 칸</span>${esc(cell.title)}</h2>
+        ${cell.filled ? '' : `<p class="empty-label" id="empty-${cell.no}">빈 칸 · ${esc(EMPTY_HINT[cell.no] || '')}</p>`}
+        ${cellBody(a, cell)}
+      </section>`).join('');
+    const f = a.footer;
+    return `
+      <h1 tabindex="-1">한 장 리포트: ${esc(a.company.name)}</h1>
+      <p id="report-status" role="status">${reportStatus(a)}</p>
+      <div class="cells">${cells}</div>
+      <section class="card" aria-labelledby="h-memo"><h2 id="h-memo">메모(판단 이유)</h2>
+        <label class="sr" for="memo">메모</label>
+        <textarea id="memo" placeholder="왜 이렇게 답했는지, 무엇이 틀릴 수 있는지 적어 두세요.">${esc(state.memo)}</textarea>
+        <div id="memo-stale">${a.memoStale ? '<p class="notice" role="status">메모를 쓴 뒤 가정이 바뀌었어요. 메모를 다시 확인하세요. <button type="button" class="btn small" id="memo-ok" data-act="memo-ok">확인했어요</button></p>' : ''}</div>
+      </section>
+      <div class="row no-print">
+        <button class="btn primary" id="copy-text" data-act="copy-text">텍스트로 복사</button>
+        <button class="btn" id="report-export" data-act="open-data">JSON 내보내기</button>
+      </div>
+      ${view.copyFallback ? `<div class="field" style="margin-top:10px"><label for="copy-fallback">복사할 글</label><textarea id="copy-fallback" readonly>${esc(view.copyFallback)}</textarea></div>` : ''}
+      <p class="foot">기준 연도: ${esc(f.year)} · 자료 출처: ${esc(f.source)} · 규칙 버전: ${esc(f.rules)} · 작성일: ${esc(f.date)} · 투자 권유가 아닙니다.</p>`;
+  }
+  function refreshReport() {
+    const a = S.analyze(state);
+    if (!a.ok) return;
+    const st = document.getElementById('report-status');
+    if (st) st.innerHTML = reportStatus(a);
+    const cell = document.getElementById('cell-7');
+    if (cell) {
+      const filled = a.cells[6].filled;
+      cell.classList.toggle('empty', !filled);
+      const label = document.getElementById('empty-7');
+      if (filled && label) label.remove();
+      if (!filled && !label) cell.querySelector('h2').insertAdjacentHTML('afterend', `<p class="empty-label" id="empty-7">빈 칸 · ${EMPTY_HINT[7]}</p>`);
+    }
+    const stale = document.getElementById('memo-stale');
+    if (stale && !a.memoStale) stale.innerHTML = '';
+  }
+
+  // ───────── 7. 전문가 모드 ─────────
+  function screenExpert() {
+    return `
+      <h1 tabindex="-1">전문가 모드</h1>
+      <div class="card"><p>전문가 모드는 준비 중이에요. 앞으로 이곳에서 재무제표와 가정을 직접 편집할 수 있어요.</p>
+      <button class="btn primary" id="expert-back" data-act="expert-back">간단 모드로 돌아가기</button></div>`;
+  }
+
+  // ───────── 저장·불러오기 ─────────
+  function screenData() {
+    const text = state ? S.serialize(state, today()) : '';
+    const status = view.storage === 'ok' ? '<p class="notice ok">이 브라우저에 자동 저장하고 있어요(이 화면 전용 저장 공간).</p>' : storageLine();
+    return `
+      <h1 tabindex="-1">저장·불러오기</h1>
+      <p class="lede">iPad Safari는 브라우저 저장 내용을 지울 수 있어요. 중요한 내용은 JSON으로 내보내 ‘파일’ 앱 등에 보관하세요. 불러오면 형식을 확인한 뒤 지금 내용을 모두 바꿔요. 손상된 파일은 거부하고 지금 상태를 그대로 둬요.</p>
+      ${status}
+      <section class="card" aria-labelledby="h-ex"><h2 id="h-ex">내보내기</h2>
+        ${state ? `<p class="small">기업 입력값, 답, 적용 숫자와 근거, 배수, 메모, 다음 확인 숫자, 규칙 버전, 작성일이 들어가요.</p>
+        <div class="row"><button class="btn primary" id="download" data-act="download">JSON 파일로 저장</button><button class="btn" id="copy-json" data-act="copy-json">JSON 글 복사</button></div>
+        <details class="why"><summary>내보낼 내용 보기</summary><label class="sr" for="export-text">내보낼 JSON</label><textarea id="export-text" readonly style="min-height:200px">${esc(text)}</textarea></details>` : '<p class="muted">아직 내보낼 내용이 없어요.</p>'}
+      </section>
+      <section class="card" aria-labelledby="h-im"><h2 id="h-im">불러오기</h2>
+        <div class="field"><label for="import-file">JSON 파일 고르기</label><input type="file" id="import-file" accept=".json,application/json,text/plain"></div>
+        <div class="field" style="margin-top:12px"><label for="import-text">또는 JSON 글 붙여 넣기</label><textarea id="import-text" placeholder='{"format":"finote-simple", …}'></textarea></div>
+        <div class="row" style="margin-top:10px"><button class="btn" id="import-go" data-act="import-text">붙여 넣은 글 불러오기</button></div>
+      </section>
+      ${view.copyFallback ? `<div class="field"><label for="copy-fallback">복사할 글</label><textarea id="copy-fallback" readonly>${esc(view.copyFallback)}</textarea></div>` : ''}
+      <div class="row"><button class="btn" id="data-back" data-act="data-back">돌아가기</button></div>`;
+  }
+  function doImport(text) {
+    if (state && hasWork() && !window.confirm('불러오면 지금 내용이 모두 바뀌어요. 계속할까요?')) return;
+    const res = S.applyImport(state, text);
+    if (!res.ok) {
+      view.msg = { kind: 'bad', text: `불러오지 못했어요: ${res.error}. 지금 상태는 그대로예요.` };
+      render({ focus: 'import-go' });
+      return;
+    }
+    state = res.state;
+    view.open = {};
+    view.pctErr = {};
+    view.multErr = {};
+    view.showErrors = false;
+    view.copyFallback = '';
+    persist();
+    view.msg = { kind: 'ok', text: '불러왔어요. 저장된 화면에서 이어서 볼 수 있어요.' };
+    go(workScreen());
+  }
+  function download() {
+    const text = S.serialize(state, today());
+    const name = `Finote-simple-${today()}.json`;
+    try {
+      const blob = new Blob([text], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      view.msg = { kind: 'ok', text: `${name} 파일을 저장했어요. iPad에서는 ‘파일’ 앱의 다운로드 폴더를 확인하세요. 저장이 안 되면 ‘JSON 글 복사’를 쓰세요.` };
+    } catch (err) {
+      view.msg = { kind: 'bad', text: '파일로 저장하지 못했어요. ‘JSON 글 복사’를 써 주세요.' };
+    }
+    render({ focus: 'download' });
+  }
+  function copyText(text, label, focusId) {
+    const done = (ok) => {
+      view.copyFallback = ok ? '' : text;
+      view.msg = ok ? { kind: 'ok', text: `${label}을(를) 복사했어요.` } : { kind: 'bad', text: '자동으로 복사하지 못했어요. 아래 글을 길게 눌러 직접 복사해 주세요.' };
+      render({ focus: ok ? focusId : 'copy-fallback' });
+    };
+    const fallback = () => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { ta.setSelectionRange(0, text.length); } catch (err) { /* 무시 */ }
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      ta.remove();
+      done(ok);
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(() => done(true), fallback);
+    else fallback();
+  }
+
+  // ───────── 상태 바꾸기 ─────────
+  function setAnswer(segId, item, answer) {
+    state.answers[segId] = state.answers[segId] || {};
+    state.answers[segId][item] = answer;
+    delete view.pctErr[`${segId}-${item}`];
+    persist();
+  }
+  function segById(segId) {
+    const a = S.analyze(state);
+    return a.ok ? a.company.segments.find((s) => s.id === segId) : null;
+  }
+  function confirmReplace() {
+    return !state || !hasWork() || window.confirm('지금 내용 대신 새로 시작할까요? 내보내지 않은 지금 내용은 사라져요.');
+  }
+  function setMultiple(key, value) {
+    if (!Number.isFinite(value) || value <= 0 || value > 1000) {
+      view.multErr[key] = '배수는 0보다 크고 1,000 이하로 넣어 주세요.';
+      return false;
+    }
+    delete view.multErr[key];
+    const c = S.analyze(state).company;
+    const example = c && c.exampleMultiples ? c.exampleMultiples[key] : null;
+    state.multiples[key] = value;
+    state.multiples[key + 'Src'] = example !== null && value === example ? 'example' : 'mine';
+    persist();
+    return true;
+  }
+
+  const actions = {
+    'start-virtual'() {
+      if (!confirmReplace()) return;
+      state = S.newState('virtual', today());
+      view.open = {};
+      go('check');
+    },
+    'start-direct'() {
+      if (!confirmReplace()) return;
+      state = S.newState('direct', today());
+      view.showErrors = false;
+      go('input');
+    },
+    resume() { go(workScreen()); },
+    home() { go('start'); },
+    'open-data'() {
+      if (view.screen !== 'data') view.back = view.screen;
+      view.copyFallback = '';
+      go('data');
+    },
+    'data-back'() { go(view.back && view.back !== 'data' ? view.back : state ? workScreen() : 'start'); },
+    'open-expert'() {
+      view.back = view.screen;
+      go('expert');
+    },
+    'expert-back'() { go(view.back && view.back !== 'expert' ? view.back : state ? workScreen() : 'start'); },
+    step(el) {
+      const screen = el.dataset.screen;
+      if (screen !== 'input' && state.kind === 'direct' && !S.analyze(state).ok) return actions['to-check']();
+      if (screen === 'questions' && !state.ui.segment) state.ui.segment = S.analyze(state).segs[0].id;
+      go(screen);
+    },
+    'to-check'() {
+      const built = S.buildCompany(state.input);
+      if (Object.keys(built.errors).length) {
+        view.showErrors = true;
+        view.screen = 'input';
+        render();
+        const first = main.querySelector('input[aria-invalid="true"]');
+        if (first) first.focus();
+        else main.querySelector('.notice.bad').scrollIntoView();
+        return;
+      }
+      view.showErrors = false;
+      go('check');
+    },
+    flip(el) {
+      const input = document.getElementById(el.dataset.target);
+      if (!input) return;
+      const v = input.value.trim();
+      input.value = /^[-−]/.test(v) ? v.replace(/^[-−]\s*/, '') : '-' + v;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+    },
+    'seg-add'() {
+      const seg = S.emptySegment(state.input.segments);
+      state.input.segments.push(seg);
+      persist();
+      render({ focus: `f-seg-${seg.id}-name` });
+    },
+    'seg-remove'(el) {
+      const id = el.dataset.seg;
+      const seg = state.input.segments.find((s) => s.id === id);
+      if (seg && (seg.name || seg.sales) && !window.confirm(`‘${seg.name || '이름 없는 사업'}’을(를) 지울까요? 이 사업의 답도 함께 지워져요.`)) return;
+      state.input.segments = state.input.segments.filter((s) => s.id !== id);
+      delete state.answers[id];
+      if (state.ui.segment === id) state.ui.segment = null;
+      persist();
+      render({ focus: 'seg-add' });
+    },
+    opcheck(el) {
+      state.input.opCheck = el.dataset.value;
+      persist();
+      render();
+    },
+    seg(el) {
+      state.ui.segment = el.dataset.seg;
+      persist();
+      render({ focus: el.dataset.focus === 'title' ? 'h-seg-q' : `segtab-${el.dataset.seg}` });
+      if (el.dataset.focus === 'title') window.scrollTo(0, 0);
+    },
+    nudge(el) {
+      const { seg, item } = el.dataset;
+      const key = `${seg}-${item}`;
+      const input = document.getElementById(`pct-${key}`);
+      let answer = S.getAnswer(state.answers, seg, item);
+      const typed = input ? S.parseNum(input.value) : null;
+      if (typed !== null && Number.isFinite(typed) && typed !== answer.pct && S.setMine(answer, typed)) answer = S.setMine(answer, typed);
+      view.open[key] = true;
+      setAnswer(seg, item, S.nudge(answer, Number(el.dataset.delta)));
+      render();
+    },
+    'set-pct'(el) { applyPct(el.dataset.seg, el.dataset.item); },
+    pick(el) {
+      const { seg, item } = el.dataset;
+      setAnswer(seg, item, S.pickCase(S.getAnswer(state.answers, seg, item), Number(el.dataset.value)));
+      render({ focus: `change-${seg}-${item}` });
+    },
+    toggle(el) {
+      view.open[el.dataset.key] = !view.open[el.dataset.key];
+      render();
+    },
+    rule(el) {
+      const { seg, item } = el.dataset;
+      const s = segById(seg);
+      const a = S.getAnswer(state.answers, seg, item);
+      setAnswer(seg, item, S.chooseDirection(a.dir, s ? s.cases[item] : [], item));
+      view.open[`${seg}-${item}`] = false;
+      render({ focus: `change-${seg}-${item}` });
+    },
+    unsure(el) {
+      const { seg, item } = el.dataset;
+      setAnswer(seg, item, S.chooseDirection('unsure', [], item));
+      render({ focus: `q-${seg}-${item}-unsure` });
+    },
+    clear(el) {
+      const { seg, item } = el.dataset;
+      setAnswer(seg, item, S.noAnswer());
+      view.open[`${seg}-${item}`] = false;
+      render({ focus: `q-${seg}-${item}-down` });
+    },
+    'mult-nudge'(el) {
+      const key = el.dataset.key;
+      const input = document.getElementById(`mult-${key}`);
+      const typed = input ? S.parseNum(input.value) : null;
+      const base = Number.isFinite(typed) && typed > 0 ? typed : state.multiples[key] || 0;
+      const next = Math.max(0.5, Math.round((base + Number(el.dataset.delta)) * 1e6) / 1e6);
+      setMultiple(key, next);
+      render();
+    },
+    'mult-set'(el) { applyMultiple(el.dataset.key); },
+    'mult-reset'() {
+      const c = S.analyze(state).company;
+      state.multiples = { per: c.exampleMultiples.per, ev: c.exampleMultiples.ev, perSrc: 'example', evSrc: 'example' };
+      view.multErr = {};
+      persist();
+      render({ focus: 'to-results' });
+    },
+    'memo-ok'() {
+      state.memoSig = S.assumptionSig(state);
+      persist();
+      render({ focus: 'memo' });
+    },
+    'next-auto'(el) {
+      state.next[Number(el.dataset.i)] = null;
+      persist();
+      render({ focus: `next-${el.dataset.i}` });
+    },
+    'copy-text'() { copyText(S.reportText(state), '리포트 글', 'copy-text'); },
+    'copy-json'() { copyText(S.serialize(state, today()), 'JSON 글', 'copy-json'); },
+    download() { download(); },
+    'import-text'() {
+      const ta = document.getElementById('import-text');
+      doImport(ta ? ta.value : '');
+    },
+  };
+
+  function applyPct(seg, item) {
+    const key = `${seg}-${item}`;
+    const input = document.getElementById(`pct-${key}`);
+    const value = input ? S.parseNum(input.value) : null;
+    const next = Number.isFinite(value) ? S.setMine(S.getAnswer(state.answers, seg, item), value) : null;
+    if (!next) {
+      view.pctErr[key] = '−50 ~ 50 사이의 숫자로 넣어 주세요.';
+      render({ focus: `pct-${key}` });
+      return;
+    }
+    setAnswer(seg, item, next);
+    view.open[key] = true;
+    render({ focus: `set-${key}` });
+  }
+  function applyMultiple(key) {
+    const input = document.getElementById(`mult-${key}`);
+    const value = input ? S.parseNum(input.value) : null;
+    setMultiple(key, value === null ? NaN : value);
+    render({ focus: view.multErr[key] ? `mult-${key}` : `mult-set-${key}` });
+  }
+
+  // ───────── 이벤트 ─────────
+  document.addEventListener('click', (event) => {
+    const el = event.target.closest('[data-act]');
+    if (!el || el.disabled) return;
+    const fn = actions[el.dataset.act];
+    if (fn) {
+      event.preventDefault();
+      fn(el);
+    }
+  });
+  main.addEventListener('change', (event) => {
+    const el = event.target;
+    if (el.type === 'radio' && el.name.startsWith('q-')) {
+      const { seg, item } = el.dataset;
+      const s = segById(seg);
+      setAnswer(seg, item, S.chooseDirection(el.value, s ? s.cases[item] : [], item));
+      view.open[`${seg}-${item}`] = false;
+      render();
+      return;
+    }
+    if (el.id === 'import-file' && el.files && el.files[0]) {
+      const file = el.files[0];
+      if (file.size > 1000000) {
+        view.msg = { kind: 'bad', text: '불러오지 못했어요: 파일이 너무 커요. 지금 상태는 그대로예요.' };
+        render({ focus: 'import-file' });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => doImport(String(reader.result || ''));
+      reader.onerror = () => {
+        view.msg = { kind: 'bad', text: '파일을 읽지 못했어요. 지금 상태는 그대로예요.' };
+        render({ focus: 'import-file' });
+      };
+      reader.readAsText(file);
+    }
+  });
+  main.addEventListener('input', (event) => {
+    const el = event.target;
+    if (el.dataset.field && state && state.input) {
+      const f = el.dataset.field;
+      if (f.startsWith('seg:')) {
+        const [, sid, prop] = f.split(':');
+        const seg = state.input.segments.find((s) => s.id === sid);
+        if (seg) seg[prop] = el.value;
+      } else {
+        state.input[f] = el.value;
+      }
+      persist();
+      refreshInput();
+      return;
+    }
+    if (el.dataset.next !== undefined && state) {
+      state.next[Number(el.dataset.next)] = el.value;
+      persist();
+      refreshReport();
+      return;
+    }
+    if (el.id === 'memo' && state) {
+      state.memo = el.value;
+      state.memoSig = S.assumptionSig(state);
+      persist();
+      refreshReport();
+    }
+  });
+  main.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    const el = event.target;
+    if (el.dataset && el.dataset.pct) {
+      event.preventDefault();
+      applyPct(el.dataset.seg, el.dataset.item);
+    } else if (el.dataset && el.dataset.mult) {
+      event.preventDefault();
+      applyMultiple(el.dataset.mult);
+    } else if (el.dataset && el.dataset.field) {
+      event.preventDefault();
+      actions['to-check']();
+    }
+  });
+
+  // ───────── 시작 ─────────
+  state = loadSaved();
+  view.screen = state ? workScreen() : 'start';
+  render();
+})();
+</script>
+</body>
+</html>
