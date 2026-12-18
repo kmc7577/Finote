@@ -147,6 +147,8 @@ function forecastHeadline(c,override=null){
 // are allowed when a scenario legitimately fails the method's economic validity gate.
 function projectionQuestionAvailable(p,method,key){
  if(!p||key==='net'&&Number.isFinite(p.r?.netGrowth))return false;
+ // Ask about dividends only when a disclosed dividend record gives the user something to judge against.
+ if(key==='payout'&&!p.model?.config?.dividendRecord)return false;
  const P=FinoteProjection, fields={per:{net:'eps'},peg:{net:'growth'},rim:{net:'epsList',payout:'dpsList'},
   nav:{net:'parts',payout:'parts'},fcfe:{net:'flows',investment:'flows'},ddm:{net:'dividends',payout:'dividends'},dcf:{investment:'flows'},'reverse-dcf':{investment:'flows'},pbr:{net:'book',payout:'book'}};
  const field=fields[method]?.[key];if(!field)return false;
@@ -179,6 +181,7 @@ function projectionQuestion(host,c,key,onChange){
   const group=J.E('div',null,'forecast-question');group.setAttribute('role','group');group.setAttribute('aria-label',prompt);
   for(const [i,k] of ['less','same','more','unsure'].entries()){
    const t=k==='unsure'?'잘 모르겠어요'+(key==='payout'&&Number.isFinite(p.base.annualParentDividend)&&(Number.isFinite(p.base.knownCommonDps)||example)?' · 배당 금액 유지':key==='payout'&&example&&p.base.automatic?' · 35% 가정':!example?' · 기본 가정':' · 숫자는 아직 적용하지 않음'):
+    key==='payout'&&x.config.cashBasis?['연 배당 금액 20% 줄어요','연 배당 금액 그대로','연 배당 금액 20% 늘어요'][i]:
     (example?'가정':'전망')+' '+format(options[i],key)+(example?'':k==='less'?' · 덜':k==='more'?' · 더':key==='payout'?' · 배당 비중 유지':' · 기본');
    const b=J.button(t+(opt===k?' ✓':''),'btn '+(opt===k?'primary':'soft'));b.dataset.forecastChoice=k;b.setAttribute('aria-pressed',String(opt===k));
    b.onclick=()=>{const remain=FinoteViewportPosition.capture(b,host);const next=storeForecastAnswer(c,key,{choice:k});
@@ -243,6 +246,11 @@ function enrichProjection(c,h,b,a,opts){
  }
  let shares=old?.total??(old?.common?old.common+(old.preferred||0):null);
  let explanation='';
+ // A same-date disclosed outstanding count beats one implied from rounded EPS.
+ if(!shares&&Number.isSafeInteger(facts.shares)&&facts.shares>0){
+  shares=facts.shares;
+  explanation=facts.periodEnd+' 공시 유통 주식 수'+(facts.sharePreferred>0?'(보통주 '+facts.shareCommon.toLocaleString('ko-KR')+'주 + 우선주 '+facts.sharePreferred.toLocaleString('ko-KR')+'주, 한 주당 같은 몫 가정)':'')+'가 유지된다고 봤어요.';
+ }
  if(!shares&&Number.isSafeInteger(facts.weightedCommon)&&facts.weightedCommon>0){
   shares=facts.weightedCommon;
   explanation='공시 평균 보통주 수가 기말에도 유지된다고 가정했어요.';
@@ -260,10 +268,12 @@ function enrichProjection(c,h,b,a,opts){
  }
  if(shares&&Number.isSafeInteger(shares)&&shares>0){
   if(ttm&&old?.asOf!==h.end&&opts.units?.choice!=='manual')explanation+=' 전기 주식 수를 최근 분기까지 유지한다고 봤어요.';
-  const equity=ttm?latest.equity?.equityParent:money(facts.parentEquity);
+  // IFRS: equity attributable to owners of the parent = total equity − non-controlling interests (same statement).
+  const parentFromTotal=ok(facts.equity)&&ok(facts.nci)&&facts.nci>=0&&facts.equity-facts.nci>0?money(facts.equity-facts.nci):null;
+  const equity=ttm?latest.equity?.equityParent:ok(facts.parentEquity)?money(facts.parentEquity):parentFromTotal;
   if(ok(equity)&&(!old||old.asOf!==h.end||opts.units?.choice==='manual')){
    b.book={type:'proxy',total:shares,parent:equity*unit,asOf:h.end,bps:equity*unit/shares,
-    source:ttm?'최근 분기 지배주주 자본':'사업보고서 지배주주 자본',url:ttm?FinoteLatest.link(latest.rcept):facts.url};
+    source:ttm?'최근 분기 지배주주 자본':ok(facts.parentEquity)?'사업보고서 지배주주 자본':'사업보고서 자본총계 − 비지배지분',url:ttm?FinoteLatest.link(latest.rcept):facts.url};
   }
   b.units=shares;
   b.shareNote=explanation||(b.singleClass?'공시의 기말 유통 보통주 수를 유지했어요.':'모든 종류의 주식이 한 주당 같은 경제적 몫을 가진다고 놓고, 공식 기말 전체 유통 주식 수로 나눴어요.');

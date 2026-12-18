@@ -33,11 +33,16 @@ const FinoteValuationMath=(()=>{
  function discounted(c,z,mode){
   if(!adequate(z.flows))return no('기간 순서대로 1~15년 예상 값을 넣어 주세요. 0인 해도 직접 적어 주세요.');
   if(!rates(z.r,z.g))return no(rateReason);
-  const r=z.r/100,g=z.g/100,n=z.flows.length,last=z.flows.at(-1);
+  const r=z.r/100,g=z.g/100,n=z.flows.length;
+  // After the forecast years, growth g needs reinvestment of g/return; with return on new capital equal
+  // to the discount rate the steady cash flow is earnings × (1 − g/r). At g = 0 nothing is reinvested,
+  // so the growth-year investment in the last forecast year is not carried forever.
+  const steady=Number.isFinite(z.steady)?z.steady*(1-(r>0?g/r:0)):null;
+  const last=steady??z.flows.at(-1);
   if(last<=0)return no('마지막 해에 지속 가능한 양의 현금흐름이 없어서 영구가치를 계산하지 않아요.');
   const t=timeline(n,z.periods);if(!t)return no(mismatch);
   const pv=discYear(z.flows,r,t), terminal=perpetuity(last,r,g)/(1+r)**t.at(-1), value=pv+terminal;
-  return {pv,terminal,value,n};
+  return {pv,terminal,value,n,terminalBase:last};
  }
  function ffoComponents(q={}){
   if(q.sameBasis!==true||!stock(q.shares)||![q.net,q.dep,q.gain,q.adjust].every(cap)||q.dep<0)

@@ -53,6 +53,10 @@ const work=()=>{
     if(!rate)pairs.add(c.code+'/'+x.id);
     cnt(counts,x.state);
     check(x.ready===Number.isFinite(result.value)&&x.value===result.value,'preview mismatch '+x.id,c);
+    // An unconfirmed debt total is never filled with a point inside the range unless both ends agree within 5%.
+    if(v.init.debtMax!=null&&v.data.debt!=null)check(!!v.init.debtAssumed&&v.init.debtAssumed.spread<=.05&&v.data.debt===v.init.debtMax,'debt range filled '+x.id,c);
+    if(x.id==='pffo')check(!!p?.base.reit||x.state==='적용 불가'||!p&&/리츠|REIT/i.test(c.name),'non-REIT P/FFO state',c);
+    check(['추천','사용 가능','비추천','자료 부족','적용 불가'].includes(x.state)&&!!x.reason,'state/reason missing '+x.id,c);
     check(x.ready===['추천','사용 가능','비추천'].includes(x.state),'status mismatch '+x.id,c);
     check(x.reason&&!/입력 확인|출발점이 없어요|undefined|NaN/.test(x.reason)&&table.includes(esc(x.reason)),'missing reason '+x.id,c);
     if(x.id==='sotp'){
@@ -153,8 +157,13 @@ const work=()=>{
    report.forecasts++;
    check(Q.valid(dt)&&m.at==='result'&&!m.pending,'choice failed to reach result '+choice,c);
    const expectedSources=m0.focus==='hold'?['unverified']:['defer','skip'].includes(choice)?[choice]:
-    choice==='0'?['same']:choice==='unsure'?['trend','single','missing']:['history','single','missing'];
+    choice==='0'?['same']:choice==='unsure'?['trend','single','missing']:['history','base','single','missing'];
    check(m.sales.choice===choice&&expectedSources.includes(m.sales.source),'choice/proof mismatch '+choice,c);
+   // Own record first: the market reference class is used only when fewer than 4 same-direction years exist.
+   if(['history','base'].includes(m.sales.source)){
+    const own=m.sales.points.filter(p=>p.rate*Number(choice)>0).length;
+    check(m.sales.source==='history'?own>=4:own<4&&m.sales.count>=4&&Math.sign(m.sales.rate)===Math.sign(Number(choice)),'reference class rule '+choice,c);
+   }
    cnt(report.proof,m.sales.source);
    if(m.sales.rate===null){check(x?.sales===null,'missing data fabricated a forecast',c);continue;}
    if(m.focus==='net'){

@@ -111,6 +111,8 @@ const FinoteValuationLab=(()=>{
    const out={};
    for(const [k,{input,type}] of inputs)out[k]=type==='num'?M.readNum(input.value):type==='list'?M.readList(input.value):type==='parts'?M.readParts(input.value):input.checked;
    if(mode!=='가상 예시'&&meta.periods?.length&&['flows','epsList','dividends'].some(k=>Object.hasOwn(auditable,k)))out.periods=meta.periods;
+   // The steady earnings belong to the seeded forecast; once the user rewrites the flows they own the tail too.
+   if(mode!=='가상 예시'&&Number.isFinite(meta.steady)&&['dcf','fcfe'].includes(kind)&&!touched.has('flows'))out.steady=meta.steady;
    return out;
   }
   const basis=el('div',null,'val-mini-basis');basis.setAttribute('aria-live','polite');
@@ -202,7 +204,7 @@ const FinoteValuationLab=(()=>{
      else inputPane.append(el('p',inputs.get('multiple')?.input.value?'저장한 배수 또는 가상 예시만 확인할 수 있어요.':'같은 기준의 비교 배수가 없어 이 회사의 기본 계산은 보류해요.','valuation-caption'));
     }
     if(item.field==='debt'&&meta.debtMax!=null){
-     inputPane.append(el('p',meta.debtMin>0?'공시에서 확인한 차입금은 '+num(meta.debtMin)+'억 원이에요. 그 밖의 미분류 부채는 절반을 넣은 비교 가정이에요.':'총차입금이 확인되지 않아 가능한 시나리오의 중간값을 적용했어요. 직접 확인한 차입금으로 바꿀 수 있어요.','valuation-caption'));
+     inputPane.append(el('p',(meta.debtMin>0?'공시에서 확인한 차입금은 '+num(meta.debtMin)+'억 원이에요. ':'Finote가 총차입금을 아직 모으지 못했어요. ')+(meta.debtAssumed?'범위 양끝의 결과 차이가 '+(meta.debtAssumed.spread*100).toFixed(1)+'%로 작아 보수적으로 상한 '+num(meta.debtAssumed.value)+'억 원을 넣었어요. 확인한 총차입금이 있으면 바꿔 넣으세요.':'범위에 따라 결과가 크게 달라져 자동 계산은 보류했어요. 확인한 총차입금을 넣거나, 아래 범위 중 하나를 내 가정으로 고르면 계산해요.'),'valuation-caption'));
      const group=el('div',null,'forecast-question');
      for(const fraction of [0,.5,1]){
       const lo=meta.debtMin??0;const pick=J.button([lo>0?'공시 확인액만':'0 가정','중간값','상한'][fraction*2],'btn soft');
@@ -351,7 +353,8 @@ const FinoteValuationLab=(()=>{
     const xs=kind==='ddm'?x.dividends:x.flows, r=x.r/100, g=x.g/100, unit=kind==='ddm'?'원/주':'억 원';
     const times=M.timeline(xs.length,x.periods);
     const years=xs.map((z,i)=>f(times[i])+'년 뒤 '+f(z)+' '+unit+' ÷ (1 + '+f(x.r)+'%)^'+f(times[i])+' = '+f(z/(1+r)**times[i])+' '+unit);
-    const last=kind==='ddm'?(x.termBase??xs.at(-1)):xs.at(-1),tail=last*(1+g)/(r-g)/(1+r)**times.at(-1);
+    const last=kind==='ddm'?(x.termBase??xs.at(-1)):Number.isFinite(x.steady)?x.steady*(1-(r>0?g/r:0)):xs.at(-1),tail=last*(1+g)/(r-g)/(1+r)**times.at(-1);
+    if(kind!=='ddm'&&Number.isFinite(x.steady))years.push('이후 기간에는 성장에 필요한 재투자만 남겨요: 마지막 해 '+(kind==='dcf'?'세후 영업이익':'보통주 순이익')+' '+f(x.steady)+'억 × (1 − '+f(x.g)+'% ÷ '+f(x.r)+'%) = '+f(last)+'억 원.');
     years.push('이후 기간: '+f(last)+' × (1 + '+f(x.g)+'%) ÷ ('+f(x.r)+'% − '+f(x.g)+'%) ÷ (1 + '+f(x.r)+'%)^'+f(times.at(-1))+' = 현재가치 '+f(tail)+' '+unit+'.');
     if(kind==='dcf')years.push(f(by('영업기업 가치'))+'억 + 현금 '+f(x.cash)+'억 − 빚 '+f(x.debt)+'억 − 우선주 '+f(x.preferred)+'억 − 비지배주주 '+f(x.nci)+'억 = 보통주 '+f(by('보통주 몫'))+'억 원.');
     if(kind!=='ddm')years.push('보통주 '+f(by(kind==='dcf'?'보통주 몫':'보통주 지분가치'))+'억 원 × 1억 ÷ '+num(x.shares,0)+'주 = 약 '+num(v,0)+'원/주.');

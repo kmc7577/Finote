@@ -22,9 +22,21 @@ const FinoteForecastHorizon=(()=>{
   if(!f||![f.cost,f.sga,f.sales,f.op].every(Number.isFinite)||Math.abs(f.sales/1e8-h.row[1])>.02||Math.abs(f.op/1e8-h.row[2])>.02)return null;
   return {scope:f.scope,end:f.periodEnd,total:f.sales/1e8,cost:f.cost/1e8,sga:f.sga/1e8,url:f.url};
  }
+ // KSIC 64–66 also holds operating holding companies (649x: LG, HD현대, CJ…) and fee-service firms such as
+ // insurance agencies (66202) and payment processors (661x, except 66121 brokers). Their consolidated revenue is
+ // sales of goods and services with an operating cost structure, so they follow the general revenue path.
+ // Banks, brokers, trusts, venture/asset managers and pure holding companies whose operating income is mostly
+ // dividends or equity-method gains (operating margin of 25% or more) stay on the financial path.
+ function operatingBusiness(c,k){
+  const r=c?.rows?.at?.(-1);
+  if(!Array.isArray(r)||!finite(r[1])||r[1]<=0||!finite(r[2])||r[2]>=r[1]*.25)return false;
+  if(/투자|벤처|인베스트먼트|캐피탈|파트너스|자산운용|IB$/.test(c?.name??''))return false;
+  return /^649/.test(k)&&!/^6491/.test(k)||/^66202/.test(k)||/^661/.test(k)&&!/^66121/.test(k);
+ }
  function financial(c){
   if(typeof traits==='function'&&traits(c).fin)return true;
-  return /^6[4-6]/.test(String(c?.ksic??''));
+  const k=String(c?.ksic??'');
+  return /^6[4-6]/.test(k)&&!operatingBusiness(c,k);
  }
  const setting={ '005380':'2025-12-31','000020':'2025-12-31' };
  const finite=Number.isFinite;
