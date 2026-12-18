@@ -56,6 +56,10 @@ function valuationReportContext(c,id){
   if(Number.isFinite(model.eps))rows.push('예상 연간 보통주 기본 EPS '+nf(model.eps,2)+'원. '+model.sharesRule);
   if(model.book&&['pbr','rim','nav'].includes(id)){rows.push('기준일 '+model.book.start+' 공시 지배주주 자본 '+krw(model.startingBook.parent/1e8)+' + 누적 예상 이익 '+krw(model.book.additions)+' − 예상 배당 '+krw(model.book.dividends)+' = '+model.book.target+' 예상 지배주주 자본 '+krw(model.book.parent)+'.');
    rows.push('기말 기준 주식 수 '+nf(model.book.endingShares)+'주 · '+model.bookRule+' '+(model.startingBook.type==='proxy'?'환산 주식 수 기준이에요.':model.book.type==='equal-scenario'?'보통주와 우선주가 한 주당 같은 순자산을 갖는 시나리오예요.':'공시 보통주 기준으로 나눠요.'));}
+  if(['pbr','rim'].includes(id)&&typeof FinoteReview!=='undefined'){
+   const zero=FinoteReview.zeroPayout(c,id,scenario);
+   if(zero?.material)rows.push('배당 자료 미수집 · 비교 가정 35%의 영향: 배당을 0%로 보면 같은 계산의 한 주 가치는 '+nf(zero.value,0)+'원('+(zero.diff>0?'+':'')+(zero.diff*100).toFixed(1)+'%)이에요.');
+  }
   for(const a of model.links??[])if(a?.url&&reviewNote(id,a.text)&&!refs.some(r=>r.url===a.url))refs.push(a);
  }
  let pdfSummary=null,pdfCharts=null;

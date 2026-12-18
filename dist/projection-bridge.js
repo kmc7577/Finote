@@ -130,7 +130,7 @@ const FinoteProjection=(()=>{
   else if(fixedDividend!==null)out.payoutRule=actual.dividendLabel||'출처가 있는 최근 연간 총 현금배당 금액을 같은 규모로 유지한다고 봤어요. 공시로 확정된 미래 배당이 아니에요.';
   else out.payoutRule='확인된 배당 기준이 없어요. 질문에서 이익 중 배당으로 나눌 비중을 가정할 수 있어요.';
   if(actual.automatic&&observedDividend===null&&payoutIndex===undefined&&payoutChoice!=='manual')
-   out.payoutRule='배당 자료가 없어 흑자일 때 이익의 35%를 배당하는 비교 가정이에요. 회사 정책이 아니며 0%도 직접 지정할 수 있어요.';
+   out.payoutRule='배당 자료 미수집 · 비교 가정 35%: Finote가 배당 자료를 아직 모으지 못해 흑자일 때 이익의 35%를 배당하는 비교 가정을 썼어요. 회사 정책이 아니며 0%도 직접 지정할 수 있어요.';
   if(actual.automatic&&observedPayout!==null&&payout===observedPayout&&payoutChoice!=='manual')
    out.payoutRule='최근 배당 지급액을 같은 기간 지배주주 이익으로 나눈 '+(payout*100).toFixed(2)+'%를 흑자 기간에 유지해요. 지급 시점과 귀속 연도의 차이가 있을 수 있어요.';
   if(out.knownDividends>0)out.payoutRule+=' 기준일 뒤 결정·공시된 배당은 별도로 한 번만 반영했어요. 미확정 주주환원은 넣지 않았어요.';
@@ -170,6 +170,7 @@ const FinoteProjection=(()=>{
      const basisType=current.type==='verified'?'verified-scenario':'equal-scenario';
      out.book={parent, bps:parent*z/endShares, endingShares:endShares, type:basisType,start:current.asOf,target:out.target,actualBps:current.bps,additions:retained,dividends};
      out.bookRule='기준일 지배주주 자본 + 기준일 이후 누적 예상 지배주주 이익 − 예상 배당. 별도 근거가 없어 기타포괄손익·증자·자사주 등은 변동 없는 시나리오이며, 기말 주식 수도 그대로예요.';
+     if(out.config.dividendUnknown)out.bookRule+=' 배당 자료 미수집 · 비교 가정 35%: Finote가 이 회사의 배당 자료를 아직 모으지 못해, 흑자일 때 이익의 35%를 배당한다고 놓고 순자산을 계산했어요. 회사 정책이 아니에요.';
     }else out.bookRule='향후 배당 비중을 고르면 누적 순이익에서 배당을 빼서 기말 순자산을 계산할 수 있어요.';
    }
   }else out.bookRule=current?'장부 기준일과 이익 전망의 기간·주식 수를 맞출 때만 순자산을 앞으로 굴려요. 실제 장부 숫자로 계산할 수도 있어요.':'출발점인 장부 금액과 주식 수가 있으면 직접 정해 순자산을 계산할 수 있어요.';

@@ -51,6 +51,18 @@ const FinoteReview=(()=>{
   const missing=Object.keys(labels).filter(k=>k in d&&d[k]==null).map(k=>labels[k]);
   return missing.length?'계산에 필요한 자료를 확인해 주세요 ('+missing.join('·')+').':result.error;
  }
+ // Book value under the unsourced 35% comparison payout: the same projection with no dividend, so the
+ // screen and report can show how much the assumption moves PBR and RIM. Shown when it moves 5% or more.
+ const PAYOUT_MATERIAL=.05;
+ function zeroPayout(c,id,p){
+  if(!['pbr','rim'].includes(id)||!p?.model?.config?.dividendUnknown)return null;
+  const base=valuationPreview(c,id,p).result.value;
+  const model=FinoteProjection.derive(p.base,p.r,{...p.opts,payout:{choice:'manual',value:0}});
+  const value=valuationPreview(c,id,{...p,model}).result.value;
+  if(!finite(base)||!finite(value)||base<=0)return null;
+  const diff=(value-base)/base;
+  return {value,diff,material:Math.abs(diff)>=PAYOUT_MATERIAL};
+ }
  function assess(c,p){
   const cyc=c.id==='ss'||traits(c).cyc;
   const list=ids().map(id=>{
@@ -71,7 +83,9 @@ const FinoteReview=(()=>{
    const reason=reitOnly?'임대 부동산의 운영 이익을 보는 리츠 전용 방법이에요.':held?'금융회사는 0보다 큰 기준 순이익이 있어야 전망을 계산할 수 있어요.':
     slowPeg?'예상 이익 증가율이 연 '+v.data.growth.toFixed(1)+'%로 낮아, 성장률이 조금만 달라져도 배수가 크게 흔들려요.':
     ready&&id==='per'&&weak?(cyc?'업황에 따라 이익이 크게 달라져 한 해 이익만으로 판단하기 어려워요.':'금융회사는 자본 대비 이익도 함께 확인하세요.'):explain(id,p,v);
-   return {id,ready,state:status,reason,value:v.result.value,unit:v.result.unit};
+   const zero=ready?zeroPayout(c,id,p):null;
+   const payoutNote=zero?' 배당 자료 미수집 · 비교 가정 35%.'+(zero.material?' 배당을 0%로 보면 '+Math.round(zero.value).toLocaleString('ko-KR')+'원('+(zero.diff>0?'+':'')+(zero.diff*100).toFixed(1)+'%)이에요.':''):'';
+   return {id,ready,state:status,reason:reason+payoutNote,value:v.result.value,unit:v.result.unit};
   });
   const priority=p?.base.reit?['pffo','ddm']:p?.base.financial||cyc?['pbr','rim']:['per','pbr'];
   const best=priority.map(id=>list.find(x=>x.id===id)).find(x=>x?.state==='사용 가능');
@@ -144,5 +158,5 @@ const FinoteReview=(()=>{
  function partsAt(basis,multiples){
   return basis.map((row,i)=>({name:row.name,value:Number((row.sales*multiples[i]).toFixed(5)),share:100}));
  }
- return {assess,keyFor,ids,impact,partsAt};
+ return {assess,keyFor,ids,impact,partsAt,zeroPayout};
 })();
