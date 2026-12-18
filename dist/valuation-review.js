@@ -44,6 +44,7 @@ const FinoteReview=(()=>{
   if(id==='rim'&&!(d.bps>0))return '출발 시점의 양수인 주당순자산이 필요해요.';
   if(id==='ddm'&&d.termBase===0)return '유지할 수 있는 주당배당이 0원이라 이 방식은 쓸 수 없어요.';
   if(d.flows?.at(-1)<=0&&d.flows)return '마지막 기간에 남는 현금이 0 이하라 이후 가치를 구할 수 없어요.';
+  if(id==='ddm'&&p?.model?.config?.dividendUnknown)return 'Finote가 이 회사의 배당 자료를 아직 모으지 못했어요. 배당을 했는지 확인되지 않아 계산을 보류해요. 최근 배당을 직접 넣으면 계산돼요.';
   if(init.debtMax!=null&&d.debt==null)return 'Finote가 이 회사의 총 이자부채(차입금·사채·리스부채)를 아직 다 모으지 못했고, 가능한 범위('+init.debtMin.toLocaleString('ko-KR',{maximumFractionDigits:0})+'~'+init.debtMax.toLocaleString('ko-KR',{maximumFractionDigits:0})+'억 원)에 따라 결과가 크게 달라져 보류해요. 사업보고서의 총차입금을 넣으면 계산돼요.';
   if(result.error?.includes('보통주에 돌아가는 값'))return '계산한 보통주 몫이 0 이하라 양의 주당가치를 표시할 수 없어요.';
   const labels={shares:'주식 수',flows:'기간별 예상 현금흐름',parts:'자산별 가치와 지분',base:'예상 실적',epsList:'기간별 주당이익',dpsList:'기간별 주당배당',dividends:'주당배당 전망',r:'할인율',g:'장기 성장률',cash:'현금',debt:'이자부채',preferred:'우선주 몫',nci:'다른 주주의 몫',parentDebt:'본사 부채',parentClaims:'기타 권리'};

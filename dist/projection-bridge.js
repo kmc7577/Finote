@@ -122,6 +122,9 @@ const FinoteProjection=(()=>{
    else if(observedDividend!==null)fixedDividend=observedDividend;
    else if(actual.automatic)payout=.35;
   }
+  // No dividend amount was collected for this company: Finote does not know whether it pays. The 35% ratio
+  // stays only as the book-value comparison assumption; the dividend model itself is held.
+  out.config.dividendUnknown=!!actual.automatic&&observedDividend===null&&!is(actual.knownCommonDps)&&payoutChoice!=='manual'&&payoutIndex===undefined;
   if(payout!==null)out.payoutRule=observedPayout!==null?'공시 배당 비중을 기준으로 선택한 배당 비율이에요. 지배주주 이익이 양수인 기간에만 적용해요.':'선택한 배당 비중 가정이에요. 회사가 공시한 배당 정책이 아니에요.';
   else if(fixedDividend!==null&&payoutIndex!==undefined&&payoutIndex!==1)out.payoutRule='최근 연간 현금배당 금액('+observedDividend.toLocaleString('ko-KR',{maximumFractionDigits:2})+'억 원)을 '+(payoutIndex===0?'20% 줄인':'20% 늘린')+' '+fixedDividend.toLocaleString('ko-KR',{maximumFractionDigits:2})+'억 원으로 놓았어요. 공시로 확정된 미래 배당이 아니에요.';
   else if(fixedDividend!==null)out.payoutRule=actual.dividendLabel||'출처가 있는 최근 연간 총 현금배당 금액을 같은 규모로 유지한다고 봤어요. 공시로 확정된 미래 배당이 아니에요.';
@@ -378,7 +381,9 @@ const FinoteProjection=(()=>{
    yearList(auto?'bookDps':'dps','같은 기간 배당 총액 ÷ 같은 주식 수','dpsList');
    if(auto)put('clean',true,'기타포괄손익·증자·자사주·주식 수 변동 없음',Boolean);
   }
-  if(kind==='ddm'){
+  if(kind==='ddm'&&x.config?.dividendUnknown){
+   notes.push('Finote가 이 회사의 배당 자료를 아직 모으지 못해 배당 전망을 비워 뒀어요. 최근 배당을 직접 넣으면 계산돼요.');
+  }else if(kind==='ddm'){
    yearList('dps','기간별 주당 배당. 고정 배당 또는 흑자 이익 배당 비중 적용','dividends');
    if(x.knownDividends>0||auto)put('termBase',x.annualDps,'일회성 배당을 제외한 연간 경상 주당배당',is);
    if(auto&&x.payoutRule)notes.push(x.payoutRule);
