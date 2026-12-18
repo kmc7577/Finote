@@ -34,18 +34,43 @@ const FinoteQuestions=(()=>{
   }
   return points.slice(-5);
  }
- function propose(points,choice){
+ // Reference class (outside view): every listed company's annual changes of the same metric in the catalogue.
+ // Used when a company's own record has too few same-direction years to tell 'a little' from 'a lot'.
+ const OWN_MIN=4, refCache={};
+ const catalogue=()=>{
+  const all=typeof pubCompanies==='function'?pubCompanies():typeof companies!=='undefined'&&Array.isArray(companies)?companies:[];
+  return all.filter(c=>c&&!c.demo&&!c.custom);
+ };
+ function reference(metric){
+  if(refCache[metric])return refCache[metric];
+  // Net-income answers are asked only on the financial path, so that class is financial companies.
+  const list=catalogue().filter(c=>Array.isArray(c.rows)&&(metric!=='net'||H.financial(c)));
+  const rates=[];
+  for(const c of list)for(const p of history(c.rows,metric))rates.push(p.rate);
+  return refCache[metric]=rates;
+ }
+ function halves(sample,choice){
+  // For an odd sample, leave the middle observation out of both halves.
+  const half=Math.floor(sample.length/2);
+  return Math.abs(Number(choice))===1?sample.slice(0,half):sample.slice(-half);
+ }
+ function propose(points,choice,metric){
   if(!known(choice))return {source:'empty',rate:null};
   if(choice==='0')return {source:'same',rate:0};
   if(choice==='defer'||choice==='skip')return {source:choice,rate:null};
   const trend=choice==='unsure';
   const sample=points.filter(p=>trend||p.rate*Number(choice)>0)
     .sort((x,y)=>Math.abs(x.rate)-Math.abs(y.rate));
+  if(!trend&&sample.length<OWN_MIN&&metric){
+   const ref=reference(metric).filter(r=>r*Number(choice)>0).sort((x,y)=>Math.abs(x)-Math.abs(y));
+   if(ref.length>=OWN_MIN){
+    const used=halves(ref,choice);
+    return {source:'base',rate:round(median(used)),count:ref.length,own:sample.length,companies:metric==='net'?catalogue().filter(c=>H.financial(c)).length:catalogue().length,group:metric==='net'?'financial':'all'};
+   }
+  }
   if(!sample.length)return {source:'missing',rate:null,count:0};
   if(sample.length===1)return {source:'single',rate:null,count:1,example:round(sample[0].rate),used:sample};
-  // For an odd sample, leave the middle observation out of both halves.
-  const half=Math.floor(sample.length/2);
-  const used=trend?sample:Math.abs(Number(choice))===1?sample.slice(0,half):sample.slice(-half);
+  const used=trend?sample:halves(sample,choice);
   return {source:trend?'trend':'history',rate:round(median(used.map(p=>p.rate))),count:sample.length,used};
  }
  function combine(a){
@@ -61,7 +86,7 @@ const FinoteQuestions=(()=>{
  const empty=c=>{
   const horizon=currentHorizon(c);
   const bank=!!horizon&&H.financial(c)&&!(/리츠|\bREIT\b/i.test(c?.name??'')&&/^6[48]/.test(String(c?.ksic??'')));
-  const focus=bank?(horizon?.dateKnown&&horizon?.row?.[3]>0?'net':'hold'):undefined;
+  const focus=bank?(horizon?.row?.[3]>0?'net':'hold'):undefined; // Korean financials report on a December year (insurers since 2013): an unrecorded date uses the same disclosed 12-31 basis as other firms.
   return {base:stamp(c),at:'intro',answers:{},edits:{},...(horizon?{horizon}:{}),...(focus?{focus}:{})};
  };
  const draft=(c,saved)=>{
@@ -119,7 +144,7 @@ const FinoteQuestions=(()=>{
   const segment=d.segment?segmentChoices(c,horizon).find(p=>p.key===d.segment.key&&p.end===d.segment.end&&p.name===d.segment.name)??null:null;
   const segmentLost=!!d.segment&&!segment;
   function resolve(metric,choice){
-   const points=metric==='sales'&&segment?[]:history(c.rows,metric==='sales'&&d.focus==='net'?'net':metric),p=propose(points,choice);
+   const points=metric==='sales'&&segment?[]:history(c.rows,metric==='sales'&&d.focus==='net'?'net':metric),p=propose(points,choice,metric==='sales'&&d.focus==='net'?'net':metric);
    const override=d.edits[metric];
    const origin={...p,choice,points};
    if(!known(choice))return origin;

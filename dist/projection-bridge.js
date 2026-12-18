@@ -61,6 +61,10 @@ const FinoteProjection=(()=>{
   const idx={less:0,same:1,more:2}[given];
   let customRate=given==='manual'&&f(netOption.value,-100,100)?netOption.value:null;
   if(given==='less'||given==='more'||(given==='same'&&baseMargin===null))customRate=options[idx];
+  // One path decides net income. When operating profit already carries the sales and cost answers
+  // through non-operating items and tax, a second net-margin answer would overwrite them.
+  const bridged=engine==='tax'||engine==='actual-bridge';
+  if(bridged)customRate=null;
   if(customRate!==null&&incomeGrowth===null){
    out.ni=forecastSales*customRate/100;engine='manual-margin';
    out.netRule=(baseMargin===null?'회사 실적과 별개의 예시 또는 직접 입력값이에요. ':'선택한 순이익 가정으로 계산했어요. 영업이익·세율을 다시 더하거나 빼지 않아요. ')+
@@ -108,23 +112,31 @@ const FinoteProjection=(()=>{
   const payoutIndex={less:0,same:1,more:2}[payoutChoice];
   let payout=payoutChoice==='manual'&&f(payoutOption.value,0,100)?payoutOption.value/100:null;
   let fixedDividend=null;
+  // The less/more answers move the same basis as the default: a fixed cash amount stays a cash
+  // amount (±20%), a payout ratio stays a ratio. Mixing them made '덜' raise dividends.
+  const cashBasis=observedDividend!==null&&!(actual.automatic&&!is(actual.knownCommonDps)&&observedPayout!==null);
   if(payout===null){
-   if(payoutIndex!==undefined)payout=payoutChoices[payoutIndex];
+   if(payoutIndex!==undefined&&cashBasis)fixedDividend=observedDividend*[.8,1,1.2][payoutIndex];
+   else if(payoutIndex!==undefined)payout=payoutChoices[payoutIndex];
    else if(actual.automatic&&!is(actual.knownCommonDps)&&observedPayout!==null)payout=observedPayout;
    else if(observedDividend!==null)fixedDividend=observedDividend;
    else if(actual.automatic)payout=.35;
   }
+  // No dividend amount was collected for this company: Finote does not know whether it pays. The 35% ratio
+  // stays only as the book-value comparison assumption; the dividend model itself is held.
+  out.config.dividendUnknown=!!actual.automatic&&observedDividend===null&&!is(actual.knownCommonDps)&&payoutChoice!=='manual'&&payoutIndex===undefined;
   if(payout!==null)out.payoutRule=observedPayout!==null?'공시 배당 비중을 기준으로 선택한 배당 비율이에요. 지배주주 이익이 양수인 기간에만 적용해요.':'선택한 배당 비중 가정이에요. 회사가 공시한 배당 정책이 아니에요.';
+  else if(fixedDividend!==null&&payoutIndex!==undefined&&payoutIndex!==1)out.payoutRule='최근 연간 현금배당 금액('+observedDividend.toLocaleString('ko-KR',{maximumFractionDigits:2})+'억 원)을 '+(payoutIndex===0?'20% 줄인':'20% 늘린')+' '+fixedDividend.toLocaleString('ko-KR',{maximumFractionDigits:2})+'억 원으로 놓았어요. 공시로 확정된 미래 배당이 아니에요.';
   else if(fixedDividend!==null)out.payoutRule=actual.dividendLabel||'출처가 있는 최근 연간 총 현금배당 금액을 같은 규모로 유지한다고 봤어요. 공시로 확정된 미래 배당이 아니에요.';
   else out.payoutRule='확인된 배당 기준이 없어요. 질문에서 이익 중 배당으로 나눌 비중을 가정할 수 있어요.';
   if(actual.automatic&&observedDividend===null&&payoutIndex===undefined&&payoutChoice!=='manual')
-   out.payoutRule='배당 자료가 없어 흑자일 때 이익의 35%를 배당하는 비교 가정이에요. 회사 정책이 아니며 0%도 직접 지정할 수 있어요.';
+   out.payoutRule='배당 자료 미수집 · 비교 가정 35%: Finote가 배당 자료를 아직 모으지 못해 흑자일 때 이익의 35%를 배당하는 비교 가정을 썼어요. 회사 정책이 아니며 0%도 직접 지정할 수 있어요.';
   if(actual.automatic&&observedPayout!==null&&payout===observedPayout&&payoutChoice!=='manual')
    out.payoutRule='최근 배당 지급액을 같은 기간 지배주주 이익으로 나눈 '+(payout*100).toFixed(2)+'%를 흑자 기간에 유지해요. 지급 시점과 귀속 연도의 차이가 있을 수 있어요.';
   if(out.knownDividends>0)out.payoutRule+=' 기준일 뒤 결정·공시된 배당은 별도로 한 번만 반영했어요. 미확정 주주환원은 넣지 않았어요.';
   out.config.payoutChoices=payoutChoices.map(n=>n*100);
   out.config.payoutDefault=observedPayout===null?null:observedPayout*100;
-  out.config.payoutCash=fixedDividend;out.payout=payout;
+  out.config.payoutCash=fixedDividend;out.config.cashBasis=cashBasis;out.config.dividendRecord=observedDividend!==null||is(actual.knownCommonDps);out.payout=payout;
   const at=t=>{
    if(growth===null)return null;
    const scale=(1+growth)**(t/12),s=plus(x.segmentBase)&&x.segmentBase<actual.sales?actual.sales-x.segmentBase+x.segmentBase*scale:actual.sales*scale,
@@ -158,6 +170,7 @@ const FinoteProjection=(()=>{
      const basisType=current.type==='verified'?'verified-scenario':'equal-scenario';
      out.book={parent, bps:parent*z/endShares, endingShares:endShares, type:basisType,start:current.asOf,target:out.target,actualBps:current.bps,additions:retained,dividends};
      out.bookRule='기준일 지배주주 자본 + 기준일 이후 누적 예상 지배주주 이익 − 예상 배당. 별도 근거가 없어 기타포괄손익·증자·자사주 등은 변동 없는 시나리오이며, 기말 주식 수도 그대로예요.';
+     if(out.config.dividendUnknown)out.bookRule+=' 배당 자료 미수집 · 비교 가정 35%: Finote가 이 회사의 배당 자료를 아직 모으지 못해, 흑자일 때 이익의 35%를 배당한다고 놓고 순자산을 계산했어요. 회사 정책이 아니에요.';
     }else out.bookRule='향후 배당 비중을 고르면 누적 순이익에서 배당을 빼서 기말 순자산을 계산할 수 있어요.';
    }
   }else out.bookRule=current?'장부 기준일과 이익 전망의 기간·주식 수를 맞출 때만 순자산을 앞으로 굴려요. 실제 장부 숫자로 계산할 수도 있어요.':'출발점인 장부 금액과 주식 수가 있으면 직접 정해 순자산을 계산할 수 있어요.';
@@ -198,7 +211,9 @@ const FinoteProjection=(()=>{
     !reported?'설비 유지비는 상각비와 같고 매출 증가액의 25%를 추가 투자하는 초기 가정이에요. 투자 답변으로 바꿀 수 있어요.':'공시 설비·무형자산 투자율을 출발점으로 사용해요.',
     '적용 순투자율 '+(100*delta).toFixed(2)+'%, 영업운전자금/매출 '+(100*actual.nwc/actual.sales).toFixed(2)+'%.'].filter(Boolean));
   }
-  const regularDps=fixedDividend===null?null:f(actual.knownCommonDps,0,1e10)?actual.knownCommonDps:
+  // A known regular DPS follows the same ±20% cash answer as the total, so the per-share path moves with it.
+  const dividendScale=fixedDividend!==null&&observedDividend>0?fixedDividend/observedDividend:1;
+  const regularDps=fixedDividend===null?null:f(actual.knownCommonDps,0,1e10)?actual.knownCommonDps*dividendScale:
    auto&&safe(units)?fixedDividend*z/units:null;
   const equivalent=(value)=>is(value)&&safe(units)?value*z/units:null;
   if(payout!==null&&is(out.eps))out.annualDps=retaining(out.eps,payout);
@@ -233,7 +248,9 @@ const FinoteProjection=(()=>{
    const fcfe=auto&&is(reinvest)&&haveNet?(net-reinvest*Math.min(1,ratio))*split:null;
    return {endingMonths:end,months:end-from,eps:haveNet?epsBridge(is(ordinary)?net*ordinary:null,net):null,
     dps:haveCommon?commonDiv:null,bookEps:haveNet?equivalent(net):null,bookDps:haveDiv?equivalent(dist):null,
-    fcff,fcfe,parent:haveNet?net:null,op:haveOp?biz:null,reinvest,wc,sales};
+    fcff,fcfe,parent:haveNet?net:null,op:haveOp?biz:null,reinvest,wc,sales,
+    // Earnings before growth reinvestment: the base of the value after the forecast years.
+    nopat:haveOp&&is(tax)?biz-retaining(biz,tax):null,commonNet:auto&&haveNet?net*split:null};
   }
   out.periods=[];
   if(growth!==null){
@@ -343,17 +360,18 @@ const FinoteProjection=(()=>{
     put('cash',bal.cash,'현금및현금성자산 전액을 비영업 현금으로 보는 가정',nonnegative);
     put('nci',bal.nci,'기준일 비지배지분 장부가 유지 · 별도는 0',nonnegative);
     if(safe(shares))put('preferred',0,'전체 환산 주식 수로 나눠 우선주를 따로 차감하지 않음',is);
-    if(nonnegative(bal.debt))put('debt',bal.debt,'단기차입금 + 유동성 장기부채 + 사채 + 장기차입금',is);
+    if(nonnegative(bal.debt))put('debt',bal.debt,is(bal.leases)?'차입금·사채 '+bal.borrowings.toFixed(1)+'억 원 + 리스부채 '+bal.leases.toFixed(1)+'억 원 (같은 공시 재무상태표)':'단기차입금 + 유동성 장기부채 + 사채 + 장기차입금',is);
     else if(nonnegative(bal.liabilities)){
      const limit=bal.liabilities-(nonnegative(bal.payables)?bal.payables:0);
      if(limit>=0){
       const observed=nonnegative(bal.debtFloor)&&bal.debtFloor>0&&bal.debtFloor<=limit?bal.debtFloor:0;
       debtMin=observed;
       debtMax=limit;
-      put('debt',observed+(limit-observed)/2,observed>0?'공시에서 확인한 차입금 '+observed.toFixed(2)+'억 원 + 남은 미분류 부채의 절반을 가정':
-       '차입금 미확인 · 총부채에서 확인된 매입채무 등을 제외한 잔액의 절반을 가정',is);
-      notes.push((observed>0?'같은 날짜·범위의 공시 차입금 일부는 확인했지만, 총 이자부채는 확인되지 않았어요. ':'총 이자부채가 확인되지 않았어요. ')+
-       observed.toFixed(1)+'~'+limit.toFixed(1)+'억 원을 계산 예시의 범위로 사용해요. 가운데 값은 통계적 추정치가 아니며 확인한 총차입금으로 바꿀 수 있어요.');
+      // Total liabilities also hold provisions, deferred tax and (for groups with finance arms) deposits
+      // and funding of the finance business. Without the disclosed interest-bearing total we do not
+      // guess a point inside the range: the debt input stays empty and the method is held.
+      notes.push((observed>0?'같은 날짜·범위의 공시 차입금 일부('+observed.toFixed(1)+'억 원)는 확인했지만, Finote가 사채·유동성 장기부채·리스부채까지 모은 총 이자부채는 아직 없어요. ':'Finote가 이 회사의 총 이자부채를 아직 모으지 못했어요. ')+
+       '가능한 범위는 '+observed.toFixed(1)+'~'+limit.toFixed(1)+'억 원이라 임의의 값을 넣지 않고 계산을 보류해요. 확인한 총차입금을 직접 넣으면 계산할 수 있어요.');
      }
     }
    }
@@ -364,7 +382,9 @@ const FinoteProjection=(()=>{
    yearList(auto?'bookDps':'dps','같은 기간 배당 총액 ÷ 같은 주식 수','dpsList');
    if(auto)put('clean',true,'기타포괄손익·증자·자사주·주식 수 변동 없음',Boolean);
   }
-  if(kind==='ddm'){
+  if(kind==='ddm'&&x.config?.dividendUnknown){
+   notes.push('Finote가 이 회사의 배당 자료를 아직 모으지 못해 배당 전망을 비워 뒀어요. 최근 배당을 직접 넣으면 계산돼요.');
+  }else if(kind==='ddm'){
    yearList('dps','기간별 주당 배당. 고정 배당 또는 흑자 이익 배당 비중 적용','dividends');
    if(x.knownDividends>0||auto)put('termBase',x.annualDps,'일회성 배당을 제외한 연간 경상 주당배당',is);
    if(auto&&x.payoutRule)notes.push(x.payoutRule);
@@ -407,7 +427,8 @@ const FinoteProjection=(()=>{
    }
   }
   if(auto&&(ev||['per','peg','rim','ddm','fcfe','dcf','reverse-dcf','nav','sotp','psr','per-normal'].includes(kind))&&base.shareNote)notes.push(base.shareNote);
-  return {values:q,reasons,notes,debtMin,debtMax,componentBasis,periods:timed&&auto?years.map(y=>y.months):null};
+  const steady=auto&&years.length?(['dcf','reverse-dcf'].includes(kind)?years.at(-1).nopat:kind==='fcfe'?years.at(-1).commonNet:null):null;
+  return {values:q,reasons,notes,debtMin,debtMax,componentBasis,periods:timed&&auto?years.map(y=>y.months):null,steady:is(steady)?steady:null};
  }
  return {derive,seeds,valid,validControls,policy};
 })();

@@ -91,7 +91,9 @@ function reportPage(c){
  <form id="rtodo" class="rtodo"><input name="todo" maxlength="200" placeholder="예) 다음 분기 매출총이익률" aria-label="확인할 지표" autocomplete="off"><button class="btn tiny">추가</button></form>
  ${imp('todo','todo','다음에 확인할 점')}</section></div>`;
 }
-function reportInput(t){const k=t.dataset.report;putReport(active(),{[k]:t.value},k!=='question')}
+// The stamp records the assumptions the author last confirmed. Typing only sets it the first time;
+// afterwards it moves only when the author presses '확인했어요', so a changed assumption stays flagged.
+function reportInput(t){const k=t.dataset.report,c=active();putReport(c,{[k]:t.value},k!=='question'&&!myReport(c).stamp)}
 function reportAction(action,c,value){
  const r=myReport(c);
  switch(action){
@@ -112,7 +114,9 @@ function reportAction(action,c,value){
 }
 function reportCopy(c){
  const r=myReport(c),s=assumption(c),v=projection(c,s),alt=opposite(c,s),av=alt&&projection(c,alt.s),need=x=>x.trim()||'확인 필요';
- return [`${c.name} · 내 리포트 (초안) · ${new Date().toLocaleDateString('ko-KR')}`,`질문: ${need(r.question)}`,
+ const stale=r.stamp&&r.stamp!==assumptionKey(s)&&[r.hypothesis,r.changeMind,r.counter].some(x=>x.trim());
+ return [`${c.name} · 내 리포트 (초안) · ${new Date().toLocaleDateString('ko-KR')}`,
+ ...(stale?[`[주의] 글을 쓴 뒤 가정이 바뀌었어요. 글을 쓸 때 ${r.stampText}, 지금 ${assumptionText(s)}. 아래 글의 숫자를 다시 확인해 주세요.`]:[]),`질문: ${need(r.question)}`,
  '',`[실적에서 확인한 사실 · Finote 계산 · ${dataLabel(c)}]`,...facts(c).map(f=>'- '+f),
  '','[내 가설 · 작성자]',need(r.hypothesis),'','[생각을 바꿀 조건 · 작성자]',need(r.changeMind),
  '','[가정과 주당 계산값 · 내 가정]',valueSentence(c,s,v),

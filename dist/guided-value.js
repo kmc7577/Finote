@@ -153,7 +153,7 @@ function openBookValue(c,selector='.method-pick[data-value="PBR"]'){
  if(projectionSetup(c,forecast,'PBR',selector,reopen))return;
  const step=mountFinoteValuation('PBR · 가진 순자산으로 계산',selector);
  FinoteBookValue.render(step.body,{basis:actual,forward:convert(forecast),reference,period:prdText(reference?.period),company:c.name,
-  impact:(...args)=>FinoteReview.impact(c,'pbr',...args),reportContext:()=>valuationReportContext(c,'pbr'),saved:valuationControls(c,'pbr'),persist:value=>valuationControls(c,'pbr',value),saveVisual:model=>saveVisualization(c,model,'text'),peersHtml:peersCard(c,true),
+  impact:(...args)=>FinoteReview.impact(c,'pbr',...args),reportContext:()=>valuationReportContext(c,'pbr'),saved:valuationControls(c,'pbr'),persist:value=>valuationControls(c,'pbr',value),saveVisual:model=>saveVisualization(c,model,'text'),
   questionKeys:['payout'].filter(key=>projectionQuestionAvailable(forecast,'pbr',key)),optionalNet:projectionQuestionAvailable(forecast,'pbr','net'),paintQuestion:(host,key,done)=>projectionQuestion(host,c,key,updated=>done(convert(updated))),
   goBack:step.back});
  projectionSettings(c,forecast,step.body,reopen);
@@ -171,12 +171,38 @@ function methodInputs(c,id,p){
  if(id==='pbr'){
   const ref=industryMultipleFor(c,'PBR');
   initial.benchmark=FinoteBookValue.sectorBenchmark(ref,'PBR');
-  initial.values={bps:p?.model.book?.bps,multiple:initial.benchmark?.value??1};
+  initial.values={bps:p?.model.book?.bps,multiple:initial.benchmark?.value??null};
  }
+ if(id!=='pbr'&&!initial.benchmark){
+  delete initial.values.multiple;
+  if(FinoteValuationLab.categories[id]?.fields.some(([k])=>k==='multiple')){
+   initial.notes=(initial.notes??[]).filter(t=>!t.includes('배수'));
+   initial.reasons=(initial.reasons??[]).filter(x=>x.key!=='multiple');
+  }
+ }
+ if(['dcf','reverse-dcf'].includes(id))applyDebtMateriality(c,id,p,initial);
  return initial;
 }
-function valuationPreview(c,id,p){
- const init=methodInputs(c,id,p), M=FinoteValuationMath;
+// Materiality rule for an unconfirmed interest-bearing debt total. When both ends of the bounded range
+// move the per-share DCF value by at most DEBT_MATERIALITY, the conservative upper end is used and
+// labelled; otherwise the range matters and the method stays held until the user supplies debt.
+const DEBT_MATERIALITY=.05;
+function applyDebtMateriality(c,id,p,initial){
+ if(initial.debtMax==null||String(initial.values.debt??'').trim()!=='')return;
+ const dcf=id==='dcf'?initial:FinoteProjection.seeds('dcf',p?.model,p?.base);
+ if(dcf.debtMax==null)return;
+ const M=FinoteValuationMath,data=valuationData('dcf',dcf);
+ const [hi,lo]=[dcf.debtMax,dcf.debtMin??0].map(debt=>M.calculate('dcf',{...data,debt}));
+ if(hi.error||lo.error||!(hi.value>0)||!(lo.value>0))return;
+ const spread=Math.abs(lo.value-hi.value)/hi.value;
+ if(spread>DEBT_MATERIALITY)return;
+ initial.values.debt=dcf.debtMax;
+ initial.debtAssumed={value:dcf.debtMax,spread};
+ const range=(dcf.debtMin??0).toFixed(1)+'~'+dcf.debtMax.toFixed(1)+'억 원';
+ initial.notes=(initial.notes??[]).map(t=>t.includes('임의의 값을 넣지 않고')?'Finote가 총 이자부채를 아직 모으지 못했어요. 가능한 범위 '+range+'의 양끝으로 계산한 한 주의 가치 차이가 '+(spread*100).toFixed(1)+'%로 작아, 보수적으로 상한 '+dcf.debtMax.toFixed(1)+'억 원을 넣었어요.':t);
+}
+function valuationData(id,init){
+ const M=FinoteValuationMath;
  const fields=id==='pbr'?[['bps','','num'],['multiple','','num']]:FinoteValuationLab.categories[id].fields;
  const data={};
  for(const [k,,type] of fields){
@@ -184,6 +210,12 @@ function valuationPreview(c,id,p){
   data[k]=type==='bool'?raw===true:type==='list'?M.readList(raw):type==='parts'?M.readParts(raw):M.readNum(String(raw??''));
  }
  if(init.periods?.length)data.periods=init.periods;
+ if(Number.isFinite(init.steady)&&['dcf','fcfe'].includes(id))data.steady=init.steady;
+ return data;
+}
+function valuationPreview(c,id,p){
+ const init=methodInputs(c,id,p), M=FinoteValuationMath;
+ const data=valuationData(id,init);
  const result=M.calculate(id,data);
  return {result,init,data};
 }

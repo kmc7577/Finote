@@ -1,6 +1,6 @@
 'use strict';
 const FinoteCorporateFacts=(()=>{
- const keys=['parentEquity','equity','cash','nci','cfo','parentNI','assets','liabilities','pretax','tax','dividendParent','da','capexPpe','capexIntangible','receivables','inventory','payables','weightedCommon','cost','gross','sga','op','sales','shares','shareCommon','sharePreferred','debtFloor'];
+ const keys=['parentEquity','equity','cash','nci','cfo','parentNI','assets','liabilities','pretax','tax','dividendParent','da','capexPpe','capexIntangible','receivables','inventory','payables','weightedCommon','cost','gross','sga','op','sales','shares','shareCommon','sharePreferred','debtFloor','debtTotal','leaseTotal'];
  const finite=n=>typeof n==='number'&&Number.isFinite(n);
  const receipt=r=>/^\d{14}$/.test(r??'')?'https://dart.fss.or.kr/dsaf001/main.do?rcpNo='+r:null;
  const on=c=>{

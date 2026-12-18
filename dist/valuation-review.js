@@ -19,7 +19,6 @@ const FinoteReview=(()=>{
    if(id==='psr')return '예상 매출에 이익률 기반 배수를 적용했어요.';
    if(id==='pffo')return '입력한 운영 이익을 매출 변화에 맞춰 조정했어요.';
    if(id==='sotp')return '사업마다 계산한 지분가치를 합쳤어요.';
-   if(init.debtMax!=null)return '총차입금이 없어 범위 중간값을 가정했어요.';
    if(id.startsWith('ev-'))return '가정한 배수로 사업 가치를 구하고 부채 등을 조정했어요.';
    return '예상 현금흐름을 현재 가치로 환산했어요.';
   }
@@ -28,7 +27,7 @@ const FinoteReview=(()=>{
    return '이 업종의 수익과 부채는 일반 기업과 달라 자동 비교에서 제외해요.';
   if(b.reit&&!b.periodConfirmed&&id!=='pffo')return '리츠 공시가 몇 개월치인지 정해야 1년 실적으로 바꿀 수 있어요.';
   if(id==='pffo')return '리츠의 최근 12개월 주당 운영 이익(FFO)을 입력해 주세요.';
-  if(id==='sotp')return init.componentBasis?'사업별 비교 배수가 필요해요. 같은 배수로 합치면 매출 비교와 겹쳐요.':'사업별 가치와 회사가 보유한 지분을 확인해야 해요.';
+  if(id==='sotp')return init.componentBasis?'사업마다 출처 있는 비교 배수 자료가 없어 자동 합산을 보류해요. 사업별 지분가치를 알면 직접 넣을 수 있어요.':'사업별 가치와 회사가 보유한 지분을 확인해야 해요.';
   if(id==='per'&&!finite(d.eps)){
    if(finite(x.eps)&&x.eps<=0)return '예상한 한 주 이익이 0 이하라 이익 배수를 적용할 수 없어요.';
    return finite(x.parentNI)?'보통주 이익 배분과 평균 주식 수가 있어야 한 주 이익을 구해요.':'예상 순이익과 지배주주에게 돌아갈 몫이 필요해요.';
@@ -39,14 +38,30 @@ const FinoteReview=(()=>{
   if(id==='reverse-dcf'&&!d.sharePrice)return '성장률을 역산하려면 비교할 한 주 가격을 입력해 주세요.';
   if(id==='ev-ebit'&&finite(x.op)&&x.op<=0)return '예상 영업이익이 0 이하라 이 배수를 적용할 수 없어요.';
   if(id==='ev-ebitda'&&finite(x.ebitda)&&x.ebitda<=0)return '상각 전 예상 이익이 0 이하라 이 배수를 적용할 수 없어요.';
-  if('multiple' in d&&!(d.multiple>0))return '같은 기준으로 비교할 수 있는 배수를 입력해 주세요.';
+  if('multiple' in d&&!(d.multiple>0))return ['per','pbr','per-normal'].includes(id)?
+   '같은 시장·업종·기준월의 KOSIS 배수가 확인되지 않아 계산을 보류해요.':
+   'Finote에 출처 있는 같은 기준의 업종 배수 자료가 아직 없어 모든 회사에서 이 방법의 자동 계산을 보류해요.';
   if(id==='rim'&&!(d.bps>0))return '출발 시점의 양수인 주당순자산이 필요해요.';
   if(id==='ddm'&&d.termBase===0)return '유지할 수 있는 주당배당이 0원이라 이 방식은 쓸 수 없어요.';
   if(d.flows?.at(-1)<=0&&d.flows)return '마지막 기간에 남는 현금이 0 이하라 이후 가치를 구할 수 없어요.';
+  if(id==='ddm'&&p?.model?.config?.dividendUnknown)return 'Finote가 이 회사의 배당 자료를 아직 모으지 못했어요. 배당을 했는지 확인되지 않아 계산을 보류해요. 최근 배당을 직접 넣으면 계산돼요.';
+  if(init.debtMax!=null&&d.debt==null)return 'Finote가 이 회사의 총 이자부채(차입금·사채·리스부채)를 아직 다 모으지 못했고, 가능한 범위('+init.debtMin.toLocaleString('ko-KR',{maximumFractionDigits:0})+'~'+init.debtMax.toLocaleString('ko-KR',{maximumFractionDigits:0})+'억 원)에 따라 결과가 크게 달라져 보류해요. 사업보고서의 총차입금을 넣으면 계산돼요.';
   if(result.error?.includes('보통주에 돌아가는 값'))return '계산한 보통주 몫이 0 이하라 양의 주당가치를 표시할 수 없어요.';
   const labels={shares:'주식 수',flows:'기간별 예상 현금흐름',parts:'자산별 가치와 지분',base:'예상 실적',epsList:'기간별 주당이익',dpsList:'기간별 주당배당',dividends:'주당배당 전망',r:'할인율',g:'장기 성장률',cash:'현금',debt:'이자부채',preferred:'우선주 몫',nci:'다른 주주의 몫',parentDebt:'본사 부채',parentClaims:'기타 권리'};
   const missing=Object.keys(labels).filter(k=>k in d&&d[k]==null).map(k=>labels[k]);
   return missing.length?'계산에 필요한 자료를 확인해 주세요 ('+missing.join('·')+').':result.error;
+ }
+ // Book value under the unsourced 35% comparison payout: the same projection with no dividend, so the
+ // screen and report can show how much the assumption moves PBR and RIM. Shown when it moves 5% or more.
+ const PAYOUT_MATERIAL=.05;
+ function zeroPayout(c,id,p){
+  if(!['pbr','rim'].includes(id)||!p?.model?.config?.dividendUnknown)return null;
+  const base=valuationPreview(c,id,p).result.value;
+  const model=FinoteProjection.derive(p.base,p.r,{...p.opts,payout:{choice:'manual',value:0}});
+  const value=valuationPreview(c,id,{...p,model}).result.value;
+  if(!finite(base)||!finite(value)||base<=0)return null;
+  const diff=(value-base)/base;
+  return {value,diff,material:Math.abs(diff)>=PAYOUT_MATERIAL};
  }
  function assess(c,p){
   const cyc=c.id==='ss'||traits(c).cyc;
@@ -54,15 +69,23 @@ const FinoteReview=(()=>{
    const v=valuationPreview(c,id,p),ready=finite(v.result.value);
    const excluded=id==='pffo'&&!p?.base.reit||((p?.base.financial||p?.base.reit)&&
     (id.startsWith('ev-')||['psr','dcf','fcfe','reverse-dcf'].includes(id)));
-   const weak=id==='per'&&(cyc||p?.base.financial)||id==='pbr'&&!v.init.benchmark;
+   // PEG divides by growth: below 5%/yr a small change in growth swings the ratio, so it is kept but not recommended.
+   const slowPeg=id==='peg'&&ready&&finite(v.data.growth)&&v.data.growth>0&&v.data.growth<5;
+   const weak=id==='per'&&(cyc||p?.base.financial)||id==='pbr'&&!v.init.benchmark||slowPeg;
    const impossible=p&&(excluded||v.result.error?.includes('보통주에 돌아가는 값')||
     id==='per'&&p.model.eps!=null&&p.model.eps<=0||id==='pbr'&&v.data.bps!=null&&v.data.bps<=0||
     v.data.flows?.at(-1)<=0&&!!v.data.flows||id==='ddm'&&v.data.termBase===0||
     id==='ev-ebit'&&p.model.op!=null&&p.model.op<=0||id==='ev-ebitda'&&p.model.ebitda!=null&&p.model.ebitda<=0);
-   const state=ready?(weak?'비추천':'사용 가능'):impossible?'적용 불가':'자료 부족';
-   const reason=!p&&state.questions?.[c.id]?.focus==='hold'?'금융회사는 공시 기준일과 0보다 큰 기준 순이익이 있어야 전망을 계산할 수 있어요.':
+   // A non-REIT never qualifies for P/FFO, even while the forecast is held.
+   const reitOnly=id==='pffo'&&!(p?p.base.reit:/리츠|\bREIT\b/i.test(c?.name??''));
+   const status=ready?(weak?'비추천':'사용 가능'):impossible||reitOnly?'적용 불가':'자료 부족';
+   const held=!p&&typeof state!=='undefined'&&state.questions?.[c.id]?.focus==='hold';
+   const reason=reitOnly?'임대 부동산의 운영 이익을 보는 리츠 전용 방법이에요.':held?'금융회사는 0보다 큰 기준 순이익이 있어야 전망을 계산할 수 있어요.':
+    slowPeg?'예상 이익 증가율이 연 '+v.data.growth.toFixed(1)+'%로 낮아, 성장률이 조금만 달라져도 배수가 크게 흔들려요.':
     ready&&id==='per'&&weak?(cyc?'업황에 따라 이익이 크게 달라져 한 해 이익만으로 판단하기 어려워요.':'금융회사는 자본 대비 이익도 함께 확인하세요.'):explain(id,p,v);
-   return {id,ready,state,reason,value:v.result.value,unit:v.result.unit};
+   const zero=ready?zeroPayout(c,id,p):null;
+   const payoutNote=zero?' 배당 자료 미수집 · 비교 가정 35%.'+(zero.material?' 배당을 0%로 보면 '+Math.round(zero.value).toLocaleString('ko-KR')+'원('+(zero.diff>0?'+':'')+(zero.diff*100).toFixed(1)+'%)이에요.':''):'';
+   return {id,ready,state:status,reason:reason+payoutNote,value:v.result.value,unit:v.result.unit};
   });
   const priority=p?.base.reit?['pffo','ddm']:p?.base.financial||cyc?['pbr','rim']:['per','pbr'];
   const best=priority.map(id=>list.find(x=>x.id===id)).find(x=>x?.state==='사용 가능');
@@ -135,5 +158,5 @@ const FinoteReview=(()=>{
  function partsAt(basis,multiples){
   return basis.map((row,i)=>({name:row.name,value:Number((row.sales*multiples[i]).toFixed(5)),share:100}));
  }
- return {assess,keyFor,ids,impact,partsAt};
+ return {assess,keyFor,ids,impact,partsAt,zeroPayout};
 })();

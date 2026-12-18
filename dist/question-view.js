@@ -3,7 +3,7 @@ const questionView=(()=>{
  const Q=FinoteQuestions;
  const labels={'-2':'많이 줄어들 것 같아요','-1':'조금 줄어들 것 같아요','0':'비슷할 것 같아요','1':'조금 늘어날 것 같아요','2':'많이 늘어날 것 같아요','unsure':'과거 추세를 참고할래요','defer':'잘 모르겠어요','skip':'건너뛰기'};
  const short={'-2':'많이 감소','-1':'조금 감소','0':'비슷','1':'조금 증가','2':'많이 증가','unsure':'과거 추세','defer':'판단 유보','skip':'건너뜀'};
- const origin={same:'내 답 · 유지',history:'회사 기록으로 추정',trend:'과거 추세',manual:'직접 입력',accepted:'과거 한 해를 선택',single:'폭 미정',missing:'폭 미정',defer:'판단 유보',skip:'건너뜀',unverified:'기준 자료 미확인'};
+ const origin={same:'내 답 · 유지',history:'회사 기록으로 추정',base:'상장사 일반 폭으로 추정',trend:'과거 추세',manual:'직접 입력',accepted:'과거 한 해를 선택',single:'폭 미정',missing:'폭 미정',defer:'판단 유보',skip:'건너뜀',unverified:'기준 자료 미확인'};
  const profile={
   ss:['같은 제품 하나를 팔 때 받는 돈은 어떻게 달라질까요?','메모리 반도체나 스마트폰의 실제 판매 가격을 생각해 보세요.','제품은 얼마나 팔릴까요?','반도체 출하량이나 스마트폰 판매 대수를 떠올려 보세요.','재료비, 인건비, 연구비 등을 모두 합친 비용이에요.'],
   sk:['같은 메모리 칩을 팔 때 받는 돈은 어떻게 달라질까요?','같은 성능의 제품끼리 비교해 보세요.','메모리 칩은 얼마나 팔릴까요?','서버와 스마트폰에 들어갈 메모리 출하량을 생각해 보세요.','재료비와 공장 운영비, 연구비 등을 합쳐서 생각해 보세요.'],
@@ -82,6 +82,7 @@ const questionView=(()=>{
    p.source==='single'||p.source==='accepted'?'참고할 수 있는 기록이 한 해뿐이라 ‘조금’과 ‘많이’를 구분하기 어려워요.':
    p.source==='defer'||p.source==='skip'||p.source==='unverified'?'자동으로 0%나 과거 추세를 적용하지 않았어요.':
    p.source==='trend'?'선택한 과거 추세는 최근 '+p.count+'번의 연간 변화 중 중앙값이에요.':
+   p.source==='base'?`이 회사 기록에서 같은 방향으로 움직인 해가 ${p.own}번뿐이라 ‘조금’과 ‘많이’를 나누기 어려워요. 그래서 Finote에 있는 ${p.group==='financial'?'금융 ':''}상장사${p.companies?' '+p.companies.toLocaleString('ko-KR')+'곳':''}의 연간 실적에서 같은 방향으로 움직인 ${p.count.toLocaleString('ko-KR')}번을 크기순으로 반씩 나눠, ‘${Math.abs(+x.choice)===1?'조금’은 작은':'많이’는 큰'} 쪽의 중앙값을 썼어요. 이 회사만의 예측이 아니라 여러 회사의 일반적인 폭이에요.`:
    `같은 방향으로 움직인 ${p.count}번의 변화를 크기순으로 반씩 나눴어요. ${p.count%2?'가운데 한 번은 뺐어요. ':''}‘${Math.abs(+x.choice)===1?'조금’은 작은':'많이’는 큰'} 쪽의 중앙값이에요.`;
   return `<details class="q-proof"><summary>근거 보기</summary>
    <p>${k==='sales'?rule+(d.segment?' 고른 사업의 변화만 적용하고 나머지 매출은 유지해요.':d.focus==='net'?' 대출이나 보험수익을 합산해 제조업 매출처럼 쓰지 않아요.':' 회사 전체 매출의 연 변화만 적용하고, 가격과 수량을 중복 반영하지 않아요.'):'매출에서 영업이익을 뺀 비용을 매출 100원 기준으로 환산해 연간 차이를 비교해요.'}</p>
@@ -103,6 +104,7 @@ const questionView=(()=>{
   if(x.source==='same')return '비슷하다는 답은 변화 없음으로 계산해요.';
   if(x.source==='accepted')return '한 해의 변화('+(window||'연간 실적')+')를 내가 선택했어요.';
   if(x.source==='trend')return '과거 추세 적용을 골라, '+(window?window+' ':'')+'연간 변화의 가운데 값을 썼어요.';
+  if(x.source==='base')return '이 회사 기록이 부족해 상장사 전체에서 같은 방향으로 '+(Math.abs(+x.choice)===1?'변화가 작은':'변화가 큰')+' 쪽의 가운데 값을 썼어요.';
   if(x.source==='history')return (window?window+' ':'')+'실적에서 같은 방향으로 바뀐 해 중 '+(Math.abs(+x.choice)===1?'변화가 작은':'변화가 큰')+' 쪽의 가운데 값이에요.';
   if(x.source==='single')return '한 해만 비교할 수 있어 변화폭은 아직 적용하지 않았어요.';
   return '이 답에 맞는 실적이 부족해 변화폭을 적용하지 않았어요.';
@@ -186,12 +188,10 @@ const questionView=(()=>{
     ${Q.hasCost(cur)&&!m.financial?`<div><span>${costLabel}</span><strong>${sizeCell(actualCost,cur[1])}</strong><strong>${sizeCell(nextCost,r.sales)}</strong></div>
     ${split?`<div><span>판매·관리비</span><strong>${sizeCell(split.sga,cur[1])}</strong><strong>${sizeCell(r.op!==null?r.sales*split.sga/cur[1]:null,r.sales)}</strong></div>`:''}
     <div><span>영업이익</span><strong>${sizeCell(cur[2],cur[1])}</strong><strong>${sizeCell(r.op,r.sales)}</strong></div>`:''}
-  </div><p class="caption">금액 아래 %는 각 열의 매출 100원 기준이에요. ${!split&&!m.financial?'영업비용은 매출에서 영업이익을 뺀 값이에요.':''}</p>
-  ${split&&r.sales>0?`<p class="valuation-caption q-default-cost"><b>원가율 ${nf(100*split.cost/cur[1],2)}%는 ${h.end} 연결 공시와 같다고 놓았어요.</b> 판매·관리비 비중 ${nf(100*split.sga/cur[1],2)}%도 그대로예요. <a href="${esc(split.url)}" target="_blank" rel="noopener noreferrer">손익 원문</a></p>`:
-   Q.hasCost(cur)&&r.sales>0&&Number.isFinite(r.op)?`<p class="valuation-caption q-default-cost"><b>${reset==='cost'||m.cost.rate===0?'판매 100원당 전체 영업비용은 기준과 같다고 봤어요.':'판매 100원당 전체 영업비용에 선택한 차이를 적용했어요.'}</b> ${h?(h.kind==='ttm'?'공시 최근 4분기':base+'년 공시'):base+'년'+(c.estimate?' 추정':'')} ${nf(Q.ratio(cur),2)}원 → 전망 ${nf(Q.ratio(cur)+(reset==='cost'?0:m.cost.rate),2)}원. 제조원가만의 비율은 아니에요.</p>`:''}
-  ${h?`<p class="caption q-basis">${esc(H.reason(h))} ${H.period(h)} 동안 연 변화율을 복리로 적용했어요.${h.receipts.map((v,i)=>` <a href="${FinoteLatest.link(v)}" target="_blank" rel="noopener noreferrer">${i?'연간 공시':'기준 공시'}</a>`).join('')}</p>`:c.estimate?`<p class="caption q-basis">${esc(c.estimate.label)}: ${esc(c.estimate.rule)}. ${esc(c.estimate.report)} ${esc(c.estimate.filed)} 공시 기준이에요.</p>`:''}
+  </div>
+  <p class="caption">금액 아래 %는 각 열의 매출 100원 기준이에요.${h?' 연간 수준 전망으로, 달력연도 합계와는 달라요.':''}</p>
+  ${r.sales>0&&Number.isFinite(r.op)&&!m.financial?`<p class="valuation-caption q-default-cost">${split?'공시의 원가와 판매·관리비 비중을 유지했어요.':(reset==='cost'||m.cost.rate===0?'전체 영업비용 비중을 유지했어요.':'직접 정한 전체 영업비용 비중을 적용했어요.')}</p>`:''}
   ${r.op!==null?`<div class="q-change">영업이익 변화 <strong>${effect(r.op-cur[2])}</strong></div>`:''}
-  <p class="q-help">${explain}</p>
   ${reset?`<p class="q-trial">${trial}</p>${trigger('compare','원래 예상으로 돌아가기','btn soft')}`:
    `<div class="q-try">${can('sales')?trigger('compare','매출이 그대로라면?','btn soft tiny','sales'):''}
     ${r.op!==null&&can('cost')?trigger('compare','비용 비중이 그대로라면?','btn soft tiny','cost'):''}</div>`}

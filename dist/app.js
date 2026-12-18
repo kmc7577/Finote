@@ -69,8 +69,8 @@ function logo(c,size=58){
 function companyEvidence(c,className='q-business'){
  const E=FinoteCompanyEvidence,p=E.lookup(c),fallback=E.source(c),pieces=!p&&FinoteRevenueComposition.match(c);
  const link=(label,url)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
- const text=p?`<b>하는 일</b> · ${p.items.map(esc).join(' · ')} <span class="q-source-date">(${esc(p.period)})</span> ${link('출처',p.url)}`:
-  pieces&&pieces.kind!=='reported-geography'?`<b>공시에 나온 매출 항목</b> · ${pieces.rows.filter(z=>z.amount>0).sort((a,b)=>b.amount-a.amount).slice(0,4).map(z=>esc(z.name)).join(' · ')} <span class=q-source-date>(${esc(pieces.period)})</span> ${link('출처',pieces.url)}`:
+ const text=p?`<b>하는 일</b> · ${p.items.map(esc).join(' · ')} <span class="q-source-date">공시 기준: ${esc(p.period)}</span>`:
+  pieces&&pieces.kind!=='reported-geography'?`<b>공시에 나온 매출 항목</b> · ${pieces.rows.filter(z=>z.amount>0).sort((a,b)=>b.amount-a.amount).slice(0,4).map(z=>esc(z.name)).join(' · ')} <span class=q-source-date>공시 기준: ${esc(pieces.period)}</span>`:
   esc(E.noProducts)+(fallback?' '+link(fallback.label+'에서 확인',fallback.url):'');
  return `<p class="${className}">${text}</p>`;
 }
@@ -99,7 +99,7 @@ function analysis(c){
  const allowed=c.rows.slice(1).map(r=>r[0]);if(!allowed.includes(year))year=allowed.at(-1);
  const rows=c.rows.filter(r=>r[0]<=year),b=rows.at(-1),a=rows.at(-2),e=effects(a,b);
  return companyTitle(c,dropdown('yearSelect',allowed.reverse().map(y=>[y,y+'년 연간']),year,'calendar','기준 연도')+noteBtn(c))+
- `<section class="card ss-overview">${c.id==='ss'&&year===c.rows.at(-1)[0]?samsungFlow.composition():salesOverview(c)}</section><section class="card">${peersCard(c)}</section>`+
+ `<section class="card ss-overview">${c.id==='ss'&&year===c.rows.at(-1)[0]?samsungFlow.composition():salesOverview(c)}</section>`+
  latestCard(c)+metrics(rows)+`<div class="overview">
  <section class="card trend"><div class="row"><h2>실적 추이</h2>${rows.length>3?`<div class="seg">${[3,5].map(n=>`<button data-action="span" data-value="${n}" aria-pressed="${span===n}">${Math.min(n,rows.length)}년</button>`).join('')}</div>`:''}</div>
  <div class="legend"><span><i class="square"></i>${dropdown('barSelect',[[1,'매출액'],[2,'영업이익'],[3,'당기순이익']],bar,'','막대 지표')}</span><span><i class="linekey"></i>영업이익률</span><small id="units"></small></div>
@@ -164,8 +164,8 @@ function insight(c,a,b,e){
 }
 function sources(c){
  if(c.demo)return '<div class="source"><span>설명용 가상 수치</span></div>';
- if(c.dart)return `<div class="source"><b>출처</b><a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${esc(c.dart.rcept)}" target="_blank" rel="noopener noreferrer">${c.dart.year} 사업보고서 원문 (접수번호 ${esc(c.dart.rcept)})</a><span>OpenDART · ${c.dart.fs==='CFS'?'연결':'별도'} · 추출 ${esc(c.dart.extracted)}</span></div>`;
- return c.custom?`<div class="source"><span>직접 입력한 자료</span>${button('edit','실적 수정','pen','tiny')}</div>`:`<div class="source"><b>출처</b>${c.sources.slice(0,-1).map(([l,u])=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${l}</a>`).join('')}</div>`;
+ if(c.dart)return `<div class="source"><b>출처</b><span>${c.dart.year} 사업보고서 (접수번호 ${esc(c.dart.rcept)})</span><span>OpenDART · ${c.dart.fs==='CFS'?'연결':'별도'} · 추출 ${esc(c.dart.extracted)}</span></div>`;
+ return c.custom?`<div class="source"><span>직접 입력한 자료</span>${button('edit','실적 수정','pen','tiny')}</div>`:`<div class="source"><b>출처</b>${c.sources.slice(0,-1).map(([l])=>`<span>${esc(l)}</span>`).join('')}</div>`;
 }
 function sizeText(amount,base){
  const n=FinoteCommonSize.percent(amount,base);

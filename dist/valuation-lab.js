@@ -111,6 +111,8 @@ const FinoteValuationLab=(()=>{
    const out={};
    for(const [k,{input,type}] of inputs)out[k]=type==='num'?M.readNum(input.value):type==='list'?M.readList(input.value):type==='parts'?M.readParts(input.value):input.checked;
    if(mode!=='가상 예시'&&meta.periods?.length&&['flows','epsList','dividends'].some(k=>Object.hasOwn(auditable,k)))out.periods=meta.periods;
+   // The steady earnings belong to the seeded forecast; once the user rewrites the flows they own the tail too.
+   if(mode!=='가상 예시'&&Number.isFinite(meta.steady)&&['dcf','fcfe'].includes(kind)&&!touched.has('flows'))out.steady=meta.steady;
    return out;
   }
   const basis=el('div',null,'val-mini-basis');basis.setAttribute('aria-live','polite');
@@ -199,10 +201,10 @@ const FinoteValuationLab=(()=>{
     if(item.field==='multiple'){
      inputPane.append(J.intro());
      if(benchmark){drawBenchmark();inputPane.append(benchmarkMount);}
-     else inputPane.append(el('p',reasons.find(r=>r.key==='multiple')?.label||'같은 정의의 비교 배수를 입력해 주세요.','valuation-caption'));
+     else inputPane.append(el('p',inputs.get('multiple')?.input.value?'저장한 배수 또는 가상 예시만 확인할 수 있어요.':'같은 기준의 비교 배수가 없어 이 회사의 기본 계산은 보류해요.','valuation-caption'));
     }
     if(item.field==='debt'&&meta.debtMax!=null){
-     inputPane.append(el('p',meta.debtMin>0?'공시에서 확인한 차입금은 '+num(meta.debtMin)+'억 원이에요. 그 밖의 미분류 부채는 절반을 넣은 비교 가정이에요.':'총차입금이 확인되지 않아 가능한 시나리오의 중간값을 적용했어요. 직접 확인한 차입금으로 바꿀 수 있어요.','valuation-caption'));
+     inputPane.append(el('p',(meta.debtMin>0?'공시에서 확인한 차입금은 '+num(meta.debtMin)+'억 원이에요. ':'Finote가 총차입금을 아직 모으지 못했어요. ')+(meta.debtAssumed?'범위 양끝의 결과 차이가 '+(meta.debtAssumed.spread*100).toFixed(1)+'%로 작아 보수적으로 상한 '+num(meta.debtAssumed.value)+'억 원을 넣었어요. 확인한 총차입금이 있으면 바꿔 넣으세요.':'범위에 따라 결과가 크게 달라져 자동 계산은 보류했어요. 확인한 총차입금을 넣거나, 아래 범위 중 하나를 내 가정으로 고르면 계산해요.'),'valuation-caption'));
      const group=el('div',null,'forecast-question');
      for(const fraction of [0,.5,1]){
       const lo=meta.debtMin??0;const pick=J.button([lo>0?'공시 확인액만':'0 가정','중간값','상한'][fraction*2],'btn soft');
@@ -226,21 +228,6 @@ const FinoteValuationLab=(()=>{
       choices.append(btn);
      }
      inputPane.append(choices);
-    }
-    if(item.field==='parts'&&meta.componentBasis){
-     const list=el('details',null,'q-proof'),options=[];
-     list.open=true;list.append(el('summary','사업별로 비교 배수 정하기'),el('p','각 사업의 예상 매출에 수정한 배수를 곱해 지배주주 몫을 다시 계산해요.','valuation-caption'));
-     for(const row of meta.componentBasis){
-      const label=el('label',row.name+' · 예상 매출 '+num(row.sales,1)+'억 원 × 배수','field'),input=el('input');
-      input.type='number';input.min=0;input.step='any';input.placeholder='비교 배수';input.value=segmentFactors?.[options.length]??'';label.append(input);list.append(label);options.push(input);
-     }
-     const set=J.button('사업별 배수 적용','btn soft'),status=el('p','','valuation-caption');
-     set.onclick=()=>{
-      if(options.some(i=>!(i.valueAsNumber>=0&&i.valueAsNumber<=1000))){status.textContent='각 배수를 0~1,000 사이로 넣어 주세요.';return;}
-      applyFactors(options.map(i=>i.valueAsNumber));
-      touched.add('parts');mode='사업별 배수 직접 변경';saveDraft();status.textContent=new Set(segmentFactors).size===1?'모든 사업에 같은 배수를 적용하면 전체 매출로 한 번 계산한 값과 같아요.':'아래 사업별 지분가치에 반영했어요.';
-     };
-     list.append(el('p','근거가 있는 사업별 배수를 적용하거나 아래에 사업별 평가액을 직접 입력하세요. 하나의 배수만 있다면 PSR로 비교하세요.','valuation-caption'),set,status);inputPane.append(list);
     }
     if(item.field==='ffo'&&ctx.ffoScale>0){
      const label=el('label','최근 12개월 주당 FFO (원)','field'),past=el('input'),apply=J.button('매출 전망에 맞춰 계산','btn soft');
@@ -281,9 +268,7 @@ const FinoteValuationLab=(()=>{
     }
     if(item.field){
      const thing=inputs.get(item.field);
-     if(item.field==='multiple'&&benchmark){
-      const detail=el('details',null,'q-proof');detail.append(el('summary','직접 정하기'),thing.wrap);inputPane.append(detail);
-     }else inputPane.append(thing.wrap);
+     if(item.field!=='multiple')inputPane.append(thing.wrap);
      if(Object.hasOwn(auditable,item.field)&&item.field!=='clean'){
       const reset=J.button('이 항목 기본값 복원','link');
       reset.onclick=()=>{thing.input.value=auditable[item.field]??'';touched.delete(item.field);if(item.field==='multiple')usedFactor=benchmark?1:null;saveDraft();drawBasis();drawBenchmark();};
@@ -368,7 +353,8 @@ const FinoteValuationLab=(()=>{
     const xs=kind==='ddm'?x.dividends:x.flows, r=x.r/100, g=x.g/100, unit=kind==='ddm'?'원/주':'억 원';
     const times=M.timeline(xs.length,x.periods);
     const years=xs.map((z,i)=>f(times[i])+'년 뒤 '+f(z)+' '+unit+' ÷ (1 + '+f(x.r)+'%)^'+f(times[i])+' = '+f(z/(1+r)**times[i])+' '+unit);
-    const last=kind==='ddm'?(x.termBase??xs.at(-1)):xs.at(-1),tail=last*(1+g)/(r-g)/(1+r)**times.at(-1);
+    const last=kind==='ddm'?(x.termBase??xs.at(-1)):Number.isFinite(x.steady)?x.steady*(1-(r>0?g/r:0)):xs.at(-1),tail=last*(1+g)/(r-g)/(1+r)**times.at(-1);
+    if(kind!=='ddm'&&Number.isFinite(x.steady))years.push('이후 기간에는 성장에 필요한 재투자만 남겨요: 마지막 해 '+(kind==='dcf'?'세후 영업이익':'보통주 순이익')+' '+f(x.steady)+'억 × (1 − '+f(x.g)+'% ÷ '+f(x.r)+'%) = '+f(last)+'억 원.');
     years.push('이후 기간: '+f(last)+' × (1 + '+f(x.g)+'%) ÷ ('+f(x.r)+'% − '+f(x.g)+'%) ÷ (1 + '+f(x.r)+'%)^'+f(times.at(-1))+' = 현재가치 '+f(tail)+' '+unit+'.');
     if(kind==='dcf')years.push(f(by('영업기업 가치'))+'억 + 현금 '+f(x.cash)+'억 − 빚 '+f(x.debt)+'억 − 우선주 '+f(x.preferred)+'억 − 비지배주주 '+f(x.nci)+'억 = 보통주 '+f(by('보통주 몫'))+'억 원.');
     if(kind!=='ddm')years.push('보통주 '+f(by(kind==='dcf'?'보통주 몫':'보통주 지분가치'))+'억 원 × 1억 ÷ '+num(x.shares,0)+'주 = 약 '+num(v,0)+'원/주.');
@@ -404,7 +390,8 @@ const FinoteValuationLab=(()=>{
   }
   function show(){
    const applied=values(),result=M.calculate(kind,applied),currency=result.unit==='원'?'원':result.unit==='%'?'%':'';
-   if(result.error&&kind==='sotp'&&meta.componentBasis&&!applied.parts)result.error='사업별로 확인한 배수를 적용하거나 각 사업의 지분가치를 입력해 주세요.';
+   if(result.error&&mode!=='가상 예시'&&methodKeys.includes('multiple')&&!Number.isFinite(applied.multiple))result.error='같은 기준의 비교 배수가 없어 이 회사의 기본 계산은 보류해요.';
+   if(result.error&&kind==='sotp'&&meta.componentBasis&&!applied.parts)result.error='근거가 있는 각 사업의 지분가치를 입력해 주세요.';
    const quote=result.error?'추정 보류':(result.unit==='원'?'주당 참고값 ':'참고 계산 ')+num(result.value,result.unit==='원'?0:4)+currency;
    const winning=el('div',null,'val-result-box');winning.append(el('b',quote,'val-result-number'),
     el('p',result.error||'실제 주가나 목표가가 아니에요.','valuation-caption'));
@@ -452,7 +439,7 @@ const FinoteValuationLab=(()=>{
    const middle=el('ul',null,'lab-evidence');for(const line of displayMid)middle.append(el('li',line));
    const detail=el('details',null,'q-proof');detail.append(el('summary','입력한 숫자와 자료'),inputSummary);
    detail.open=false;
-   for(const x of [...(live.refs||[]),...(benchmarkSource?[benchmarkSource]:[])]){const p=el('p',x.text+(x.url?' · ':''),'valuation-caption');if(x.url)p.append(link('출처',x.url));detail.append(p);}
+   for(const x of [...(live.refs||[]),...(benchmarkSource?[benchmarkSource]:[])]){detail.append(el('p',x.text,'valuation-caption valuation-source-note'));}
    if(displayMid.length>5){const more=el('details',null,'q-proof');more.append(el('summary','세부 계산 모두 보기'),middle);const show=el('ol',null,'lab-evidence');for(const line of displayMid.slice(0,3))show.append(el('li',line));
     calcPane.replaceChildren(calcTitle,J.headline('h3','계산 과정'),el('p',screenFormula,'q-help'),show,winning,more,detail);
    }else calcPane.replaceChildren(calcTitle,J.headline('h3','계산 과정'),el('p',screenFormula,'q-help'),middle,winning,detail);

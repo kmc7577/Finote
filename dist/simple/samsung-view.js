@@ -504,15 +504,10 @@ const samsungFlow=(()=>{
    (x.hold?`<p>${esc(x.hold)}</p>${line('확인된 누적 매출',money(f.quarterSales))}`:
    `<div class="scrolltable"><table class="common-size ss-projections"><caption>매출 100원 기준 · 금액과 비율</caption><thead><tr><th scope="col">항목</th><th scope="col">최근 4분기 실적</th><th scope="col">2027년 말 전망</th></tr></thead><tbody>
     ${[['매출','sales'],['매출원가','cost'],['판매·관리비','selling'],['영업이익','op']].map(([title,k])=>`<tr><th scope="row">${title}</th><td>${sizeCell(f[k],f.sales)}</td><td>${sizeCell(x[k],x.sales)}</td></tr>`).join('')}</tbody></table></div>
-    <p class="caption">각 열의 매출을 100으로 놓았어요. 실제와 전망의 분모를 섞지 않아요.</p>
-    <p class="valuation-caption ss-default-cost">${d.horizon.costRate===null?
-    `<b>원가율 ${nf(x.costRate,2)}%는 최근 4분기 연결 실적과 같다고 가정했어요.</b> 비용이 더 효율적으로 바뀐다는 가정은 하지 않았어요.`:
-    `<b>원가율 ${nf(x.costRate,2)}%는 내가 바꾼 가정이에요.</b> 최근 4분기 공시는 ${nf(100*f.cost/f.sales,2)}%예요.`}
-    <a href="${esc(filing.quarter)}" target="_blank" rel="noopener noreferrer">공시</a></p>
-    <p class="q-help">연 성장률 ${p(x.annual)} · ${f.months}개월 적용 배율 ${nf(x.multiplier,9)}. 2027년 1~12월 합계와는 별개예요.</p>
+    <p class="valuation-caption ss-default-cost">${d.horizon.costRate===null?'원가율은 최근 4분기와 같다고 봤어요.':'직접 정한 원가율을 적용했어요.'} 2027년 말의 연간 수준으로, 1~12월 합계와는 달라요.</p>
     <details class="q-proof"><summary>원가율을 바꿔 보기</summary><p>${period} 원가율 ${p(100*f.cost/f.sales)} · 적용 ${p(x.costRate)}. 가격이나 제품 구성이 바뀌면 실제 원가율도 달라져요.</p>
     ${form('cost',input('costRate','매출원가율 (%)',d.horizon.costRate))}<p>빈칸이면 공시 원가율을 사용해요.</p></details>
-    <p class="q-help">판관비에는 연 물가 가정 ${p(S.inflation)}를 한 번 반영했어요. 연구개발비 등은 공시 판관비에 포함된 범위에서 반영돼요.</p>`)+
+`)+
    `<div class="q-footer">${btn('h-go','이전','sales')}${btn('h-go','다음','result','btn primary')}</div>`;
  }
  const shelf=()=>'<div class="scenario-bar" aria-label="분석 관리">'+btn('h-new','새 분석','','btn primary')+btn('h-list','저장한 분석 열기'+(saved().length?' ('+saved().length+')':''),'','btn soft')+(open()?btn('resume','작성 중인 분석 이어하기','','btn soft'):'')+'</div>';

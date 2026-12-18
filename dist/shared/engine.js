@@ -374,7 +374,14 @@ function createEngine(referenceData = []) {
       const rate = ['할인', '하향', '낮게'].includes(m[2])
         ? -Math.abs(Number(m[1]))
         : Number(m[1] || 0);
-      put('pe', roundTo(ref.pe * (1 + rate / 100), 4), m[0]);
+      // '평균' means the arithmetic mean the user named; '기준' keeps the default median. The basis is shown.
+      const useMean = /평균/.test(m[0]) && Number.isFinite(ref.mean);
+      const basisPe = useMean ? ref.mean : ref.pe;
+      put(
+        'pe',
+        roundTo(basisPe * (1 + rate / 100), 4),
+        m[0] + ' (' + (useMean ? '산술평균 ' : /평균/.test(m[0]) ? '평균 자료가 없어 기준값 ' : '중앙값 ') + basisPe + '배 기준)',
+      );
       line = line.replace(m[0], ' ');
     }
     take(
