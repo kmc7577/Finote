@@ -51,3 +51,23 @@ test('D3 debt range: both ends are calculated so the screen can compare them', (
   const wide = M.calculate('dcf', { ...base, debt: 900 });
   assert.ok((lo.value - wide.value) / wide.value > 0.05); // material: the app holds the method.
 });
+
+test('D4 debt collector: borrowings, bonds net of discount and leases; subtotals and receivables excluded', () => {
+  const { summarize } = require('../scripts/collect-debt.cjs');
+  const row = (ord, id, name, v) => ({ sj_div: 'BS', ord: String(ord), account_id: id, account_nm: name, thstrm_amount: String(v) });
+  const list = [
+    row(1, 'ifrs-full_Borrowings', '차입금', 300), // subtotal of the two lines below
+    row(2, 'ifrs-full_ShorttermBorrowings', '단기차입금', 100),
+    row(3, 'ifrs-full_LongtermBorrowings', '장기차입금', 200),
+    row(4, 'ifrs-full_TradeAndOtherCurrentPayables', '매입채무', 999),
+    row(5, '-표준계정코드 미사용-', '사채', 50),
+    row(6, '-표준계정코드 미사용-', '사채할인발행차금', -2),
+    row(7, 'ifrs-full_TradeAndOtherCurrentPayables', '미지급금', 5),
+    row(8, 'ifrs-full_NoncurrentLeaseLiabilities', '리스부채', 30),
+    row(9, 'ifrs-full_NoncurrentFinanceLeaseReceivables', '리스채권', 40),
+    row(10, '-표준계정코드 미사용-', '미지급이자', 7),
+  ];
+  const r = summarize(list);
+  assert.equal(r.debt, 100 + 200 + 50 - 2);
+  assert.equal(r.lease, 30);
+});

@@ -300,6 +300,8 @@ function enrichProjection(c,h,b,a,opts){
  }
  const balance=matched?{assets:money(matched.assets),liabilities:money(matched.liabilities),cash:money(matched.cash),
   debtFloor:money(matched.debtFloor),debtTags:matched.debtTags,
+  // Same filing's balance sheet: borrowings, bonds (net of discounts) and lease liabilities (IFRS 16).
+  ...(ok(matched.debtTotal)&&ok(matched.leaseTotal)&&matched.debtTotal>=0&&matched.leaseTotal>=0?{debt:money(matched.debtTotal+matched.leaseTotal),borrowings:money(matched.debtTotal),leases:money(matched.leaseTotal)}:{}),
   payables:money(matched.payables),nci:matched.scope==='OFS'?0:money(matched.nci??(ok(matched.parentEquity)?matched.equity-matched.parentEquity:null))}:null;
  if(c.id==='ss'){
   b.balance={assets:791841881/100,liabilities:177730304/100,cash:90800375/100,
@@ -307,7 +309,8 @@ function enrichProjection(c,h,b,a,opts){
   b.links.push({text:'삼성전자 2026년 9월 연결 재무상태표 · 현금·차입금·지분',url:'https://images.samsung.com/kdp/ir/financial-info/2026/2026_con_quarter03_bs.pdf'});
  }else{
   b.balance=balance;
-  if(Number.isFinite(balance?.debtFloor))b.links.push({text:matched.periodEnd+' 공시 차입금 확인액 · 총 이자부채와 다를 수 있음',url:matched.url});
+  if(Number.isFinite(balance?.debt))b.links.push({text:matched.periodEnd+' 재무상태표 차입금·사채·리스부채',url:matched.url});
+  else if(Number.isFinite(balance?.debtFloor))b.links.push({text:matched.periodEnd+' 공시 차입금 확인액 · 총 이자부채와 다를 수 있음',url:matched.url});
  }
  if(b.financial||b.reit)return;
  // Keep the actual operating margin when a separate cost slider was unavailable.

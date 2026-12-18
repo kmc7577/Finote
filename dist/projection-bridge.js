@@ -359,7 +359,7 @@ const FinoteProjection=(()=>{
     put('cash',bal.cash,'현금및현금성자산 전액을 비영업 현금으로 보는 가정',nonnegative);
     put('nci',bal.nci,'기준일 비지배지분 장부가 유지 · 별도는 0',nonnegative);
     if(safe(shares))put('preferred',0,'전체 환산 주식 수로 나눠 우선주를 따로 차감하지 않음',is);
-    if(nonnegative(bal.debt))put('debt',bal.debt,'단기차입금 + 유동성 장기부채 + 사채 + 장기차입금',is);
+    if(nonnegative(bal.debt))put('debt',bal.debt,is(bal.leases)?'차입금·사채 '+bal.borrowings.toFixed(1)+'억 원 + 리스부채 '+bal.leases.toFixed(1)+'억 원 (같은 공시 재무상태표)':'단기차입금 + 유동성 장기부채 + 사채 + 장기차입금',is);
     else if(nonnegative(bal.liabilities)){
      const limit=bal.liabilities-(nonnegative(bal.payables)?bal.payables:0);
      if(limit>=0){
