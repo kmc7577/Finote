@@ -141,13 +141,6 @@ function forecastHeadline(c,override=null){
    <div><small>예상 기말 지배주주 순자산</small><strong data-scenario="book">${esc(a(x.book?.parent))}</strong><span>기준일 이후 누적 이익·배당 반영</span></div>
    ${Number.isFinite(x.eps)?`<div><small>${p.base.equivalentEPS?'주식 수 가정으로 계산한 EPS':'예상 한 주의 보통주 이익 (EPS)'}</small><strong data-scenario="eps">${esc(a(x.eps,share))}</strong><span>연간 수준</span></div>`:''}
    ${Number.isFinite(x.book?.bps)?`<div><small>${esc(label)}</small><strong data-scenario="bps">${esc(a(x.book.bps,share))}</strong><span>${esc(date)} 기말</span></div>`:''}</div>
-  ${x.book?'<p class="caption">'+esc('기초 자본 '+krw(x.startingBook.parent/1e8)+' + 누적 이익 '+krw(x.book.additions)+' − 배당 '+krw(x.book.dividends)+' 후 '+nf(x.book.endingShares,0)+'주로 나눴어요. '+(x.shareNote||''))+'</p>':''}
-  <p class="caption">${esc(x.netRule||'순이익 가정은 평가법을 열어 정할 수 있어요.')}</p>
-  <details class="q-proof"><summary>적용한 가정과 출처</summary>
-   <p class="caption">${esc([x.sharesRule,x.bookRule,x.payoutRule].filter(Boolean).join(' '))}</p>
-   ${projectionNetLines(x).map(t=>'<p class="caption">'+esc(t[3])+'</p>').join('')}
-   ${x.links.map(y=>`<a href="${esc(y.url)}" rel="noopener noreferrer" target="_blank">${esc(y.text)}</a>`).join(' · ')}
-  </details>
  </section>`;
 }
 // A visible prompt must have a numerical route to this method. One-sided values

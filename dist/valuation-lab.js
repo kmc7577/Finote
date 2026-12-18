@@ -199,7 +199,7 @@ const FinoteValuationLab=(()=>{
     if(item.field==='multiple'){
      inputPane.append(J.intro());
      if(benchmark){drawBenchmark();inputPane.append(benchmarkMount);}
-     else inputPane.append(el('p',reasons.find(r=>r.key==='multiple')?.label||'같은 정의의 비교 배수를 입력해 주세요.','valuation-caption'));
+     else inputPane.append(el('p',inputs.get('multiple')?.input.value?'저장한 배수 또는 가상 예시만 확인할 수 있어요.':'같은 기준의 비교 배수가 없어 이 회사의 기본 계산은 보류해요.','valuation-caption'));
     }
     if(item.field==='debt'&&meta.debtMax!=null){
      inputPane.append(el('p',meta.debtMin>0?'공시에서 확인한 차입금은 '+num(meta.debtMin)+'억 원이에요. 그 밖의 미분류 부채는 절반을 넣은 비교 가정이에요.':'총차입금이 확인되지 않아 가능한 시나리오의 중간값을 적용했어요. 직접 확인한 차입금으로 바꿀 수 있어요.','valuation-caption'));
@@ -226,21 +226,6 @@ const FinoteValuationLab=(()=>{
       choices.append(btn);
      }
      inputPane.append(choices);
-    }
-    if(item.field==='parts'&&meta.componentBasis){
-     const list=el('details',null,'q-proof'),options=[];
-     list.open=true;list.append(el('summary','사업별로 비교 배수 정하기'),el('p','각 사업의 예상 매출에 수정한 배수를 곱해 지배주주 몫을 다시 계산해요.','valuation-caption'));
-     for(const row of meta.componentBasis){
-      const label=el('label',row.name+' · 예상 매출 '+num(row.sales,1)+'억 원 × 배수','field'),input=el('input');
-      input.type='number';input.min=0;input.step='any';input.placeholder='비교 배수';input.value=segmentFactors?.[options.length]??'';label.append(input);list.append(label);options.push(input);
-     }
-     const set=J.button('사업별 배수 적용','btn soft'),status=el('p','','valuation-caption');
-     set.onclick=()=>{
-      if(options.some(i=>!(i.valueAsNumber>=0&&i.valueAsNumber<=1000))){status.textContent='각 배수를 0~1,000 사이로 넣어 주세요.';return;}
-      applyFactors(options.map(i=>i.valueAsNumber));
-      touched.add('parts');mode='사업별 배수 직접 변경';saveDraft();status.textContent=new Set(segmentFactors).size===1?'모든 사업에 같은 배수를 적용하면 전체 매출로 한 번 계산한 값과 같아요.':'아래 사업별 지분가치에 반영했어요.';
-     };
-     list.append(el('p','근거가 있는 사업별 배수를 적용하거나 아래에 사업별 평가액을 직접 입력하세요. 하나의 배수만 있다면 PSR로 비교하세요.','valuation-caption'),set,status);inputPane.append(list);
     }
     if(item.field==='ffo'&&ctx.ffoScale>0){
      const label=el('label','최근 12개월 주당 FFO (원)','field'),past=el('input'),apply=J.button('매출 전망에 맞춰 계산','btn soft');
@@ -281,9 +266,7 @@ const FinoteValuationLab=(()=>{
     }
     if(item.field){
      const thing=inputs.get(item.field);
-     if(item.field==='multiple'&&benchmark){
-      const detail=el('details',null,'q-proof');detail.append(el('summary','직접 정하기'),thing.wrap);inputPane.append(detail);
-     }else inputPane.append(thing.wrap);
+     if(item.field!=='multiple')inputPane.append(thing.wrap);
      if(Object.hasOwn(auditable,item.field)&&item.field!=='clean'){
       const reset=J.button('이 항목 기본값 복원','link');
       reset.onclick=()=>{thing.input.value=auditable[item.field]??'';touched.delete(item.field);if(item.field==='multiple')usedFactor=benchmark?1:null;saveDraft();drawBasis();drawBenchmark();};
@@ -404,7 +387,8 @@ const FinoteValuationLab=(()=>{
   }
   function show(){
    const applied=values(),result=M.calculate(kind,applied),currency=result.unit==='원'?'원':result.unit==='%'?'%':'';
-   if(result.error&&kind==='sotp'&&meta.componentBasis&&!applied.parts)result.error='사업별로 확인한 배수를 적용하거나 각 사업의 지분가치를 입력해 주세요.';
+   if(result.error&&mode!=='가상 예시'&&methodKeys.includes('multiple')&&!Number.isFinite(applied.multiple))result.error='같은 기준의 비교 배수가 없어 이 회사의 기본 계산은 보류해요.';
+   if(result.error&&kind==='sotp'&&meta.componentBasis&&!applied.parts)result.error='근거가 있는 각 사업의 지분가치를 입력해 주세요.';
    const quote=result.error?'추정 보류':(result.unit==='원'?'주당 참고값 ':'참고 계산 ')+num(result.value,result.unit==='원'?0:4)+currency;
    const winning=el('div',null,'val-result-box');winning.append(el('b',quote,'val-result-number'),
     el('p',result.error||'실제 주가나 목표가가 아니에요.','valuation-caption'));
@@ -452,7 +436,7 @@ const FinoteValuationLab=(()=>{
    const middle=el('ul',null,'lab-evidence');for(const line of displayMid)middle.append(el('li',line));
    const detail=el('details',null,'q-proof');detail.append(el('summary','입력한 숫자와 자료'),inputSummary);
    detail.open=false;
-   for(const x of [...(live.refs||[]),...(benchmarkSource?[benchmarkSource]:[])]){const p=el('p',x.text+(x.url?' · ':''),'valuation-caption');if(x.url)p.append(link('출처',x.url));detail.append(p);}
+   for(const x of [...(live.refs||[]),...(benchmarkSource?[benchmarkSource]:[])]){detail.append(el('p',x.text,'valuation-caption valuation-source-note'));}
    if(displayMid.length>5){const more=el('details',null,'q-proof');more.append(el('summary','세부 계산 모두 보기'),middle);const show=el('ol',null,'lab-evidence');for(const line of displayMid.slice(0,3))show.append(el('li',line));
     calcPane.replaceChildren(calcTitle,J.headline('h3','계산 과정'),el('p',screenFormula,'q-help'),show,winning,more,detail);
    }else calcPane.replaceChildren(calcTitle,J.headline('h3','계산 과정'),el('p',screenFormula,'q-help'),middle,winning,detail);

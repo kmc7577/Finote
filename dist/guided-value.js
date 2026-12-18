@@ -153,7 +153,7 @@ function openBookValue(c,selector='.method-pick[data-value="PBR"]'){
  if(projectionSetup(c,forecast,'PBR',selector,reopen))return;
  const step=mountFinoteValuation('PBR · 가진 순자산으로 계산',selector);
  FinoteBookValue.render(step.body,{basis:actual,forward:convert(forecast),reference,period:prdText(reference?.period),company:c.name,
-  impact:(...args)=>FinoteReview.impact(c,'pbr',...args),reportContext:()=>valuationReportContext(c,'pbr'),saved:valuationControls(c,'pbr'),persist:value=>valuationControls(c,'pbr',value),saveVisual:model=>saveVisualization(c,model,'text'),peersHtml:peersCard(c,true),
+  impact:(...args)=>FinoteReview.impact(c,'pbr',...args),reportContext:()=>valuationReportContext(c,'pbr'),saved:valuationControls(c,'pbr'),persist:value=>valuationControls(c,'pbr',value),saveVisual:model=>saveVisualization(c,model,'text'),
   questionKeys:['payout'].filter(key=>projectionQuestionAvailable(forecast,'pbr',key)),optionalNet:projectionQuestionAvailable(forecast,'pbr','net'),paintQuestion:(host,key,done)=>projectionQuestion(host,c,key,updated=>done(convert(updated))),
   goBack:step.back});
  projectionSettings(c,forecast,step.body,reopen);
@@ -171,7 +171,14 @@ function methodInputs(c,id,p){
  if(id==='pbr'){
   const ref=industryMultipleFor(c,'PBR');
   initial.benchmark=FinoteBookValue.sectorBenchmark(ref,'PBR');
-  initial.values={bps:p?.model.book?.bps,multiple:initial.benchmark?.value??1};
+  initial.values={bps:p?.model.book?.bps,multiple:initial.benchmark?.value??null};
+ }
+ if(id!=='pbr'&&!initial.benchmark){
+  delete initial.values.multiple;
+  if(FinoteValuationLab.categories[id]?.fields.some(([k])=>k==='multiple')){
+   initial.notes=(initial.notes??[]).filter(t=>!t.includes('배수'));
+   initial.reasons=(initial.reasons??[]).filter(x=>x.key!=='multiple');
+  }
  }
  return initial;
 }

@@ -186,12 +186,10 @@ const questionView=(()=>{
     ${Q.hasCost(cur)&&!m.financial?`<div><span>${costLabel}</span><strong>${sizeCell(actualCost,cur[1])}</strong><strong>${sizeCell(nextCost,r.sales)}</strong></div>
     ${split?`<div><span>판매·관리비</span><strong>${sizeCell(split.sga,cur[1])}</strong><strong>${sizeCell(r.op!==null?r.sales*split.sga/cur[1]:null,r.sales)}</strong></div>`:''}
     <div><span>영업이익</span><strong>${sizeCell(cur[2],cur[1])}</strong><strong>${sizeCell(r.op,r.sales)}</strong></div>`:''}
-  </div><p class="caption">금액 아래 %는 각 열의 매출 100원 기준이에요. ${!split&&!m.financial?'영업비용은 매출에서 영업이익을 뺀 값이에요.':''}</p>
-  ${split&&r.sales>0?`<p class="valuation-caption q-default-cost"><b>원가율 ${nf(100*split.cost/cur[1],2)}%는 ${h.end} 연결 공시와 같다고 놓았어요.</b> 판매·관리비 비중 ${nf(100*split.sga/cur[1],2)}%도 그대로예요. <a href="${esc(split.url)}" target="_blank" rel="noopener noreferrer">손익 원문</a></p>`:
-   Q.hasCost(cur)&&r.sales>0&&Number.isFinite(r.op)?`<p class="valuation-caption q-default-cost"><b>${reset==='cost'||m.cost.rate===0?'판매 100원당 전체 영업비용은 기준과 같다고 봤어요.':'판매 100원당 전체 영업비용에 선택한 차이를 적용했어요.'}</b> ${h?(h.kind==='ttm'?'공시 최근 4분기':base+'년 공시'):base+'년'+(c.estimate?' 추정':'')} ${nf(Q.ratio(cur),2)}원 → 전망 ${nf(Q.ratio(cur)+(reset==='cost'?0:m.cost.rate),2)}원. 제조원가만의 비율은 아니에요.</p>`:''}
-  ${h?`<p class="caption q-basis">${esc(H.reason(h))} ${H.period(h)} 동안 연 변화율을 복리로 적용했어요.${h.receipts.map((v,i)=>` <a href="${FinoteLatest.link(v)}" target="_blank" rel="noopener noreferrer">${i?'연간 공시':'기준 공시'}</a>`).join('')}</p>`:c.estimate?`<p class="caption q-basis">${esc(c.estimate.label)}: ${esc(c.estimate.rule)}. ${esc(c.estimate.report)} ${esc(c.estimate.filed)} 공시 기준이에요.</p>`:''}
+  </div>
+  <p class="caption">금액 아래 %는 각 열의 매출 100원 기준이에요.${h?' 연간 수준 전망으로, 달력연도 합계와는 달라요.':''}</p>
+  ${r.sales>0&&Number.isFinite(r.op)&&!m.financial?`<p class="valuation-caption q-default-cost">${split?'공시의 원가와 판매·관리비 비중을 유지했어요.':(reset==='cost'||m.cost.rate===0?'전체 영업비용 비중을 유지했어요.':'직접 정한 전체 영업비용 비중을 적용했어요.')}</p>`:''}
   ${r.op!==null?`<div class="q-change">영업이익 변화 <strong>${effect(r.op-cur[2])}</strong></div>`:''}
-  <p class="q-help">${explain}</p>
   ${reset?`<p class="q-trial">${trial}</p>${trigger('compare','원래 예상으로 돌아가기','btn soft')}`:
    `<div class="q-try">${can('sales')?trigger('compare','매출이 그대로라면?','btn soft tiny','sales'):''}
     ${r.op!==null&&can('cost')?trigger('compare','비용 비중이 그대로라면?','btn soft tiny','cost'):''}</div>`}

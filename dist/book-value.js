@@ -55,7 +55,7 @@ const FinoteBookValue=(()=>{
   const chooser=el('section',null,'val-input-pane'),calc=el('section',null,'val-calc-pane'),report=el('section',null,'val-report-pane'),guide=el('section',null,'val-input-pane');
   const length=questionKeys.length+3,progress=(i,t)=>el('p',i+'/'+length+' · '+t,'q-step');
   host.append(guide,chooser,calc,report);guide.hidden=true;calc.hidden=true;report.hidden=true;
-  const benchmark=sectorBenchmark(reference,'PBR',period),base=benchmark?.value??1;
+  const benchmark=sectorBenchmark(reference,'PBR',period),base=benchmark?.value??null;
   let bps=basis?.bps??null,type=basis?.type??null,multiple=base,factor=1,mOrigin=adjustText(1,benchmark),manualBreakdown=null;
   let manualEquity=null,manualShares=null;
   const saveDraft=()=>{if(type!=='example')persist?.({factor,source:benchmark?.label??null,multiple,baseActual:preferActual,
@@ -74,19 +74,19 @@ const FinoteBookValue=(()=>{
   function setBasis(){
    basis=preferActual?actual:forward??actual;bps=basis?.bps??null;type=basis?.type??null;manualBreakdown=null;show();
   }
-  const location=el('p',benchmark?'업종 기준 PBR '+multiplierText(base)+'배 · '+benchmark.label+' · ':'맞는 업종 지수 PBR을 확인하지 못했어요. 1배는 업종 값이 아닌 계산 예시예요.','valuation-caption');
+  const location=el('p',benchmark?'업종 기준 PBR '+multiplierText(base)+'배 · '+benchmark.label+' · ':'같은 기준의 업종 PBR이 없어 이 회사의 기본 계산은 보류해요.','valuation-caption');
   if(benchmark)location.append(link('KOSIS 원문',benchmark.url),document.createTextNode(' · 산업별 지수로, 회사별 PBR의 단순 평균이 아니에요.'));
   chooser.append(location);
   const display=el('div',null,'pbr-applied val-result-box');display.setAttribute('role','status');chooser.append(display);
-  const h=el('h3',benchmark?'업종 기준보다 어떻게 볼까요?':'1배 예시보다 어떻게 볼까요?');chooser.append(h);
+  const h=el('h3',benchmark?'업종 기준보다 어떻게 볼까요?':'1배 예시보다 어떻게 볼까요?');if(benchmark)chooser.append(h);
   const row=el('div',null,'pbr-options');row.setAttribute('role','group');row.setAttribute('aria-label','배수 보정 선택');
   const by=[];
-  for(const {factor:f,multiple:m} of band(base)){
+  for(const {factor:f,multiple:m} of (benchmark?band(base):[])){
    const label=adjustLabel(f)+' · '+multiplierText(m)+'배',b=el('button',label,'btn soft');b.type='button';by.push([f,b,label]);
-   b.addEventListener('click',()=>{const remain=FinoteViewportPosition.capture(b);multiple=m;factor=f;mOrigin=adjustText(f,benchmark);custom.value='';show();saveDraft();remain(b);});
+   b.addEventListener('click',()=>{const remain=FinoteViewportPosition.capture(b);multiple=m;factor=f;mOrigin=adjustText(f,benchmark);show();saveDraft();remain(b);});
    row.append(b);
   }
-  chooser.append(row,el('p',benchmark?'보정하지 않으면 출처에 있는 업종 지수 배수를 써요. ±20%는 Finote가 제안하는 시나리오예요.':'±20%는 1배 예시의 보정 폭이에요. 과거 자료나 적정 범위가 아니에요.','valuation-caption'));
+  if(benchmark)chooser.append(row,el('p',benchmark?'보정하지 않으면 출처에 있는 업종 지수 배수를 써요. ±20%는 Finote가 제안하는 시나리오예요.':'±20%는 1배 예시의 보정 폭이에요. 과거 자료나 적정 범위가 아니에요.','valuation-caption'));
   const number=(label,placeholder,step='any')=>{
    const wrap=el('label',label,'field'),input=el('input');input.type='number';input.step=step;input.inputMode='decimal';input.placeholder=placeholder;
    wrap.append(input);return {wrap,input};
@@ -94,22 +94,19 @@ const FinoteBookValue=(()=>{
   const opt=el('details',null,'q-proof');opt.append(el('summary','내 숫자로 계산하기'));
   const {wrap:bpsField,input:bpsInput}=number('한 주의 순자산 (원)','선택'),{wrap:equityField,input:equityInput}=number('보통주 몫의 순자산 (억 원)','선택');
   const {wrap:shareField,input:shareInput}=number('같은 날의 유통보통주 수 (주)','선택','1');
-  const {wrap:multipleField,input:custom}=number('직접 정할 배수','0 초과, 100배 이하');
   const manual=J.button('입력 적용','btn soft'), message=el('p',null,'error');message.setAttribute('role','alert');
-  opt.append(el('p','한 주의 순자산을 직접 넣거나, 총액과 같은 날의 주식 수를 함께 넣어요. 배수만 바꿔도 돼요.','valuation-caption'),bpsField,equityField,shareField,multipleField,manual,message);
+  opt.append(el('p','한 주의 순자산을 직접 넣거나, 총액과 같은 날의 주식 수를 함께 넣어요.','valuation-caption'),bpsField,equityField,shareField,manual,message);
   manual.addEventListener('click',()=>{
-   const has=x=>x.value!=='',direct=has(bpsInput)?bpsInput.valueAsNumber:null,rate=has(custom)?custom.valueAsNumber:multiple;
-   if(!real(rate)||rate<=0||rate>100){message.textContent='배수는 0보다 크고 100 이하로 넣어 주세요.';return;}
+   const has=x=>x.value!=='',direct=has(bpsInput)?bpsInput.valueAsNumber:null;
    const typed=has(bpsInput)||has(equityInput)||has(shareInput);
    const newBps=direct!==null?direct:typed?perShare(equityInput.valueAsNumber*1e8,shareInput.valueAsNumber):bps;
    if(typed&&(!real(newBps)||Math.abs(newBps)>1e12)){message.textContent='한 주의 순자산 또는 순자산과 유통보통주 수를 확인해 주세요.';return;}
    if(typed){bps=newBps;type='manual';manualBreakdown=direct===null?[equityInput.valueAsNumber,shareInput.valueAsNumber]:null;
     manualEquity=manualBreakdown?.[0]??null;manualShares=manualBreakdown?.[1]??null;}
-   if(has(custom)){factor=null;mOrigin='사용자가 입력한 배수';}
-   multiple=rate;message.textContent='';show();saveDraft();
+   message.textContent='';show();saveDraft();
   });
-  if(!actual&&!forward){
-   const sample=J.button('가상 예시로 보기','btn soft');sample.onclick=()=>{bps=10000;type='example';show();};chooser.append(sample);
+  if(!benchmark||!actual&&!forward){
+   const sample=J.button('가상 예시로 보기','btn soft');sample.onclick=()=>{bps=10000;multiple=1;type='example';factor=null;mOrigin='가상 예시 배수';show();};chooser.append(sample);
   }
   chooser.append(opt);
   if(peersHtml){
@@ -145,7 +142,7 @@ const FinoteBookValue=(()=>{
     if(basis.shareUrl)dateBox.append(document.createTextNode(' · '),link('기말 주식 수 근거',basis.shareUrl));
    }
    for(const [f,b,label] of by){const selected=factor===f;b.setAttribute('aria-pressed',String(selected));b.textContent=label+(selected?'  ✓ 선택됨':'');b.classList.toggle('primary',selected);b.classList.toggle('soft',!selected);}
-   display.replaceChildren(el('span','적용 배수','valuation-caption'),el('strong',multiplierText(multiple)+'×','val-result-number'),el('small',mOrigin+(benchmark&&factor!==null?' · '+benchmark.label:''),'valuation-caption'));
+   display.replaceChildren(el('span','적용 배수','valuation-caption'),el('strong',real(multiple)?multiplierText(multiple)+'×':'자료 없음','val-result-number'),el('small',mOrigin+(benchmark&&factor!==null?' · '+benchmark.label:''),'valuation-caption'));
   }
   next.onclick=()=>{
    saveDraft();
@@ -155,9 +152,9 @@ const FinoteBookValue=(()=>{
     type==='equal-total'?'공시 자본 '+num(basis.parent/1e12,3)+'조 원 ÷ 기말 전체 유통주식 '+num(basis.total)+'주.':type==='verified'&&real(basis.parent)&&validShares(basis.common)?'공시 지배주주 순자산 '+num(basis.parent/1e12,3)+'조 원 ÷ 유통보통주 '+num(basis.common)+'주.':
     manualBreakdown&&type==='manual'?'직접 입력 순자산 '+num(manualBreakdown[0],2)+'억 원 ÷ 유통보통주 '+num(manualBreakdown[1])+'주.':null);
    const benchmarkUsed=!!benchmark&&factor!==null;
-   const applied=multiplierText(multiple)+'배 · '+mOrigin+(benchmarkUsed?' · '+benchmark.label:'');
+   const applied=(real(multiple)?multiplierText(multiple)+'배':'같은 기준의 업종 배수 없음')+' · '+mOrigin+(benchmarkUsed?' · '+benchmark.label:'');
    const rateLine=benchmarkUsed?'업종 기준 '+multiplierText(base)+'배 × '+multiplierText(factor)+' = 적용 '+multiplierText(multiple)+'배.':null;
-   const equation=n===null?bps===null?'한 주의 순자산이 없어서 추정값을 표시하지 않아요.':'순자산이 0 이하이면 양의 주가를 추정하지 않아요.':
+   const equation=n===null?!real(multiple)?'같은 기준의 업종 PBR이 없어 추정값을 표시하지 않아요.':bps===null?'한 주의 순자산이 없어서 추정값을 표시하지 않아요.':'순자산이 0 이하이면 양의 주가를 추정하지 않아요.':
     num(bps,2)+'원/주 × '+multiplierText(multiple)+'배 ≈ '+num(n)+'원/주';
    const caveat=type==='example'?'가상 숫자를 넣어 계산 순서만 확인했어요.':(type==='equal'||type==='equal-total'||isForward())?bookText()+(isForward()&&type!=='forecast-proxy'?' '+basis.assumption:''):who()+'. 날짜가 있는 값은 해당 공시 시점 값이에요.';
    const marketNote=benchmarkUsed?referenceMessage:null;
@@ -169,7 +166,7 @@ const FinoteBookValue=(()=>{
     type==='example'?[]:['공시 당시 또는 직접 입력한 순자산을 사용해 매출 전망은 이 값에 반영되지 않아요.'];
    const model=J.makeReport({company,date:point?point+(isForward()?' 같은 실적 전망 기준 · ':' 실제 장부 기준 · ')+mOrigin:'가정 시나리오 · 실제 장부 기준일 미사용',
     method:'PBR · 한 주의 순자산으로 보기',kind:'pbr',estimate:n===null?'한 주의 가치 추정 보류':'한 주 참고값 약 '+num(n)+'원',
-    context:[...changes,...(live.rows??[])],pdfSummary:live.pdfSummary,pdfCharts:live.pdfCharts,pdfMultiple:{value:multiplierText(multiple)+'배',basis:mOrigin+(benchmarkUsed?' · '+benchmark.label:'')},inputs:[bpsText,'적용 PBR '+applied,...(explain?[explain]:[])],steps:[...(rateLine?[rateLine]:[]),equation],refs,
+    context:[...changes,...(live.rows??[])],pdfSummary:live.pdfSummary,pdfCharts:live.pdfCharts,pdfMultiple:real(multiple)?{value:multiplierText(multiple)+'배',basis:mOrigin+(benchmarkUsed?' · '+benchmark.label:'')}:null,inputs:[bpsText,'적용 PBR '+applied,...(explain?[explain]:[])],steps:[...(rateLine?[rateLine]:[]),equation],refs,
     warning:[caveat,...(marketNote?[marketNote]:[]),'적용 배수는 가정이고 현재 주가나 투자 권유가 아니에요.']});
    const hero=el('div',null,'val-result-box');
    hero.append(el('p',bpsText),el('p','적용 배수 '+applied),...(rateLine?[el('p',rateLine,'valuation-caption')]:[]),el('strong',equation,'val-result-number'));

@@ -39,7 +39,7 @@ const FinoteReview=(()=>{
   if(id==='reverse-dcf'&&!d.sharePrice)return '성장률을 역산하려면 비교할 한 주 가격을 입력해 주세요.';
   if(id==='ev-ebit'&&finite(x.op)&&x.op<=0)return '예상 영업이익이 0 이하라 이 배수를 적용할 수 없어요.';
   if(id==='ev-ebitda'&&finite(x.ebitda)&&x.ebitda<=0)return '상각 전 예상 이익이 0 이하라 이 배수를 적용할 수 없어요.';
-  if('multiple' in d&&!(d.multiple>0))return '같은 기준으로 비교할 수 있는 배수를 입력해 주세요.';
+  if('multiple' in d&&!(d.multiple>0))return '같은 기준의 비교 배수가 없어 이 회사의 기본 계산은 보류해요.';
   if(id==='rim'&&!(d.bps>0))return '출발 시점의 양수인 주당순자산이 필요해요.';
   if(id==='ddm'&&d.termBase===0)return '유지할 수 있는 주당배당이 0원이라 이 방식은 쓸 수 없어요.';
   if(d.flows?.at(-1)<=0&&d.flows)return '마지막 기간에 남는 현금이 0 이하라 이후 가치를 구할 수 없어요.';

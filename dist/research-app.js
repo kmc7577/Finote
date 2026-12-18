@@ -20,13 +20,15 @@ function valuationReportContext(c,id){
    refs.push({text:'삼성전자 2026년 3분기 연결 공시',url:SamsungSimple.filing.quarter});
    if(!x.hold)rows.push('기준 연간 매출 '+krw(inputs.sales)+' → 전망 '+krw(x.sales)+'.',
     '연 매출 변화 '+(x.annual>0?'+':'')+x.annual.toLocaleString('ko-KR',{maximumFractionDigits:4})+'%'+' · 매출원가율 '+nf(x.costRate,2)+'%'+(objects.horizon.costRate===null?'(공시와 동일 가정)':'(직접 입력)')+'.',
+    '연 변화율을 '+inputs.months+'개월 복리로 적용한 배율은 '+nf(x.multiplier,9)+'배예요. 2027년 1~12월 합계가 아니라 연간 수준이에요.',
+    '판관비는 연 물가 가정 '+nf(SamsungSimple.inflation,2)+'%를 한 번 반영했어요. 연구개발비 등은 공시 판관비에 포함된 범위에서 반영했어요.',
     '2027년 말 영업이익 전망 '+krw(x.op)+'. 당시 공시와 전망의 시점을 구분해요.');
   }
  }else{
   const d=FinoteQuestions.draft(c,state.questions?.[c.id]), m=FinoteQuestions.model(c,d);
   if(m.horizon){
    date=(m.horizon.dateKnown?m.horizon.end:m.horizon.row[0]+'년 연간 기준')+' → 2027년 말 실적 전망';
-   rows.push(FinoteForecastHorizon.reason(m.horizon));
+   rows.push(FinoteForecastHorizon.reason(m.horizon) + " " + FinoteForecastHorizon.period(m.horizon) + " 동안 연 변화율을 복리로 적용했어요.");
    for(const r of m.horizon.receipts)refs.push({text:'실적 전망에 사용한 DART 공시',url:FinoteLatest.link(r)});
   }
   const proj=FinoteQuestions.forecast(c,m);
@@ -37,7 +39,12 @@ function valuationReportContext(c,id){
    rows.push(m.segment.name+' 공시 매출 '+krw(m.segment.base)+' → 예상 '+krw(proj.sales-other)+'. 남은 사업 '+krw(other)+'를 유지해서 전체 '+krw(proj.sales)+'에 한 번만 반영했어요.');
    refs.push({text:m.segment.name+' 기준일 '+m.segment.end+' 사업별 공시',url:m.segment.url});
   }
-  if(Number.isFinite(proj?.op)&&!state.questions?.[c.id]?.forecastAnswers?.duration)rows.push('예상 영업이익 '+krw(proj.op)+' · 공시 영업비용 비율을 같은 범위로 유지했어요.');
+  if(Number.isFinite(proj?.op)&&!state.questions?.[c.id]?.forecastAnswers?.duration){
+   const split=m.horizon&&FinoteForecastHorizon.split(c,m.horizon), rate=FinoteQuestions.ratio(m.base), adjusted=rate+(m.cost?.rate??0);
+   const assumptions=split&&m.base[1]>0?'공시 원가율 '+nf(100*split.cost/m.base[1],2)+'%, 판매·관리비 비율 '+nf(100*split.sga/m.base[1],2)+'%를 유지했어요.':Number.isFinite(rate)?'매출 100원당 전체 영업비용 '+nf(rate,2)+'원 → '+nf(adjusted,2)+'원. 제조원가만의 비율은 아니에요.':'';
+   rows.push('예상 영업이익 '+krw(proj.op)+'. '+assumptions);
+   if(split?.url&&!refs.some(x=>x.url===split.url))refs.push({text:'매출원가와 판매·관리비 연결 손익계산서',url:split.url});
+  }
  }
  const scenario=typeof currentProjection==='function'?currentProjection(c):null,model=scenario?.model;
  if(model){
