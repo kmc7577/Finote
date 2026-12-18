@@ -23,7 +23,7 @@ const base=process.env.FINOTE_URL||'http://127.0.0.1:3000/';
  }
  await page.click('.brand');
  await page.click('header [data-action="guides"]');
- await page.waitForSelector('[data-ss=go][data-value=sales]');
+ await page.waitForSelector('[data-ss=h-go][data-value=sales]');
  await page.goto(new URL('#simple-04',base).href);
  await page.waitForSelector('.q-choices');
  const step=async(q,value)=>page.click('[data-q="'+q+'"]'+(value?'[data-value="'+value+'"]':''));

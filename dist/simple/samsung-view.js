@@ -1,5 +1,5 @@
 'use strict';
-const samsungFlow=(()=>{
+const samsungLegacyFlow=(()=>{
  const S=SamsungSimple;
  const factor=x=>1+x/100;
  const ss=companies.find(c=>c.id==='ss'),f=S.sample(ss);
@@ -23,7 +23,7 @@ const samsungFlow=(()=>{
  // Drafts from before the sales question open at a screen that no longer exists. Move them to the first question.
  const draft=()=>{
   const s=state.samsung||{draft:S.initial(),saved:[],open:null},d=s.draft;
-  if(S.fields.includes(d.at)&&![...S.sequence(d),...S.valuationSteps(d)].includes(d.at))d.at=S.sequence(d)[0];
+  if(!d.horizon&&S.fields.includes(d.at)&&![...S.sequence(d),...S.valuationSteps(d)].includes(d.at))d.at=S.sequence(d)[0];
   return s;
  };
  const title={sales:'내년 매출',driver:'매출 변화의 원인',price:'판매 가격',volume:'판매량',total:'전체 매출',material:'개당 재료값',rd:'연구개발비',other:'그 밖의 비용',g:'장기 성장률',r:'바라는 수익률',roe:'자본 100원당 이익',per:'직접 정한 PER',pbr:'직접 정한 PBR'};
@@ -335,4 +335,459 @@ const samsungFlow=(()=>{
   delete d.pending;commit(s,false);
  }
  return {view,action,manual,pair,links};
+})();
+
+// Keep previous drafts and report snapshots on their original calculation path.
+const samsungFlow=(()=>{
+ const S=SamsungSimple,L=samsungLegacyFlow,V=S.horizonVersion;
+ const filing=S.filing;
+ const company=companies.find(c=>c.id==='ss');
+ const data=typeof FinoteLatestData==='undefined'?null:FinoteLatestData;
+ const f=S.baseline(company,data?.companies?.ss);
+ const saved=()=>state.samsung?.saved??[];
+ const open=()=>saved()[state.samsung?.open];
+ const current=()=>state.samsung?.draft;
+ const modern=()=>open()?open().version===V:!!current()?.horizon||!current();
+ const fresh=()=>({...S.initial(),methods:[],horizon:{version:V,receipt:f.receipt,costRate:null,commonRatio:null,shares:null}});
+ const getDraft=()=>current()?.horizon?current():fresh();
+ const btn=(action,label,value='',css='btn')=>`<button class="${css}" data-action="ss" data-ss="${action}" data-value="${value}">${label}</button>`;
+ const heading=t=>`<h1 tabindex="-1" id="q-title">${t}</h1>`;
+ const line=(label,value)=>`<div class="ss-line"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
+ const money=x=>x==null?'자료 부족':krw(x);
+ const p=n=>Number.isFinite(n)?compact(n)+'%':'자료 부족';
+ const growthLabel='2027년 말 기준 연간 매출 수준';
+ const period='2025-10-01~2026-09-30 연결 실적';
+ const heldBps='보통주 귀속 순자산이 확인되지 않아 PBR과 RIM을 보류했어요.';
+ const sourceLinks=()=>`<a href="${filing.quarter}" target="_blank" rel="noopener">2026년 3분기 연결 공시</a> · <a href="${filing.annual}" target="_blank" rel="noopener">2025년 연결 연간 공시</a>`;
+ const basisText=()=>`실적 기준일 ${f.end??'미확인'} · 공시일 ${f.filed??'미확인'} · 앱 자료 반영일 ${data?.built??'미확인'}`;
+ const valuation=(d,x)=>{
+  if(x.hold||!(x.eps>0))return [];
+  return d.methods.filter(m=>['PER','directPER'].includes(m)).map(m=>{
+   const a=m==='PER'?valueInputs(d):{per:d.answers.per?.value??null};
+   return {method:m,...S.evaluate(m,{eps:x.eps,...a}),assumptions:a};
+  });
+ };
+ const sections=(d,x,time)=>{
+  const results=valuation(d,x);
+  return [
+   ['기업과 작성 기준',`삼성전자 (005930) · ${new Date(time).toLocaleDateString('ko-KR')}`,basisText()],
+   ['핵심 전망',x.hold||`${growthLabel} ${money(x.sales)} · 영업이익 ${money(x.op)}`],
+   ['공시 실적',x.hold?'확인된 누적 매출 '+money(f.quarterSales):`${period} · 매출 ${money(f.sales)} · 매출원가 ${money(f.cost)} · 판관비 ${money(f.selling)} · 영업이익 ${money(f.op)}`],
+   ['내 답과 앱이 채운 값',...factors(d).map(k=>names[k]+' · '+provenance(d,k)+' · '+amount(k,applied(d,k)))],
+   ['매출과 비용 가정',...(x.hold?[x.hold]:[
+    `${revenueText(d)} → ${f.months}개월 적용 배율 ${nf(x.multiplier,9)} → ${growthLabel} ${money(x.sales)}`,
+    `${d.horizon.costRate===null?'앱 기본값 · 공시 원가율':'사용자 선택 · 원가율'} ${p(x.costRate)} → 매출원가 ${money(x.cost)}`,
+    `앱 기본값 · 판관비 전체에 연 물가 ${p(S.inflation)}를 한 번 적용 → ${money(x.selling)}. 매출에서 원가와 판관비를 빼면 영업이익 ${money(x.op)}.`
+   ])],
+   ['한 주의 가치',heldBps,...(!(x.eps>0)?['한 주에 돌아오는 양수의 이익을 확인하기 전까지 PER을 보류해요.']:[]),...(x.eps==null?[]:[
+    `정상화 기본 EPS ${nf(x.eps,2)}원. 예상 매출 × 연간 영업이익률 중앙값 ${p(100*f.normal)} × 2023~25년 지배주주 이익/영업이익 중앙값 ${p(100*f.normalNetConversion)} × 보통주 귀속률 ${p(x.commonRatio)} ÷ 가중평균 유통 보통주 ${nf(x.shares)}주.`,
+    `귀속률 및 주식 수 · ${d.horizon.commonRatio!==null||d.horizon.shares!==null?'사용자 수정 포함':'앱 기본값 · 2026년 1~3분기 공시 주석 23의 기준 유지'}. 전망 희석 EPS는 미래 희석 자료가 없어 보류.`
+   ]),...results.map(v=>v.won==null?statusText(v):
+    `${v.method==='PER'?'이론':'직접 입력'} PER ${nf(v.multiple,2)}배 × 정상화 EPS → ${nf(v.won)}원${v.low==null?'':` · 요구수익률 ${p(v.assumptions.r)}, 성장률 ${p(v.assumptions.g)}, ROE ${p(v.assumptions.roe)} · 민감도 ${nf(v.low)}~${nf(v.high)}원`}`)],
+   ['다음에 확인할 사항','가격과 제품 구성이 달라지면 실제 원가율도 달라질 수 있어요. 2026년 4분기 정기공시와 2027년 실제 비용을 확인하세요.'],
+   ['출처와 작성 원칙',filing.quarter,filing.annual,'2026년 4분기는 공란으로 두었어요. 2027년 말 수준은 2027년 달력 연도 합계와 구분합니다. 투자 권유가 아닙니다.',d.memo]
+  ];
+ };
+ function comparisonChart(x,base){
+  if(!Number.isFinite(x?.sales)||!Number.isFinite(base?.sales)||!(base.sales>0))return '';
+  const scale=Math.max(x.sales,base.sales);
+  return `<figure class="ss-compare"><figcaption>기준 매출과 전망 매출</figcaption>
+   ${[['최근 공시 4개 분기',base.sales],['2027년 말 연간 수준',x.sales]].map(([label,n])=>
+    `<div>${esc(label)} · ${esc(money(n))}<meter min="0" max="${scale}" value="${n}" aria-label="${label}"></meter></div>`).join('')}</figure>`;
+ }
+ // Freeze display values alongside the numeric snapshot. Reopening never calls the live model.
+ function researchModel(d,x,time,blocks){
+  const vals=valuation(d,x);
+  const theory=vals.find(v=>v.method==='PER');
+  const best=vals.find(v=>v.won!=null);
+  const sign=(n,unit='%')=>(n>=0.005?'+':'')+nf(n,2)+unit;
+  const change=(a,b)=>sign(100*(a/b-1));
+  const tr=n=>nf(n/10000,2);
+  const valid=!x.hold;
+  const rows=valid?['sales','cost','selling','op'].map((k,i)=>[
+   ['매출','매출원가','판매관리비','영업이익'][i],tr(f[k]),tr(x[k]),change(x[k],f[k])
+  ]):[];
+  const margin=100*x.op/x.sales,prior=100*f.op/f.sales;
+  if(valid)rows.push(['영업이익률',nf(prior,2)+'%',x.sales?nf(margin,2)+'%':'—',x.sales?sign(margin-prior,'%p'):'—']);
+  const assumptions=factors(d).map(k=>{
+   const raw=applied(d,k);
+   const used=k==='price'?x.parts?.p:k==='volume'?x.parts?.q:null;
+   return [names[k],amount(k,used??raw),provenance(d,k)+(used!=null&&used!==raw?' · 제안 '+p(raw):'')];
+  });
+  if(valid)assumptions.push(['매출 100원당 만드는 비용',nf(x.costRate,2)+'원',d.horizon.costRate==null?'앱 기본값 · 최근 네 분기':'직접 입력'],
+   ['판매와 관리에 드는 돈','연 '+p(S.inflation),'앱 기본값 · 물가 가정']);
+  const grid=[];
+  if(theory?.won!=null){
+   const a=theory.assumptions;
+   const rates=[a.g-1,a.g,a.g+1];
+   grid.push(['수익률 ＼ 성장률',...rates.map(p)]);
+   for(const r of [a.r-1,a.r,a.r+1]){
+    grid.push([p(r),...rates.map(g=>{
+     const {won}=S.value('PER',{...a,r,g,eps:x.eps});
+     return won==null?'—':nf(won);
+    })]);
+   }
+  }
+  const segments=filing.segments.slice(0,4),total=segments.reduce((a,b)=>a+b,0);
+  const mix=segments.map((n,i)=>[['모바일·가전','반도체','디스플레이','하만'][i],n/total*100,tr(n)]).sort((a,b)=>b[1]-a[1]);
+  const target=best?nf(best.won)+'원':vals.length||!(x.eps>0)?'평가 보류':'실적만 분석';
+  const direction=n=>Math.abs(n)<.005?'유지':n>0?'증가':'감소';
+  const headline=valid?`매출 ${direction(100*(x.sales/f.sales-1))}, 영업이익 ${direction(100*(x.op/f.op-1))}`:'실적 자료 확인 필요';
+  const insight=valid&&x.sales>0?`매출 100원당 영업이익은 ${nf(prior,2)}원에서 ${nf(margin,2)}원으로 ${Math.abs(margin-prior)<.005?'유지돼요':margin>prior?'늘어요':'줄어요'}.`:'';
+  const summary=valid?`매출 ${change(x.sales,f.sales)} · 영업이익 ${change(x.op,f.op)}`:x.hold;
+  const explanation=valid?`${revenueText(d)}. 이 속도가 ${f.months}개월 이어지면 연간 매출은 ${tr(x.sales)}조 원이에요. 매출 100원당 ${nf(x.costRate,2)}원을 제품을 만드는 데 쓰고 판매·관리 비용 ${tr(x.selling)}조 원을 빼면 ${tr(x.op)}조 원이 남아요. ${insight}`:
+   '확인된 누적 매출 '+money(f.quarterSales);
+  return {edition:1,date:new Date(time).toLocaleDateString('ko-KR'),basis:basisText(),headline,summary,explanation,rows,mix,
+   adjustment:tr(filing.segments[4]),net:tr(total+filing.segments[4]),
+   target,method:best?.method==='directPER'?'직접 정한 배수':'내 답으로 본 가치',
+   assumptions,grid,range:grid.length?`${nf(theory.low)}~${nf(theory.high)}원 · ${9-theory.excluded}개 조합`:'',
+   values:vals.map(v=>[v.method==='PER'?'이익 기준 가치 (PER)':'직접 정한 배수 적용',
+    v.won==null?statusText(v):`${nf(x.eps,2)}원 × ${nf(v.multiple,2)}배 ≈ ${nf(v.won)}원`]),
+   note:x.eps>0?'평소 이익률로 한 주의 이익을 계산해요. 만드는 비용만 바꾸면 영업이익은 달라지지만 한 주의 가치는 그대로예요.':
+    '보통주 한 주에 돌아오는 양수의 이익이 확인될 때까지 이익 기준 평가를 보류해요.',
+   basisEPS:x.eps!=null?blocks.find(([title])=>title==='한 주의 가치').slice(2,4):[],held:heldBps,
+   risk:blocks.find(([title])=>title==='다음에 확인할 사항')[1],sources:[filing.quarter,filing.annual],memo:d.memo};
+ }
+ function research(m){
+  const table=(title,head,rows,cls='')=>`<table class="${cls}" aria-label="${title}"><thead><tr>${head.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
+   <tbody>${rows.map(([k,...cells])=>`<tr><th scope="row">${esc(k)}</th>${cells.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const mast=(title,num)=>`<div class="fr-mast"><b>Finote</b><span>${title}</span><small>${num} / 02</small></div>`;
+  const links=m.sources.map((url,i)=>{
+   const title=i?'2025년 연간 보고서':'2026년 3분기 연결재무제표';
+   return /^https:\/\/images\.samsung\.com\//.test(url)?`<a href="${esc(url)}" target="_blank" rel="noopener">${title}</a>`:esc(title);
+  }).join(' · ');
+  return `<article class="ss-report fr">
+   <div class="fr-sheet">
+    ${mast('기업분석 리포트','01')}
+    <div class="fr-name"><h1 id="q-title" tabindex="-1">삼성전자 <small>005930</small></h1><span>작성일 ${esc(m.date)}</span></div>
+    <div class="fr-headline">${esc(m.headline)}</div>
+    <div class="fr-lead"><div><small>최근 네 분기 대비 2027년 말 연간 수준</small>
+     <strong>${esc(m.summary)}</strong></div>
+     <div><small>${esc(m.method)} · 보통주 한 주</small><strong>${esc(m.target)}</strong></div></div>
+    <p class="fr-intro">${esc(m.explanation)}</p>
+    <h2>사업별 매출 구성 <small>2026년 1~3분기 · 조정 전</small></h2>
+    ${m.mix.map(([name,v,amt])=>`<div class="fr-bar"><span>${esc(name)}</span><i><i style="width:${Number(v)}%"></i></i><b>${nf(v,1)}%</b><span>${esc(amt)}조</span></div>`).join('')}
+    <p class="fr-fine">사업부 간 거래 등을 조정한 금액은 ${esc(m.adjustment)}조 원이며 연결 매출은 ${esc(m.net)}조 원이에요.</p>
+    ${m.rows.length?`<h2>연결 실적과 전망 <small>단위 · 조 원</small></h2>
+     ${table('연결 실적과 전망',['구분','공시 실적','내 전망','변화'],m.rows,'fr-income')}
+     <p class="fr-fine">공시 실적은 2025년 10월부터 2026년 9월까지의 합계예요. 내 전망은 2027년 말의 매출과 비용을 1년 단위로 나타낸 값이에요. 2027년 1~12월 합계와는 달라요.</p>`:''}
+    <div id="ss-print-note"${m.memo?'':' hidden'}><h2>내 메모</h2><p>${esc(m.memo)}</p></div>
+    <div class="fr-foot">${esc(m.basis)}</div>
+   </div>
+   <div class="fr-sheet">
+    ${mast('삼성전자  /  005930','02')}
+    <h2>무엇을 가정했나요?</h2>
+    ${table('내 답과 앱이 채운 값',['항목','적용값','근거'],m.assumptions,'fr-assume')}
+    <h2>보통주 한 주의 가치 <small>이익 기준 평가</small></h2>
+    ${m.values.length?m.values.map(([name,v])=>`<div class="fr-value"><span>${esc(name)}</span><b>${esc(v)}</b></div>`).join(''):'<p>이번 보고서는 실적 전망까지만 담았어요.</p>'}
+    <p>${esc(m.note)}</p>
+    ${m.grid.length?`<h2>가정에 따른 한 주의 가치 <small>단위 · 원</small></h2>
+     ${table('수익률과 성장률에 따른 가치',m.grid[0],m.grid.slice(1),'fr-grid')}
+     <p class="fr-fine">원하는 연 수익률과 이익 성장률을 각각 1%p씩 바꿔 봤어요. 가운데가 내 가정이에요. 계산 가능한 범위는 ${esc(m.range)}입니다.</p>`:''}
+    <h2>위험 요인과 다음 공시에서 볼 것</h2><p>${esc(m.risk)}</p>
+    <div class="fr-sources"><b>계산 근거와 출처</b>
+     ${m.basisEPS.map(v=>`<p>${esc(v)}</p>`).join('')}
+     <p>${esc(m.held)}</p><p>삼성전자 IR · ${links}</p></div>
+    <div class="fr-foot">Finote에서 개인이 작성한 모의 분석입니다. 매매를 권유하지 않습니다.</div>
+
+   </div></article>`;
+ }
+
+ function showReport(d,x,snap){
+  const time=Date.now(),blocks=snap?snap.sections:sections(d,x,time);
+  const model=snap?snap.research:researchModel(d,x,time,blocks);
+  const ready=model?.edition===1&&['rows','mix','assumptions','values','grid','basisEPS','sources'].every(k=>Array.isArray(model[k]))&&
+   ['rows','mix','assumptions','values','grid'].every(k=>model[k].every(Array.isArray));
+  const report=ready?research(model):heading('삼성전자 리포트')+`<article class="ss-report">${Array.isArray(blocks)&&blocks.every(b=>Array.isArray(b))?blocks.map(([name,...rows],index)=>
+   `<section><h2>${esc(name)}</h2>${rows.filter(Boolean).map(v=>`<p>${esc(v)}</p>`).join('')}${index===2?comparisonChart(snap?.result??x,snap?.inputs??f):''}</section>`).join(''):`<p class="ss-text">${esc(snap?.text)}</p>`}</article>`;
+  return report+`<div class="ss-report-actions">${snap?'':`<label class="field">메모<textarea id="ss-memo" maxlength="3000">${esc(d.memo)}</textarea></label>`}
+   <div class="q-footer">${snap?'':btn('h-go','결과 보기','result')}
+   ${snap?(snap.inputs?.receipt===f.receipt?btn('h-revise','가정 바꾸기','','btn primary'):''):btn('h-save','리포트 저장','','btn primary')}</div>
+   ${snap?btn('h-new','새 분석 시작','','link'):''} ${btn('h-print','인쇄 / PDF','','link')} ${btn('h-export','텍스트 내려받기','','link')}</div>`;
+ }
+ function market(){
+  const labels=['모바일·가전 DX','반도체 DS','디스플레이 SDC','하만'];
+  const amounts=filing.segments.slice(0,4);
+  const total=amounts.reduce((a,b)=>a+b,0);
+  const adjustment=filing.segments[4];
+  if(!(total>0)||!amounts.every(n=>Number.isFinite(n)&&n>=0)||!Number.isFinite(adjustment))return '';
+  const parts=amounts.map((value,i)=>({label:labels[i],value,share:100*value/total,index:i})).sort((a,b)=>b.value-a.value);
+  let offset=0;
+  const arcs=parts.map(({share,index})=>{
+   const arc=`<circle class="ss-part-${index}" cx="60" cy="60" r="49" pathLength="100"
+    stroke-dasharray="${share} ${100-share}" stroke-dashoffset="${-offset}"/>`;
+   offset+=share;
+   return arc;
+  }).join('');
+  return `<section class="ss-revenue">
+   <h2>사업부별 매출 구성</h2>
+   <p class="ss-period">2026년 1~3분기 · 내부거래 조정 전</p>
+   <div class="ss-distribution">
+    <div class="ss-wheel">
+     <svg viewBox="0 0 120 120" aria-hidden="true"><g transform="rotate(-90 60 60)" fill="none" stroke="currentColor" stroke-width="21">${arcs}</g></svg>
+     <span>부문 합계<b>${money(total)}</b></span>
+    </div>
+    <ul>${parts.map(({label,share,index})=>`<li><i class="ss-part-${index}"></i>${label}<b>${nf(share,1)}%</b></li>`).join('')}</ul>
+   </div>
+   <div class="ss-adjust"><span>내부거래 조정 등 ${money(adjustment)}</span><b>연결 매출 ${money(total+adjustment)}</b></div>
+   <div class="ss-net-bar" aria-hidden="true"><i style="width:${100*(total+adjustment)/total}%"></i></div>
+  </section>`;
+ }
+ function hundredWon(){
+  if(!(f.sales>0))return line('확인된 누적 매출',money(f.quarterSales));
+  const parts=[['매출원가',f.cost],['판관비',f.selling],['영업이익',f.op]];
+  return `<section class="ss-hundred"><h2>매출 100원 중</h2>
+   <p class="ss-period">2025년 10월~2026년 9월 · 최근 4개 분기 연결</p>
+   <div class="ss-cost-bar" aria-hidden="true">${parts.map(([,value])=>`<i style="width:${100*value/f.sales}%"></i>`).join('')}</div>
+   <div class="ss-cost-labels">${parts.map(([name,value])=>`<span><i></i>${name}<b>${nf(100*value/f.sales,1)}원</b></span>`).join('')}</div>
+  </section>`;
+ }
+ function composition(){
+  if(f.receipt!==filing.current)return hundredWon();
+  return `<div class="ss-composition">${market()}${hundredWon()}</div>`;
+ }
+ const input=(name,label,value)=>`<label class="field">${label}<input name="${name}" type="number" step="any" value="${esc(value??'')}"></label>`;
+ const form=(kind,body)=>`<form class="ss-horizon-form" data-kind="${kind}">${body}<button class="btn soft">적용</button><p class="error" role="alert"></p></form>`;
+ const history=S.sample(company);
+ const salesKeys=['price','volume','sales'];
+ const valueKeys=['g','r','roe'];
+ const names={price:'판매 가격',volume:'판매량',sales:'전체 매출',g:'앞으로 이익이 늘어나는 속도',r:'매년 벌고 싶은 최소 수익률',roe:'주주가 맡긴 100원으로 버는 돈'};
+ const compact=n=>Number(n.toFixed(5)).toLocaleString('ko-KR',{maximumFractionDigits:5});
+ const applied=(d,k)=>S.applied(history,d,k);
+ const amount=(k,n)=>n==null?'정하지 않음':k==='roe'?nf(n,2)+'원':compact(n)+'%';
+ const valueInputs=d=>Object.fromEntries(valueKeys.map(k=>[k,d.answers[k]?applied(d,k):null]));
+ function wording(k,d){
+  const price=applied(d,'price');
+  const volumeHint=price>0?'가격이 올라도 지금만큼 팔릴까요?':price<0?'가격이 내려가면 더 많이 팔릴까요?':'지금과 같은 가격이라면 몇 개나 팔릴까요?';
+  return {
+   price:['삼성전자가 파는 물건 가격이 올라갈 것 같나요?','2027년 말까지, 지금 파는 반도체나 스마트폰 한 개를 팔 때 받는 돈을 생각해 보세요.'],
+   volume:['그 가격이면 판매량은 어떻게 될 것 같나요?',volumeHint],
+   sales:['삼성전자가 물건을 팔아 받는 돈은 얼마나 달라질까요?','2027년 말까지 회사 전체가 1년에 파는 금액을 생각해 보세요.'],
+   g:['앞으로 10년 넘게 삼성전자가 남기는 이익은 어떻게 될까요?','오래 두고 봤을 때 물가는 한 해에 2%씩 오른다고 가정해요.'],
+   r:['삼성전자에 투자한다면 1년에 최소 몇 %는 벌고 싶나요?','100만 원을 투자했을 때를 생각해 보세요. 아래 금액은 예시예요. 정하지 않아도 리포트를 저장할 수 있어요.'],
+   roe:['주주가 맡긴 돈 100원으로 삼성전자가 매년 얼마를 벌 수 있을까요?',`최근 3년에는 한 해에 약 ${nf(history.roe,1)}원을 벌었어요. 세 해를 작은 순서로 놓았을 때 가운데 값이에요.`]
+  }[k];
+ }
+ function choices(k){
+  if(k==='g')return ['제자리일 것 같아요','물가보다 천천히 늘 거예요','물가만큼 늘 거예요','조금 더 빨리 늘 거예요','훨씬 더 빨리 늘 거예요'].map((label,value)=>({label,value}));
+  if(k==='r')return [8,10,12].map(value=>({label:`${value}만 원 · ${value}%`,value}));
+  if(k==='roe')return [...history.returns].sort((a,b)=>a-b).map((value,i)=>({
+   label:['저조한 해만큼','평소만큼','잘된 해만큼'][i]+' · '+nf(value,1)+'원',value
+  }));
+  const sizes=S.magnitudes(f.history??[]);
+  const labels=k==='price'?['많이 내려갈 것 같아요','조금 내려갈 것 같아요','비슷할 것 같아요','조금 올라갈 것 같아요','많이 올라갈 것 같아요']:
+   ['많이 줄어들 것 같아요','조금 줄어들 것 같아요','비슷할 것 같아요','조금 늘어날 것 같아요','많이 늘어날 것 같아요'];
+  if(!sizes)return [{label:labels[2],value:0}];
+  return [-sizes.large,-sizes.small,0,sizes.small,sizes.large].map((value,i)=>({value,label:labels[i]}));
+ }
+ function provenance(d,k){
+  const a=d.answers[k];
+  if(!a)return '미응답';
+  if(a.kind==='manual')return '직접 입력';
+  if(a.kind==='same')return '내 판단 · 비슷함';
+  if(a.kind==='proposal')return a.source;
+  const why={g:'장기 물가 목표',r:'기본값 없음',roe:'최근 3년 가운데 값'}[k]||'변화 없음';
+  return (a.kind==='skip'?'건너뜀':'판단 유보')+' · '+(k==='r'?why:'앱 기본값 · '+why);
+ }
+ function factors(d){
+  const keys=d.answers.price||d.answers.volume?['price','volume']:['sales'];
+  if(d.methods.includes('PER'))keys.push(...valueKeys.filter(k=>d.answers[k]&&(k!=='roe'||applied(d,'r')!=null)));
+  return keys;
+ }
+ function summaryRows(d,keys){
+  return keys.map(k=>btn('h-edit',`<span>${names[k]}<small>${esc(provenance(d,k))}</small></span><b>${amount(k,applied(d,k))}</b>${icon('pen',14)}`,k,'q-answer')).join('');
+ }
+ function revenueText(d){
+  const {parts,annual}=S.revenuePlan(d);
+  if(!parts)return '전체 매출 변화 · 연 '+p(annual);
+  return `가격 ${p(parts.p)} · 판매량 ${p(parts.q)} → 매출 연 ${p(annual)}`+
+   (parts.rule.includes('반씩')?' · 같은 매출 이력을 두 번 세지 않도록 큰 변화 폭을 반씩 나눴어요.':'');
+ }
+ function forward(d){
+  if(d.edit&&d.at==='r'&&applied(d,'r')!=null&&!d.answers.roe)return 'roe';
+  if(d.edit)return d.edit;
+  if(d.at==='price')return d.answers.volume?'forecast':'volume';
+  if(salesKeys.includes(d.at))return 'forecast';
+  if((d.at==='r'||(d.at==='g'&&d.answers.r))&&applied(d,'r')==null)return 'result';
+  return valueKeys.slice(valueKeys.indexOf(d.at)+1).find(k=>!d.answers[k])||'result';
+ }
+ function askOne(d){
+  const k=d.at,a=d.answers[k],operating=salesKeys.includes(k);
+  const [title,hint]=wording(k,d);
+  const dest=forward(d);
+  const back=d.edit||({price:'start',volume:'price',sales:'start',g:'forecast',r:'g',roe:'r'})[k];
+  const nextLabel=d.edit?'변경 반영':dest==='forecast'?'실적 전망 보기':dest==='result'?'한 주의 가치 보기':'다음';
+  const choicesHtml=choices(k).map(({label,value},i)=>{
+   const on=a?.value===value&&['proposal','same'].includes(a.kind);
+   return `<button class="q-choice" type="button" data-action="ss" data-ss="h-pick" data-value="${i}" aria-pressed="${on}">${label}</button>`;
+  }).join('');
+  const directLabel=k==='roe'?'100원으로 버는 돈 (원)':k==='r'?'한 해에 벌고 싶은 비율 (%)':'한 해 변화 (%)';
+  const explanation=operating?'가격과 수량을 따로 확인하기 어려워, 2021~2025년 삼성전자 매출이 변한 폭을 참고했어요. 방향은 내 답을 따르고, 두 제안의 방향이 같으면 더 큰 폭을 반씩 나눠요. 직접 정한 값은 그대로 써요.':'';
+  return `<div class="q-step">${operating?(k==='sales'?'전체 매출':k==='price'?'물건 가격 · 1 / 2':'판매량 · 2 / 2'):'한 주의 가치 · '+(valueKeys.indexOf(k)+1)+' / 3'}</div>
+   ${heading(title)}<p class="q-help">${hint}</p>
+   <div class="q-choices">${choicesHtml}</div>
+   <div class="ss-tools">${btn('h-uncertain','잘 모르겠어요','unsure','q-unsure')}${btn('h-uncertain','건너뛰기','skip','q-unsure')}</div>
+   ${a?`<div class="q-applied" role="status">${esc(provenance(d,k))} · ${amount(k,applied(d,k))}
+    ${k==='volume'?`<small>${revenueText(d)}</small>`:''}</div>`:''}
+   <details class="q-proof"><summary>직접 정할래요</summary>${form(k,input(k,directLabel,a?.kind==='manual'?a.value:null))}</details>
+   ${operating?`<details class="q-proof"><summary>숫자는 어떻게 정하나요?</summary>${explanation}</details>`:''}
+   <div class="q-footer">${btn('h-go','이전',back)}${a?btn('h-next',nextLabel,dest,'btn primary'):'<button class="btn primary" disabled>다음</button>'}</div>`;
+ }
+ function statusText(v){
+  if(v.won!==null)return nf(v.won)+'원';
+  if(v.method==='directPER')return '이익의 몇 배로 볼지 정해 주세요.';
+  const {r,g,roe}=v.assumptions;
+  if(r==null)return '매년 최소 얼마를 벌고 싶은지 정하면 계산할 수 있어요.';
+  if(g==null||roe==null)return '남은 질문에 답하면 한 주의 가치를 계산할 수 있어요.';
+  if(r-g<2-1e-10)return '벌고 싶은 비율이 이익이 늘어나는 속도보다 2%p 이상 높아야 계산할 수 있어요.';
+  return '100원으로 버는 돈이 양수이고, 이익이 늘어나는 비율보다 높아야 계산할 수 있어요.';
+ }
+ function worth(d,x,results){
+  const can=x.eps>0;
+  return `<h2>삼성전자 한 주는 얼마일까요?</h2>
+   ${!can?'<p class="q-help">평소 한 주에 돌아오는 이익이 0원보다 커야 계산할 수 있어요.</p>':''}
+   ${results.map(v=>`<div class="ss-val">${line(v.method==='PER'?'내 답으로 본 가치':'내가 정한 배수로 본 가치',statusText(v))}
+    ${v.won!==null?`<p>한 주가 버는 돈 ${nf(x.eps,2)}원 × ${nf(v.multiple,2)}배</p>`:''}
+    ${v.low!=null?`<small>이익이 늘어나는 속도와 원하는 수익을 각각 1%p씩 바꾸면 ${nf(v.low)}~${nf(v.high)}원이에요.</small>`:''}</div>`).join('')}
+   ${can?`<p class="q-help">반도체 경기에 따라 이익이 크게 달라져요. 평소처럼 벌면 한 주에 ${nf(x.eps,2)}원이 돌아온다고 봤어요. 평소 이익률을 쓰기 때문에 이번 비용만 바꿔도 이 값은 그대로예요.</p>
+   ${summaryRows(d,valueKeys.filter(k=>d.answers[k]&&(k!=='roe'||applied(d,'r')!=null)))}
+   ${!d.methods.includes('PER')||!d.answers.g||!d.answers.r||applied(d,'r')!=null&&!d.answers.roe?btn('h-value','질문으로 한 주의 가치 알아보기','','btn primary'):''}
+   <details class="q-proof"><summary>이익의 몇 배인지 직접 정하기</summary>${form('directPER',input('per','한 주가 버는 돈의 몇 배로 볼까요?',d.answers.per?.value))}</details>`:''}
+   ${!x.hold?`<details class="q-proof"><summary>한 주에 돌아오는 돈의 근거와 가정 바꾸기</summary>
+    <p>2026년 1~3분기 공시 기본 EPS ${nf(f.basic)}원 · 희석 EPS ${nf(f.diluted)}원. 전망 희석 EPS는 미래 희석 자료가 필요해요.</p>
+    <p>최근 5년 영업이익률 중앙값 ${p(100*f.normal)}, 2023~25년 지배주주 이익/영업이익 중앙값 ${p(100*f.normalNetConversion)}를 사용해요.</p>
+    <p>보통주 귀속률 ${p(x.commonRatio)} · 가중평균 유통 보통주 ${nf(x.shares)}주. 비워 두면 공시 기준으로 돌아가요.</p>
+    ${form('eps',input('commonRatio','보통주 귀속률 (%)',d.horizon.commonRatio)+input('shares','가중평균 유통 보통주 (주)',d.horizon.shares))}${sourceLinks()}</details>`:''}
+   <details class="q-proof"><summary>계산 방법과 보류한 평가</summary><p>${heldBps} 이론 PER은 (1 − 장기 성장률 ÷ 평소 ROE) ÷ (요구수익률 − 장기 성장률)로 구해요.</p></details>`;
+ }
+
+ function body(d,snap){
+  if(snap)return showReport(d,null,snap);
+  if(d.at==='start')return heading('삼성전자는 어떻게 돈을 버나요?')+
+   `<div class="ss-intro">${composition()}
+    ${btn('h-go','간단 분석 시작','price','btn primary')}
+    ${btn('h-go','전체 매출을 한 번에 정할래요','sales','link')}
+    <details class="q-proof"><summary>공시 기준과 출처</summary>
+     <p>${esc(basisText())}</p>
+     <p>사업부별 비중은 내부거래 조정 전 네 부문의 합계를 기준으로 계산해요. 매출 100원 구조는 전망에 쓰는 최근 네 분기 연결 실적 기준이에요.</p>
+     ${sourceLinks()}</details></div>`;
+  if(salesKeys.includes(d.at)||valueKeys.includes(d.at))return askOne(d);
+  const x=S.calculateHorizon(f,d);
+  if(d.at==='report')return showReport(d,x);
+  const result=d.at==='result';
+  const answers=summaryRows(d,factors(d).filter(k=>salesKeys.includes(k)));
+  const forecast=x.hold?`<p>${esc(x.hold)}</p>${line('확인된 누적 매출',money(f.quarterSales))}`:
+   `${line('2027년 말에 예상하는 1년 매출',money(x.sales))}
+    ${line('제품을 만드는 비용',money(x.cost))}${line('판매와 관리에 드는 돈',money(x.selling))}
+    ${line('사업으로 남는 돈',money(x.op))}
+    <p class="q-help">${revenueText(d)}. 2026년 9월 말부터 15개월 동안 이 속도로 변한다고 봤어요.</p>
+    <details class="q-proof"><summary>제품을 만드는 비용 바꾸기</summary>
+    <p>매출 100원 중 ${nf(x.costRate,2)}원을 만드는 데 써요. 최근 네 분기에는 ${nf(100*f.cost/f.sales,2)}원이었어요. 가격이나 제품 구성이 달라지면 이 비용도 달라질 수 있어요.</p>
+    ${form('cost',input('costRate','매출 100원 중 만드는 데 드는 돈 (원)',d.horizon.costRate))}<p>비우면 공시 기준을 적용해요.</p></details>
+    <details class="q-proof"><summary>앱이 계산한 비용과 기간</summary>${period}을 출발점으로 삼았어요. 판매와 관리에 드는 돈은 물가만큼 매년 ${p(S.inflation)}씩 늘린 값이에요. 연구개발비는 다시 더하지 않아요. 매출은 2027년 말 기준의 연간 수준이에요.</details>`;
+  if(result)return heading('내 생각으로 본 삼성전자')+worth(d,x,valuation(d,x))+
+   `<h2>실적 전망</h2>${forecast}${answers}
+    <div class="q-footer">${btn('h-go','실적 전망','forecast')}${btn('h-go','리포트 보기','report','btn primary')}</div>`;
+  return heading('삼성전자는 얼마나 남길까요?')+forecast+answers+
+   `<div class="q-footer">${btn('h-go','리포트 보기','report',x.eps>0?'btn':'btn primary')}
+    ${x.eps>0?btn('h-value','한 주의 가치 알아보기','','btn primary'):btn('h-go','계산 근거','result')}</div>`;
+ }
+ function view(c){
+  if(!modern())return btn('h-new','새 질문으로 분석 시작','','btn soft')+L.view(c);
+  return `<div class="q-shell ss ss-horizon"><div class="q-top">
+   <button class="identity" data-action="search">${logo(c,40)}<span>기업 찾기</span></button>
+   ${!open()&&getDraft().at!=='start'?btn('h-new','새로 시작','','link'):''}
+   ${btn('h-history','저장한 분석','','link')}</div><section class="card q-card">${body(getDraft(),open())}</section></div>`;
+ }
+ function update(d,index=null,newSaved=saved(),message){
+  const previous=state.samsung;
+  state.samsung={draft:d,saved:newSaved,open:index};
+  if(!save(message)){state.samsung=previous;return}
+  render();$('#q-title',main)?.focus({preventScroll:true});window.scrollTo(0,0);
+ }
+ const answer=(kind,value,source)=>({kind,value,source});
+ function action(a){
+  const {ss,value}=a;
+  if(!ss.startsWith('h-'))return L.action(a);
+  const d=structuredClone(getDraft()),snap=open();
+  if(ss==='h-history')return navigate(5);
+  if(ss==='h-print')return window.print();
+  if(ss==='h-export'){
+   const text=snap?.text??sections(d,S.calculateHorizon(f,d),Date.now()).flat().join('\n');
+   const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+   const link=document.createElement('a');link.href=url;link.download='Finote-삼성전자.txt';link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),1500);return;
+  }
+  if(ss==='h-new')return ask('새 분석 시작','작성 중인 초안을 새 기준으로 다시 시작해요. 저장한 리포트는 보존돼요.',()=>update(fresh()));
+  if(ss==='h-revise'&&snap?.inputs?.receipt===f.receipt){
+   const copy=()=>update({...structuredClone(snap.draft),at:'result'});
+   return current()?.at==='report'?copy():ask('저장한 가정으로 분석','작성 중인 초안을 불러온 가정으로 교체해요.',copy);
+  }
+  if(ss==='h-value'){
+   if(!d.methods.includes('PER'))d.methods.push('PER');
+   const next=valueKeys.find(k=>!d.answers[k]&&(k!=='roe'||applied(d,'r')!=null));
+   return update({...d,at:next||'result'});
+  }
+  if(ss==='h-edit'){
+   d.edit=d.at;
+   return update({...d,at:value});
+  }
+  if(ss==='h-go'||ss==='h-next'){
+   if(salesKeys.includes(value)&&d.horizon.receipt!==f.receipt)return ask('공시 기준 변경','새 공시 기준으로 다시 정해 주세요.',()=>update({...fresh(),at:value}));
+   if(ss==='h-next'&&d.at==='volume'&&!d.answers.price)return update({...d,at:'price'});
+   if(ss==='h-next'&&d.at==='r'&&applied(d,'r')==null&&!d.edit)return update({...d,at:'result'});
+   delete d.edit;
+   return update({...d,at:value});
+  }
+  if(ss==='h-pick'){
+   const k=d.at,choice=choices(k)[Number(value)];
+   if(!choice)return;
+   const same=salesKeys.includes(k)&&choice.value===0;
+   const source=salesKeys.includes(k)?'앱 제안 선택 · '+choice.label:'내 선택 · '+choice.label;
+   recordAnswer(d,k,answer(same?'same':'proposal',choice.value,source));
+  }
+  if(ss==='h-uncertain')recordAnswer(d,d.at,answer(value,null,value==='skip'?'건너뜀':'판단 유보'));
+  if(ss==='h-save'){
+   const result=S.calculateHorizon(f,d),time=Date.now(),blocks=sections(d,result,time);
+   const record={version:V,time,draft:d,result:{...result,valuation:valuation(d,result)},inputs:f,sources:filing,
+    research:researchModel(d,result,time,blocks),sections:blocks,text:blocks.flat().join('\n')};
+   return update(d,0,[record,...saved()],'리포트를 저장했어요.');
+  }
+  update(d);
+ }
+ function recordAnswer(d,k,a){
+  if(k==='sales'){
+   delete d.answers.price;
+   delete d.answers.volume;
+  }else if(k==='price'||k==='volume')delete d.answers.sales;
+  d.answers[k]=a;
+ }
+ function submit(form){
+  const d=structuredClone(getDraft()),kind=form.dataset.kind;
+  const read=k=>{const field=form.elements[k];return !field.validity.valid?NaN:field.value===''?null:Number(field.value)};
+  const error=()=>{form.querySelector('[role=alert]').textContent='입력 값과 범위를 확인해 주세요.'};
+  if(salesKeys.includes(kind)||valueKeys.includes(kind)){
+   const n=read(kind);
+   if(!S.inputOK(kind,n))return error();
+   recordAnswer(d,kind,answer('manual',n,'사용자 직접 입력'));
+  }else if(kind==='cost'||kind==='eps'){
+   for(const k of kind==='cost'?['costRate']:['commonRatio','shares']){
+    const n=read(k);
+    if(n!==null&&(!Number.isFinite(n)||(k==='shares'?(!Number.isSafeInteger(n)||n<=0):n<0||n>100)))return error();
+    d.horizon[k]=n;
+   }
+  }else{
+   const multiple=read('per');
+   if(multiple===null){
+    delete d.answers.per;
+    d.methods=d.methods.filter(m=>m!=='directPER');
+   }else{
+    if(!S.inputOK('per',multiple))return error();
+    d.answers.per=answer('manual',multiple,'사용자 직접 입력');
+    if(!d.methods.includes('directPER'))d.methods.push('directPER');
+   }
+  }
+  update(d);
+ }
+ return {view,action,submit,modern,composition,links:L.links,manual:L.manual,pair:L.pair};
 })();
