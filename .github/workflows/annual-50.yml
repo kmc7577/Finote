@@ -1,0 +1,70 @@
+name: Finote annual 50
+on:
+  push:
+    branches: [codex/annual-50]
+    paths: [.github/workflows/annual-50.yml]
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [0,1,2,3,4,5,6,7,8,9]
+    env:
+      B: ${{ matrix.batch }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: |
+          cd collector
+          python3 snapshot.py
+          sleep $((B * 3))
+      - name: Collect five filings
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+        run: |
+          cd collector
+          codes=$(cut -d' ' -f$((5*B+1))-$((5*B+5)) ../.github/pilot/codes.txt | tr ' ' ',')
+          python3 collect.py --codes "$codes" --max-requests 15 --workers 1
+      - if: always()
+        run: |
+          cd collector
+          python3 ../.github/pilot/report.py "$B"
+          zip -q raw.zip cache/*.zip cache/*.json
+          openssl cms -encrypt -binary -aes-256-cbc -in raw.zip -outform DER -out "results/$B/raw.cms" ../.github/pilot/recipient.crt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: batch-${{ matrix.batch }}
+          path: collector/results/
+          retention-days: 7
+          if-no-files-found: error
+  report:
+    needs: collect
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c809350
+        with:
+          pattern: batch-*
+          merge-multiple: true
+          path: results
+      - run: python3 .github/pilot/report.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Finote-50
+          path: report/
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Finote-50-encrypted
+          path: results/*/raw.cms
+          retention-days: 14
+      - run: python3 -c 'import json; assert json.load(open("report/summary.json"))["completed"]==50'
