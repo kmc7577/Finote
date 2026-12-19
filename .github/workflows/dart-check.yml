@@ -15,7 +15,7 @@ jobs:
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
         shell: python
         run: |
-          import io, json, os, time, zipfile
+          import re, io, json, os, time, zipfile
           import urllib.request as http
           from urllib.error import HTTPError
           from urllib.parse import urlencode
@@ -65,9 +65,18 @@ jobs:
               with zipfile.ZipFile(buf) as z:
                   if sum(i.file_size for i in z.infolist()) > 134217728 or z.testzip():
                       raise SystemExit("ZIP invalid or too large")
-                  root = ET.fromstring(z.read(receipt + ".xml"))
-                  if not root.findall(".//BODY") or "사업보고서" not in "".join(root.itertext()):
-                      raise SystemExit("Annual report body missing")
-              print(receipt, "ZIP CRC and annual report XML OK")
+                  raw = z.read(receipt + ".xml")
+                  try:
+                      xml = raw.decode("utf-8-sig")
+                  except UnicodeDecodeError:
+                      xml = raw.decode("cp949")
+                  # Match Collector v4's tolerant DART markup handling.
+                  title = re.search(r"<DOCUMENT-NAME[^>]*>(.*?)</DOCUMENT-NAME>", xml, re.I | re.S)
+                  body = "".join(re.sub(r"<[^>]*>", "", xml).split())
+                  if not title or "사업보고서" not in "".join(title[1].split()):
+                      raise SystemExit("Unexpected document title")
+                  if "삼성전자" not in body or "사업의내용" not in body or "2025" not in body:
+                      raise SystemExit("Annual report content missing")
+              print(receipt, "ZIP CRC and annual report content OK")
           except Exception as e:
               raise SystemExit(type(e).__name__)
