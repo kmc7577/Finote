@@ -3,8 +3,8 @@
   "code": "000020",
   "name": "동화약품",
   "rcept_no": "20260318001027",
-  "classifier_version": "classify-1.2.0",
-  "rules_version": "rules-v1.1-2026-12-18",
+  "classifier_version": "classify-1.3.0",
+  "rules_version": "rules-v1.2-2026-12-19",
   "primary_breakdown": {
    "table_id": "s2t1",
    "kind": "product",
@@ -429,8 +429,8 @@
   "code": "005380",
   "name": "현대자동차",
   "rcept_no": "20260318001394",
-  "classifier_version": "classify-1.2.0",
-  "rules_version": "rules-v1.1-2026-12-18",
+  "classifier_version": "classify-1.3.0",
+  "rules_version": "rules-v1.2-2026-12-19",
   "primary_breakdown": {
    "table_id": "s2t1+s8t1",
    "kind": "segment",
@@ -477,7 +477,7 @@
     "dimension": "industry",
     "value": "자동차",
     "status": "규칙 기반 추론",
-    "share_pct": 78.19,
+    "share_pct": null,
     "basis": "R10 ↔ '차량부문'(차량부문) · 표 s2t1+s8t1",
     "evidence": [],
     "review": "수동 검토 필요",
@@ -487,7 +487,7 @@
     "dimension": "industry",
     "value": "금융",
     "status": "규칙 기반 추론",
-    "share_pct": 16.23,
+    "share_pct": null,
     "basis": "R11 ↔ '금융부문'(금융부문) · 표 s2t1+s8t1",
     "evidence": [],
     "review": "수동 검토 필요",
@@ -521,7 +521,7 @@
     "value": "이자수익",
     "status": "규칙 기반 추론",
     "share_pct": null,
-    "basis": "s9t2(일부 범위: 연결) 항목 이 자 수 익, 대출채권수익, 할부금융수익",
+    "basis": "s9t3(일부 범위: 연결) 항목 이자수익",
     "evidence": [],
     "review": "수동 검토 필요"
    },
@@ -556,7 +556,7 @@
     "dimension": "demand",
     "value": "차량 교체",
     "status": "규칙 기반 추론",
-    "share_pct": 78.19,
+    "share_pct": null,
     "basis": "사업 단서 '자동차'의 검토 소재",
     "evidence": [],
     "review": "수동 검토 필요"
@@ -565,7 +565,7 @@
     "dimension": "demand",
     "value": "자금 수요",
     "status": "규칙 기반 추론",
-    "share_pct": 16.23,
+    "share_pct": null,
     "basis": "사업 단서 '금융'의 검토 소재",
     "evidence": [],
     "review": "수동 검토 필요"
@@ -791,8 +791,8 @@
   "code": "005930",
   "name": "삼성전자",
   "rcept_no": "20260310002820",
-  "classifier_version": "classify-1.2.0",
-  "rules_version": "rules-v1.1-2026-12-18",
+  "classifier_version": "classify-1.3.0",
+  "rules_version": "rules-v1.2-2026-12-19",
   "primary_breakdown": {
    "table_id": "s2t1",
    "kind": "product",
@@ -963,7 +963,7 @@
     "value": "도매",
     "status": "공시 확인",
     "share_pct": 15.0,
-    "basis": "판매경로 표 s4t7((3) 판매경로별 매출액 비중) · 합 100%",
+    "basis": "판매경로 표 s4t7((3) 판매경로별 매출액 비중) · 합 100% · 공시 확인(경로·비중)",
     "evidence": [],
     "review": "검토 불필요(공시 수치)"
    },
@@ -972,7 +972,7 @@
     "value": "소매",
     "status": "공시 확인",
     "share_pct": 22.0,
-    "basis": "판매경로 표 s4t7((3) 판매경로별 매출액 비중) · 합 100%",
+    "basis": "판매경로 표 s4t7((3) 판매경로별 매출액 비중) · 합 100% · 공시 확인(경로·비중)",
     "evidence": [],
     "review": "검토 불필요(공시 수치)"
    },
@@ -981,7 +981,7 @@
     "value": "특직판",
     "status": "공시 확인",
     "share_pct": 54.0,
-    "basis": "판매경로 표 s4t7((3) 판매경로별 매출액 비중) · 합 100%",
+    "basis": "판매경로 표 s4t7((3) 판매경로별 매출액 비중) · 합 100% · 공시 확인(경로·비중)",
     "evidence": [],
     "review": "검토 불필요(공시 수치)"
    },
@@ -990,7 +990,7 @@
     "value": "기타",
     "status": "공시 확인",
     "share_pct": 9.0,
-    "basis": "판매경로 표 s4t7((3) 판매경로별 매출액 비중) · 합 100%",
+    "basis": "판매경로 표 s4t7((3) 판매경로별 매출액 비중) · 합 100% · 공시 확인(경로·비중)",
     "evidence": [],
     "review": "검토 불필요(공시 수치)"
    },
@@ -1284,8 +1284,8 @@
   "code": "035420",
   "name": "NAVER",
   "rcept_no": "20260313001021",
-  "classifier_version": "classify-1.2.0",
-  "rules_version": "rules-v1.1-2026-12-18",
+  "classifier_version": "classify-1.3.0",
+  "rules_version": "rules-v1.2-2026-12-19",
   "primary_breakdown": {
    "table_id": "s1t2",
    "kind": "segment",
@@ -1683,8 +1683,8 @@
   "code": "323410",
   "name": "카카오뱅크",
   "rcept_no": "20260318000884",
-  "classifier_version": "classify-1.2.0",
-  "rules_version": "rules-v1.1-2026-12-18",
+  "classifier_version": "classify-1.3.0",
+  "rules_version": "rules-v1.2-2026-12-19",
   "primary_breakdown": {
    "table_id": "s2t6",
    "kind": "fin_income",
@@ -1733,11 +1733,20 @@
     "dimension": "industry",
     "value": "금융",
     "status": "규칙 기반 추론",
-    "share_pct": 100.0,
+    "share_pct": null,
     "basis": "R11 ↔ '이자수익 (A)'(이자부문 > 이자수익 (A)); '수수료수익 (C)'(수수료부문 > 수수료수익 (C)); '기타영업수익 (E)'(기타영업부문 > 기타영업수익 (E)) · 표 s2t6",
     "evidence": [],
     "review": "수동 검토 필요",
     "share_scope": "해당 매출 행"
+   },
+   {
+    "dimension": "industry",
+    "value": "핀테크",
+    "status": "규칙 기반 추론",
+    "share_pct": null,
+    "basis": "R09 ↔ 제품 후보 '지급결제' (s2t7 1행) · 매출 비중 미확인",
+    "evidence": [],
+    "review": "수동 검토 필요"
    },
    {
     "dimension": "industry",
@@ -1793,8 +1802,17 @@
     "dimension": "demand",
     "value": "자금 수요",
     "status": "규칙 기반 추론",
-    "share_pct": 100.0,
+    "share_pct": null,
     "basis": "사업 단서 '금융'의 검토 소재",
+    "evidence": [],
+    "review": "수동 검토 필요"
+   },
+   {
+    "dimension": "demand",
+    "value": "결제·금융 이용",
+    "status": "규칙 기반 추론",
+    "share_pct": null,
+    "basis": "사업 단서 '핀테크'의 검토 소재",
     "evidence": [],
     "review": "수동 검토 필요"
    },
@@ -1958,8 +1976,8 @@
   "code": "330590",
   "name": "롯데리츠",
   "rcept_no": "20260310002810",
-  "classifier_version": "classify-1.2.0",
-  "rules_version": "rules-v1.1-2026-12-18",
+  "classifier_version": "classify-1.3.0",
+  "rules_version": "rules-v1.2-2026-12-19",
   "primary_breakdown": null,
   "facts": [
    {

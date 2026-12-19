@@ -1,0 +1,14 @@
+{
+ "collected_at": "2026-12-19T23:35:43+09:00",
+ "codes": "006800,039490,377300,123890,244920,395400,365550,293940,034730,003550,001040,000660,373220,000270,128940,271560,012450,051910,090430,035720,036570,139480,000120,352820,270660,094970,275630",
+ "offset": 0,
+ "limit": 0,
+ "companies": 27,
+ "companies_in_folder": 27,
+ "api_calls": 0,
+ "api_seconds": 0.0,
+ "collector_version": "collect-1.3.0",
+ "parser_version": "dartdoc-1.1.0",
+ "extractor_version": "business-1.5.0",
+ "archive_extracted": "2026-12-16"
+}

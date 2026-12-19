@@ -9,18 +9,20 @@ from __future__ import annotations
 
 import re
 
-from dartdoc import parse_number
+from dartdoc import UNIT_WORDS, parse_number
 
-EXTRACTOR_VERSION = "business-1.2.0"
+EXTRACTOR_VERSION = "business-1.5.0"
 
 S = lambda x: re.sub(r"\s+", "", x or "")  # noqa: E731  비교용 공백 제거
 
 TOTAL_RE = re.compile(r"^(?:(?:연결|별도)?(?:기준)?(?:합계|총계|계)|매출합계|매출계|총합계|수익합계|영업수익합계|수익총계|합|Total|TOTAL|총매출|매출총계|전체)$")
 PNL_RE = re.compile(r"(이익|비용|손실|충당금|법인세|상각비|급여|전입|환입|순손익)")
-SUBTOTAL_RE = re.compile(r"^(소계|소계\(.*\)|Subtotal)$")
+SUBTOTAL_RE = re.compile(r"^(소계|소계\(.*\)|Subtotal|단순합계|단순합산)$")
 ADJUST_RE = re.compile(r"(내부거래|연결조정|연결제거|조정|제거|상계)")
 RATIO_HEAD = re.compile(r"(비중|비율|구성비|점유율|^%$|\(%\))")
-NONMONEY_HEAD = re.compile(r"(수량|단가|가격|대수|생산|가동|능력|인원|명|건수|면적|㎡|평)")
+BALANCE_ITEM = re.compile(r"(자산|부채|자본)$|금융자산|현금성|예치금|대여금|대출채권|콜론")
+MARKET_HEAD = re.compile(r"시장\s*(의\s*)?(규모|현황)|업권별|업계\s*현황|경쟁\s*(상황|현황)|동종\s*업계")
+NONMONEY_HEAD = re.compile(r"(수량|단가|가격|대수|생산|가동|능력|인원|명|건수|면적|㎡|평|수탁고|수탁액|잔고|잔액)")  # 잔고·수탁고는 매출이 아니다
 METRIC_RE = {
     "sales": re.compile(r"^(매출액|순매출액|외부매출액|외부고객매출|영업수익|매출|수익)$"),
     "gross_sales": re.compile(r"^(총매출액|총매출)$"),
@@ -29,8 +31,8 @@ METRIC_RE = {
     "assets": re.compile(r"^(총자산|자산총액|자산총계|자산|부문자산)$"),
 }
 REGION_WORDS = re.compile(r"^(국내|내수|수출|해외|미주|북미|남미|미국|중국|일본|유럽|아시아|아시아ㆍ아프리카|아시아·아프리카|중동|아프리카|"
-                          r"기타국가|기타지역|본사소재지국가|중남미|오세아니아|인도|베트남|대한민국|한국|기타해외)$")
-ENTITY_RE = re.compile(r"(㈜|\(주\)|주식회사|유한회사|Co\.|Ltd|Inc\.?|Corp\.?|LLC|GmbH|S\.A\.|공사$)")
+                          r"기타국가|기타지역|본사소재지국가|중남미|북중미|중남미|동남아|서남아|유라시아|오세아니아|인도|베트남|대한민국|한국|기타해외)$")
+ENTITY_RE = re.compile(r"(㈜|\(주\)|주식회사|유한회사|\bCo\b\.?|Ltd|Inc\.?|Corp\.?|LLC|GmbH|S\.A\.|공사$|[a-z]Co$)")
 FIN_INCOME_RE = re.compile(r"^(이자수익|수수료수익|기타영업수익|신탁업무운용수익|보험료수익|보험수익|임대수익|배당수익|리스료수익|할부금융수익|카드수익|유가증권관련수익|외환거래이익)")
 DASH = {"", "-", "–", "−", "―"}
 
@@ -210,6 +212,44 @@ def _split_axes(items, k):
     return axes
 
 
+def dedupe_merged_amounts(leaves: list[dict], adjustments: list[dict], total: float, tol: float) -> float | None:
+    """세로 병합(ROWSPAN)된 금액 칸이 하위 행마다 복사된 경우를 한 행으로 합친다.
+
+    같은 상위 구분에서 연속한 행의 금액이 같고, 한 번씩만 세면 합계와 맞을 때만 합친다. 맞지 않으면 손대지 않는다.
+    """
+    groups, cur = [], []
+    for r in leaves:
+        if cur and r["amount"] == cur[-1]["amount"] and r["name"].split(" > ")[0] == cur[-1]["name"].split(" > ")[0]:
+            cur.append(r)
+        else:
+            if cur:
+                groups.append(cur)
+            cur = [r]
+    if cur:
+        groups.append(cur)
+    if all(len(g) == 1 for g in groups):
+        return None
+    s = sum(g[0]["amount"] for g in groups) + sum(a["amount"] for a in adjustments)
+    if abs(s - total) > tol:
+        return None
+    for g in groups:
+        if len(g) == 1:
+            continue
+        parts = [r["name"].split(" > ") for r in g]
+        common = []
+        for xs in zip(*parts):
+            if len(set(xs)) > 1:
+                break
+            common.append(xs[0])
+        keep = g[0]
+        keep["sub_items"] = [" > ".join(p[len(common):]) for p in parts]
+        keep["name"] = " > ".join(common) or keep["name"]
+        keep["labels"] = common or keep.get("labels")
+        for r in g[1:]:
+            r["role"] = "merged_duplicate"
+    return s
+
+
 def breakdown_from_table(t: dict, m: dict, term, year) -> dict | None:
     rows, h, k = t["rows"], m["h"], m["k"]
     if k == 0 or len(rows) - h < 2:
@@ -253,6 +293,8 @@ def breakdown_from_table(t: dict, m: dict, term, year) -> dict | None:
         role = "item"
         if nonempty and all(is_total(x) for x in nonempty):
             role = "total"
+        elif any(TOTAL_RE.match(S(x)) for x in nonempty[:-1]) and not ADJUST_RE.search(nonempty[-1]):
+            role = "total-split"  # '합계 | 내수', '합계 | 수출': 합계를 지역 등으로 나눈 행은 항목이 아니다
         elif any(SUBTOTAL_RE.match(S(x)) for x in labels):
             role = "subtotal"
         elif ADJUST_RE.search(" ".join(labels)):
@@ -293,10 +335,16 @@ def breakdown_from_table(t: dict, m: dict, term, year) -> dict | None:
         return None  # 손익 계산 과정(충당금·법인세 등)은 매출 구성이 아니다
     s = sum(r["amount"] for r in leaves) + sum(a["amount"] for a in adjustments)
     tol = max(len(leaves) + len(adjustments), abs(total or 0) * 5e-4)
+    merged_note = ""
+    if total is not None and abs(s - total) > tol:
+        s2 = dedupe_merged_amounts(leaves, adjustments, total, tol)
+        if s2 is not None:
+            leaves = [r for r in leaves if r["role"] == "item"]
+            s, merged_note = s2, "(병합 셀 금액 중복 제거)"
     if total is None:
         check = "합계 행 없음"
     elif abs(s - total) <= tol:
-        check = "합계 일치"
+        check = "합계 일치" + merged_note
     else:
         check = f"합계 불일치(차이 {total - s:,.0f})"
     base = total if total else s
@@ -305,10 +353,28 @@ def breakdown_from_table(t: dict, m: dict, term, year) -> dict | None:
             r["ratio_calc"] = round(100 * r["amount"] / base, 2)
     return {
         "table_id": t["id"], "section": t["section_title"], "part": t["part"], "heading": t["heading"], "caption": t["caption"],
-        "kind": m["kind"], "scope": scope_of(t), "unit": t["unit"], "column": m["heads"][col], "ratio_column": m["heads"][rcol] if rcol is not None else None,
+        "kind": m["kind"], "scope": scope_of(t), "unit": t["unit"] or head_unit(m["heads"][col]), "column": m["heads"][col], "ratio_column": m["heads"][rcol] if rcol is not None else None,
         "rows": [r for r in out_rows if r["role"] in ("item", "adjustment", "total")],
         "metrics": metrics_by_name or None, "sum_check": check, "total": total, "sum": s, "notes": t["notes"],
     }
+
+
+def self_consistent_head(names: list[str], marks: list[list[str]]) -> bool:
+    """지표 이름이 다양한 금융사 부문 표(영업수익·이자수익·비이자수익…)도 받기 위한 구조 검사.
+
+    첫 행이 매출 지표이고, 열 머리에 합계 열이 있으며, 부문 열(조정 포함)의 합이 합계 열과 0.5% 안에서 맞아야 한다.
+    """
+    first = S(marks[0][0])
+    if not any(METRIC_RE[k].match(first) for k in ("sales", "gross_sales")):
+        return False
+    tot_c = [c for c in range(1, len(names)) if is_total(names[c])]
+    if len(tot_c) != 1 or len(names) < 4:
+        return False
+    vals = [(parse_number(marks[0][c]) or {}).get("value") for c in range(1, len(names)) if c != tot_c[0]]
+    total = (parse_number(marks[0][tot_c[0]]) or {}).get("value")
+    if total in (None, 0) or any(v is None for v in vals):
+        return False
+    return abs(sum(vals) - total) <= 0.005 * abs(total)
 
 
 def transposed_segments(t: dict, term, year) -> dict | None:
@@ -333,7 +399,9 @@ def transposed_segments(t: dict, term, year) -> dict | None:
             continue
         block.append(r)
     marks = [r for r in block if S(r[0])]
-    if not marks or sum(1 for r in marks if any(p.match(S(r[0])) for p in METRIC_RE.values())) < 0.6 * len(marks):
+    if not marks:
+        return None
+    if sum(1 for r in marks if any(p.match(S(r[0])) for p in METRIC_RE.values())) < 0.6 * len(marks) and not self_consistent_head(names, marks):
         return None
     metrics = {}
     for r in block:
@@ -395,6 +463,18 @@ def combine_parts(breakdowns: list[dict], finote_sales_eok) -> dict | None:
             "status": "공시 확인(부문별 금액) · 공시 기반 계산(여러 표 결합·비중)"}
 
 
+HEAD_UNIT_RE = re.compile(r"[\(（]\s*(십억원|백만원|천만원|억원|조원|천원|원)\s*[\)）]")
+
+
+def head_unit(head: str) -> dict | None:
+    """표 위에 단위가 없을 때 열 제목의 '매출액(천원)' 같은 단위를 쓴다."""
+    m = HEAD_UNIT_RE.search(head or "")
+    if not m:
+        return None
+    mult = dict(UNIT_WORDS)[m.group(1)]
+    return {"raw": f"{m.group(1)}(열 제목)", "money": m.group(1), "multiplier": mult}
+
+
 def to_eok(v, unit):
     if v is None or not unit or not unit.get("multiplier"):
         return None
@@ -408,6 +488,13 @@ PRODUCT_HEAD = re.compile(r"(주요\s*제품|주요제품|주요\s*상품|품\s*
 SPLIT_RE = re.compile(r"\s*(?:,|，|、|/|ㆍ(?=\S{2,})|\s및\s)\s*")
 NOT_PRODUCT = re.compile(r"^(등|기타|외|기타\s*매출|기타부문|매출유형|연결|별도|당기|전기|부문간\s*내부거래\s*제거\s*등|해당\s*없음|-|합\s*계|소\s*계|계|제품|상품|용역|제ㆍ상품.*|"
                          r"내\s*수|수\s*출|매출액|영업이익|총\s*자산|비중|금액|구\s*분)$")
+
+
+# 표 머리·재무제표 계정·수량 셀·산식이 이름 칸에 들어온 경우
+NOISE_NAME = re.compile(r"^(주요제품|주요품목|연결후금액|단순합계|조정|총부채|총자산|매출에누리|판매비와관리비|온실가스배출량|에너지사용량)$"
+                        r"|(자산|부채|자본)$|금융자산|현금성|^\d[\d,.]*(개|명|건|백만|억|천|%)|[×=]"
+                        r"|합계$|^총매출액$|^\(\*\)|지점수|인원|건수|월평균|월초보험료")
+ENUM_PREFIX = re.compile(r"^\s*(?:[IVX]+|[Ⅰ-Ⅻ]|\d{1,2})\.\s*")  # 'Ⅰ. 신탁이익', '1. 예치금이자'의 번호
 
 
 def split_products(text: str) -> list[str]:
@@ -424,8 +511,13 @@ def product_candidates(tables: list[dict], models: dict, breakdowns: list[dict])
     cands: dict[str, dict] = {}
 
     def add(name, kind, t, row, col_head, role, context=""):
+        name = ENUM_PREFIX.sub("", name).strip()
+        name = re.sub(r"\s*\(\d{4}\.\d{1,2}\)|\s*\(?주\s*\d+\)$", "", name).strip()  # 출시 시점 '(2018.11)', 각주 '(주1)'
+        if name.count("(") != name.count(")"):
+            return  # 괄호가 잘린 문장 조각
+
         key = S(name).lower()
-        if not key:
+        if not key or NOISE_NAME.search(S(name)) or len(name) > 40:
             return
         c = cands.setdefault(key, {"name": name, "roles": [], "sources": [], "entity_like": bool(ENTITY_RE.search(name)),
                                    "region_like": bool(REGION_WORDS.match(S(name)))})
@@ -439,6 +531,9 @@ def product_candidates(tables: list[dict], models: dict, breakdowns: list[dict])
     for rec in kv_records(tables):
         if rec.get("annual_rent_eok") is not None or rec.get("leased"):
             add(rec["name"], "lease_asset", by_id[rec["table_id"]], 0, "구분", "임대 자산", rec.get("annual_rent_raw", "") or "임차인·임대차 항목")
+        elif rec.get("property") and by_id[rec["table_id"]]["section_key"] in ("overview", "products", "operations"):
+            # 위치·면적만 있는 표: 보유 부동산이지만 임대 여부는 표에서 확인되지 않는다.
+            add(rec["name"], "property", by_id[rec["table_id"]], 0, "구분", "보유 부동산", "위치·면적 항목")
     for b in breakdowns:
         if b["kind"] in ("region", "customer", "sales_type", "fin_income") or b.get("combined"):
             continue
@@ -446,12 +541,15 @@ def product_candidates(tables: list[dict], models: dict, breakdowns: list[dict])
         for r in b["rows"]:
             if r["role"] != "item":
                 continue
-            parts = r["name"].split(" > ")
-            for leaf in split_products(parts[-1]):
-                add(leaf, b["kind"], t, r["row"], b["column"], "매출 구성 항목", r["name"])
-            if len(parts) >= 2 and len(parts[0]) <= 20:  # 상위 구분(사업부문 이름)
-                for top in split_products(parts[0]):
-                    add(top, b["kind"], t, r["row"], b["column"], "상위 구분", r["name"])
+            # 병합 셀로 합친 행은 하위 행 이름(sub_items)마다 제품을 찾는다
+            paths = [" > ".join(x for x in (r["name"], sub) if x) for sub in r["sub_items"]] if r.get("sub_items") else [r["name"]]
+            for path in paths:
+                parts = path.split(" > ")
+                for leaf in split_products(parts[-1]):
+                    add(leaf, b["kind"], t, r["row"], b["column"], "매출 구성 항목", path)
+                if len(parts) >= 2 and len(parts[0]) <= 20:  # 상위 구분(사업부문 이름)
+                    for top in split_products(parts[0]):
+                        add(top, b["kind"], t, r["row"], b["column"], "상위 구분", path)
     for t in tables:
         if t["section_key"] not in ("overview", "products", "sales", "operations"):
             continue
@@ -481,6 +579,8 @@ def product_candidates(tables: list[dict], models: dict, breakdowns: list[dict])
     for c in cands.values():
         if "임대 자산" in c["roles"]:
             c["judgement"] = "임대 자산 후보"
+        elif "보유 부동산" in c["roles"]:
+            c["judgement"] = "보유 부동산 후보(임대 여부 미확인)"
         elif c["entity_like"]:
             c["judgement"] = "법인명으로 보임: 제품 아님"
         elif c["region_like"]:
@@ -513,16 +613,25 @@ def channel_shares(tables: list[dict], kinds: dict) -> list[dict]:
         if not found:  # 세로: 머리 행에 '비중' 열
             col = next((c for c, h in enumerate(rows[0]) if re.search(r"비\s*중|비\s*율", h)), None)
             if col:
-                found = [(r[0], pct(r[col])) for r in rows[1:] if pct(r[col]) is not None and not TOTAL_RE.search(r[0])]
+                found = [(r[0], pct(r[col])) for r in rows[1:] if pct(r[col]) is not None and not is_total(r[0])]
+        found = [(k, v) for k, v in found if not is_total(k)]
         if len(found) >= 2:
             tot = sum(v for _, v in found)
+            ok = abs(tot - 100) <= 1
+            segment_names = all(re.search(r"(부문|사업부)$", S(k)) for k, _ in found)
+            dup = len({S(k) for k, _ in found}) < len(found)
+            status = ("수동 검토 필요(비중 합이 100%가 아님)" if not ok else
+                      "수동 검토 필요(경로 이름 중복: 하위 구분 확인)" if dup else
+                      "수동 검토 필요(경로 대신 사업부문 이름)" if segment_names else "공시 확인(경로·비중)")
             out.append({"table_id": t["id"], "heading": t["heading"], "shares": [{"path": S(k), "share_pct": v} for k, v in found],
-                        "sum_pct": round(tot, 2), "sum_check": "합 100%" if abs(tot - 100) <= 1 else f"합 {tot:.1f}%",
-                        "status": "공시 확인(경로·비중)"})
+                        "sum_pct": round(tot, 2), "sum_check": "합 100%" if ok else f"합 {tot:.1f}%", "status": status})
     return out
 
 
 # ---------------------------------------------------------------- 키-값 표(리츠 자산 등)
+
+
+GENERIC_KV_NAME = re.compile(r"^(내\s*용|항\s*목|비\s*고|세부\s*내용|현\s*황)$")
 
 
 def kv_records(tables: list[dict]) -> list[dict]:
@@ -531,9 +640,18 @@ def kv_records(tables: list[dict]) -> list[dict]:
         rows = t["rows"]
         if not rows or len(rows[0]) != 2 or len(rows) < 3:
             continue
-        if not re.match(r"^(구\s*분|자산명|부동산명|명\s*칭)$", rows[0][0].strip()):
+        if not re.match(r"^(구\s*분|자산명|부동산명|명\s*칭|대상\s*자산)$", rows[0][0].strip()):
             continue
-        rec = {"table_id": t["id"], "name": rows[0][1], "fields": {r[0].strip(): r[1].strip() for r in rows[1:]}}
+        name = rows[0][1].strip()
+        if GENERIC_KV_NAME.match(name):
+            # '구분 | 내용' 표는 자산 이름이 제목에 있다(예: '1) SK서린빌딩').
+            name = re.sub(r"^\s*(\(?\d+[\).]|[①-⑳]|[가-하]\.)\s*", "", t["heading"]).strip()
+            if len(name) < 2 or GENERIC_KV_NAME.match(name):
+                continue
+        rec = {"table_id": t["id"], "name": name, "fields": {r[0].strip(): r[1].strip() for r in rows[1:]}}
+        keys = " ".join(rec["fields"])
+        if re.search(r"위\s*치|소재지", keys) and re.search(r"면적|용\s*도|준공", keys):
+            rec["property"] = True
         for key, val in rec["fields"].items():
             m = re.search(r"연간\s*임대료\s*[:：]?\s*([0-9,\.]+)\s*(백만원|천원|억원|원)", val)
             if m:
@@ -591,6 +709,9 @@ def evidence(sections: list[dict], per_dim: int = 6) -> list[dict]:
 # ---------------------------------------------------------------- 종합
 
 
+OTHER_REVENUE_HEAD = re.compile(r"매출(액)?\s*(및|과)\s*비중|부문별\s*(주요\s*)?(재무\s*정보|매출)|사업부문별\s*매출|매출\s*현황")
+
+
 def analyze(parsed: dict, cover: dict, finote_sales_eok: float | None, fs_scope: str | None) -> dict:
     tables = parsed["tables"]
     year = int(cover["period_end"][:4]) if cover.get("period_end") else None
@@ -599,7 +720,11 @@ def analyze(parsed: dict, cover: dict, finote_sales_eok: float | None, fs_scope:
     breakdowns = []
     for t in tables:
         if t["section_key"] not in ("overview", "products", "sales", "operations"):
-            continue
+            # 지주회사 등은 자회사 부문 매출을 '기타 참고사항'에 둔다. 제목이 매출 표임을 분명히 밝힐 때만 읽는다.
+            if not (t["section_key"] == "other" and OTHER_REVENUE_HEAD.search(t["heading"] + " " + near_caption(t))):
+                continue
+        if MARKET_HEAD.search(t["heading"]):
+            continue  # 업계 전체·경쟁사 표의 행(은행·증권, 경쟁사명)은 이 회사의 매출 구성이 아니다
         m = models[t["id"]]
         labels = " ".join(c for r in t["rows"][m["h"]:] for c in r[: max(m["k"], 1)])
         hay = " ".join([t["heading"], near_caption(t), " ".join(m["heads"]), labels])
@@ -610,6 +735,11 @@ def analyze(parsed: dict, cover: dict, finote_sales_eok: float | None, fs_scope:
             b = breakdown_from_table(t, m, term, year)
         if b is None:
             continue
+        items = [r for r in b["rows"] if r["role"] == "item" and r.get("amount_raw")]
+        if sum(bool(BALANCE_ITEM.search(S(r["name"]))) for r in items) >= 2:
+            continue  # 자산·부채 구성표(현금, 금융자산 …)는 매출 구성이 아니다
+        if items and all("%" in r["amount_raw"] for r in items):
+            continue  # 지분율·비중 열을 금액으로 읽은 경우(예: 자회사 지분율 표)
         if b["kind"] == "other":
             b["kind"] = "segment"
         tot = b["total"] if b["total"] is not None else b["sum"]

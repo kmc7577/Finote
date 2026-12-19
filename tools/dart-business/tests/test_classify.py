@@ -16,7 +16,7 @@ def row(name, amount, ratio, role="item"):
 
 def doc(rows=(), products=(), sections=(), kind="product", matched=True, kv=(), extra_breakdowns=(), table_index=()):
     b = {"table_id": "s2t1", "kind": kind, "scope": "연결", "heading": "주요 제품", "unit": {"multiplier": 1e8}, "rows": list(rows),
-         "scope_check": "Finote 매출과 일치" if matched else "Finote 매출의 일부(50.0%)"}
+         "scope_check": "Finote 매출과 일치" if matched else "Finote 매출의 일부(50.0%)", "sum_check": "합계 일치"}
     return {"meta": {"code": "900001", "name": "가상전자", "rcept_no": "20260310000001"},
             "breakdowns": ([b] if rows else []) + list(extra_breakdowns), "products": list(products), "sections": list(sections),
             "kv_records": list(kv), "tables": [], "table_index": list(table_index)}
@@ -60,6 +60,20 @@ class Classify(unittest.TestCase):
         self.assertEqual(tv["share_pct"], 50.0)  # TV 30 + 모니터 20
         self.assertEqual(tv["status"], "규칙 기반 추론")
         self.assertEqual(tv["review"], "수동 검토 필요")
+
+    def test_no_share_from_partial_or_unbalanced_table(self):
+        for d in (doc([row("TV", 30, 30.0), row("DRAM", 70, 70.0)], matched=False), doc([row("TV", 30, 30.0), row("DRAM", 70, 70.0)])):
+            if d["breakdowns"][0]["scope_check"] == "Finote 매출과 일치":
+                d["breakdowns"][0]["sum_check"] = "합계 불일치(차이 -60)"
+            res = fc.classify(d, RULES, {}, False)
+            self.assertTrue(all(f["share_pct"] is None for f in facts(res, "industry")))
+
+    def test_generic_top_customer_and_reit_assets(self):
+        cust = {"table_id": "s4t1", "kind": "customer", "rows": [row("제품", 48, 48.0), row("상품", 52, 30.0)], "scope_check": ""}
+        reit = product("고양 물류센터", judgement="보유 부동산 후보(임대 여부 미확인)")
+        res = fc.classify(doc(extra_breakdowns=[cust], products=[reit]), RULES, {}, False)
+        self.assertFalse([f for f in facts(res, "customer_type") if f["value"].startswith("최대 거래처")])
+        self.assertEqual([f["value"] for f in facts(res, "industry")], ["부동산 보유"])
 
     def test_partial_scope_has_no_share(self):
         res = fc.classify(doc([row("이자수익", 80, 80.0), row("수수료수익", 20, 20.0)], kind="fin_income", matched=False), RULES, {}, False)
@@ -163,7 +177,7 @@ class Precision(unittest.TestCase):
 
     def test_channel_shares_are_reference_not_dimension(self):
         d = doc()
-        d["channel_shares"] = [{"table_id": "s4t7", "heading": "판매경로", "sum_check": "합 100%",
+        d["channel_shares"] = [{"table_id": "s4t7", "heading": "판매경로", "sum_check": "합 100%", "status": "공시 확인(경로·비중)",
                                 "shares": [{"path": "도매", "share_pct": 40.0}, {"path": "소매", "share_pct": 60.0}]}]
         res = fc.classify(d, RULES, {}, False)
         ch = [f for f in res["facts"] if f["dimension"] == "sales_channel"]

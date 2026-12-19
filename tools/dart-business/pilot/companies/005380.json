@@ -40,10 +40,10 @@
   "report_check": "정상",
   "finote_sales_eok": 1862544.72,
   "finote_fs": "CFS",
-  "collected_at": "2026-12-19T23:01:48+09:00",
-  "collector_version": "collect-1.1.0",
-  "parser_version": "dartdoc-1.0.0",
-  "extractor_version": "business-1.2.0",
+  "collected_at": "2026-12-19T23:35:41+09:00",
+  "collector_version": "collect-1.3.0",
+  "parser_version": "dartdoc-1.1.0",
+  "extractor_version": "business-1.5.0",
   "verification": "자동 추출 · 수동 검토 전"
  },
  "sections": [
@@ -3540,164 +3540,6 @@
    ],
    "total_eok": 302327.75,
    "vs_finote_sales": 0.1623,
-   "scope_check": "Finote 매출의 일부(부분 범위 또는 다른 기준)",
-   "status": "공시 확인(금액) · 공시 기반 계산(합계·비중·억 원 환산) · 규칙 기반 추론(표 종류)"
-  },
-  {
-   "table_id": "s9t2",
-   "section": "2. (금융업)영업의 현황",
-   "part": "금융업",
-   "heading": "",
-   "caption": "은 2025년 12월말 현재 약 42.5조원의 자산을 보유하고 있는 국내 최대의 자동차금융회사입니다. 현대자동차그룹의 유일한 전속금융사로서 긴밀한 협력체제를 바탕으로 자동차금융 중심 시장지위를 선도하고 있습니다. 또한 자동차금융 이용 우량고객을 중심으로 하는 개인신용대출 및 주택담보대출 상품도 엄격한 자산건전성 관리 아래 안정적인 영업을 영위하고 있습니다.",
-   "kind": "fin_income",
-   "scope": "연결",
-   "unit": {
-    "raw": "백만원,%",
-    "money": "백만원",
-    "multiplier": 1000000.0
-   },
-   "column": "2025년(제33기) 금액",
-   "ratio_column": "2025년(제33기) 구성비",
-   "rows": [
-    {
-     "row": 2,
-     "labels": [
-      "이 자 수 익"
-     ],
-     "name": "이 자 수 익",
-     "role": "item",
-     "amount": 12171.0,
-     "amount_raw": "12,171",
-     "ratio_reported": 0.2,
-     "ratio_calc": 0.23,
-     "amount_eok": 121.71
-    },
-    {
-     "row": 3,
-     "labels": [
-      "유가증권평가 및 처분이익"
-     ],
-     "name": "유가증권평가 및 처분이익",
-     "role": "item",
-     "amount": 19701.0,
-     "amount_raw": "19,701",
-     "ratio_reported": 0.4,
-     "ratio_calc": 0.37,
-     "amount_eok": 197.01
-    },
-    {
-     "row": 4,
-     "labels": [
-      "대출채권수익"
-     ],
-     "name": "대출채권수익",
-     "role": "item",
-     "amount": 876463.0,
-     "amount_raw": "876,463",
-     "ratio_reported": 16.3,
-     "ratio_calc": 16.26,
-     "amount_eok": 8764.63
-    },
-    {
-     "row": 5,
-     "labels": [
-      "할부금융수익"
-     ],
-     "name": "할부금융수익",
-     "role": "item",
-     "amount": 975664.0,
-     "amount_raw": "975,664",
-     "ratio_reported": 18.1,
-     "ratio_calc": 18.1,
-     "amount_eok": 9756.64
-    },
-    {
-     "row": 6,
-     "labels": [
-      "리 스 수 익"
-     ],
-     "name": "리 스 수 익",
-     "role": "item",
-     "amount": 2873465.0,
-     "amount_raw": "2,873,465",
-     "ratio_reported": 53.3,
-     "ratio_calc": 53.31,
-     "amount_eok": 28734.65
-    },
-    {
-     "row": 7,
-     "labels": [
-      "대출채권처분이익"
-     ],
-     "name": "대출채권처분이익",
-     "role": "item",
-     "amount": 77110.0,
-     "amount_raw": "77,110",
-     "ratio_reported": 1.4,
-     "ratio_calc": 1.43,
-     "amount_eok": 771.1
-    },
-    {
-     "row": 8,
-     "labels": [
-      "외환거래이익"
-     ],
-     "name": "외환거래이익",
-     "role": "item",
-     "amount": 267233.0,
-     "amount_raw": "267,233",
-     "ratio_reported": 5.0,
-     "ratio_calc": 4.96,
-     "amount_eok": 2672.33
-    },
-    {
-     "row": 9,
-     "labels": [
-      "배당금수익"
-     ],
-     "name": "배당금수익",
-     "role": "item",
-     "amount": 880.0,
-     "amount_raw": "880",
-     "ratio_reported": 0.0,
-     "ratio_calc": 0.02,
-     "amount_eok": 8.8
-    },
-    {
-     "row": 10,
-     "labels": [
-      "기타 수익"
-     ],
-     "name": "기타 수익",
-     "role": "item",
-     "amount": 287080.0,
-     "amount_raw": "287,080",
-     "ratio_reported": 5.3,
-     "ratio_calc": 5.33,
-     "amount_eok": 2870.8
-    },
-    {
-     "row": 11,
-     "labels": [
-      "수 익 합 계"
-     ],
-     "name": "",
-     "role": "total",
-     "amount": 5389767.0,
-     "amount_raw": "5,389,767",
-     "ratio_reported": 100.0,
-     "amount_eok": 53897.67
-    }
-   ],
-   "metrics": null,
-   "sum_check": "합계 일치",
-   "total": 5389767.0,
-   "sum": 5389767.0,
-   "notes": [
-    "※ 한국채택국제회계기준 연결재무제표 기준"
-   ],
-   "total_eok": 53897.67,
-   "vs_finote_sales": 0.0289,
    "scope_check": "Finote 매출의 일부(부분 범위 또는 다른 기준)",
    "status": "공시 확인(금액) · 공시 기반 계산(합계·비중·억 원 환산) · 규칙 기반 추론(표 종류)"
   },

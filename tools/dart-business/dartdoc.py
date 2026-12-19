@@ -12,7 +12,7 @@ import re
 import zipfile
 from dataclasses import dataclass, field
 
-PARSER_VERSION = "dartdoc-1.0.0"
+PARSER_VERSION = "dartdoc-1.1.0"
 
 # ---------------------------------------------------------------- ZIP · 인코딩
 
@@ -95,16 +95,19 @@ def clean(s: str) -> str:
 
 def cover_info(text: str) -> dict:
     """표지에서 문서명, 회사명, 사업연도, 기수, 정정 여부를 읽는다."""
+    # 정정 보고서는 표지 앞에 정정 내역(<CORRECTION>)과 확인서(SECTION-1)가 먼저 온다. 표지 블록을 우선 읽는다.
+    cover = re.search(r"<COVER\b.*?</COVER>", text[:400000], re.S)
     head_end = text.find("<SECTION-1")
     head = text[: head_end if head_end > 0 else 60000]
-    flat = clean(head)
+    flat = clean(cover.group(0) if cover else head)
     info: dict = {}
     m = re.search(r"<DOCUMENT-NAME[^>]*>(.*?)</DOCUMENT-NAME>", head, re.S)
     info["document_name"] = clean(m.group(1)) if m else ""
     m = re.search(r'<COMPANY-NAME(?:\s+AREGCIK="(\d+)")?[^>]*>(.*?)</COMPANY-NAME>', head, re.S)
     info["company_name"] = clean(m.group(2)) if m else ""
     info["corp_code_in_doc"] = m.group(1) if m and m.group(1) else ""
-    m = re.search(r"(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일\s*부터\s*(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일\s*까지", flat)
+    date = r"(\d{4})\s*(?:년|[.\-/])\s*(\d{1,2})\s*(?:월|[.\-/])\s*(\d{1,2})\s*일?"
+    m = re.search(date + r"\s*부터\s*" + date + r"\s*까지", flat)
     if m:
         y1, m1, d1, y2, m2, d2 = (int(x) for x in m.groups())
         info["period_start"] = f"{y1:04d}-{m1:02d}-{d1:02d}"
@@ -113,7 +116,7 @@ def cover_info(text: str) -> dict:
     m = re.search(r"제\s*(\d+)\s*기", flat)
     info["term"] = int(m.group(1)) if m else None
     dn = info["document_name"]
-    info["is_amendment"] = bool(re.search(r"정정", dn)) or bool(re.search(r"<TITLE[^>]*>[^<]*정정신고", text[:200000]))
+    info["is_amendment"] = bool(re.search(r"정정", dn)) or "<CORRECTION" in text[:400000] or bool(re.search(r"<TITLE[^>]*>[^<]*정정신고", text[:200000]))
     info["report_type"] = ("분기보고서" if "분기" in dn else "반기보고서" if "반기" in dn else
                            "사업보고서" if "사업보고서" in dn else dn or "미확인")
     return info

@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-CLASSIFIER_VERSION = "classify-1.2.0"
+CLASSIFIER_VERSION = "classify-1.3.0"
 
 DIMENSIONS = ["industry", "customer_type", "revenue_model", "demand", "competition", "cost_asset", "external", "stage"]
 DIM_KO = {"industry": "산업·사업 영역", "customer_type": "고객 유형", "revenue_model": "수익 창출 방식", "demand": "수요 발생 구조",
@@ -153,6 +153,9 @@ def find_sentences(doc, keys, pattern, n=2, exclude=None):
     return out
 
 
+GENERIC_NAME = re.compile(r"^(제품|상품|기타|용역|내수|수출|국내|해외|합계|소계|매출|기타거래처)$")
+
+
 def classify(doc: dict, rules: dict, review: dict, approved_only: bool) -> dict:
     m = doc["meta"]
     code = m["code"]
@@ -167,6 +170,7 @@ def classify(doc: dict, rules: dict, review: dict, approved_only: bool) -> dict:
     # 1) 산업·사업 영역: 대표 매출 구성 항목(공시)에 규칙을 적용하고 단서별로 비중을 합친다
     pb = primary_breakdown(doc)
     lines, clue_rows = [], {}
+    share_ok = bool(pb) and pb.get("scope_check") == "Finote 매출과 일치" and pb.get("sum_check", "").startswith("합계 일치")
     if pb:
         mt = pb.get("metrics") or {}
         unit = (pb.get("unit") or {}).get("multiplier")
@@ -189,6 +193,8 @@ def classify(doc: dict, rules: dict, review: dict, approved_only: bool) -> dict:
         rows = v["rows"]
         uniq = {id(ln): ln for ln, _ in rows}.values()
         share = round(sum(ln["share_pct"] or 0 for ln in uniq), 2) if all(ln["share_pct"] is not None for ln in uniq) else None
+        if not share_ok:
+            share = None  # 전사 매출과 맞지 않거나 합계가 어긋난 표의 비중은 전사 비중이 아니다
         shared = [ln["name"] for ln in uniq if ln["multi_product"] or len(set(ln["clues"])) > 1]
         facts.append(fact("industry", clue, "규칙 기반 추론", share=share,
                           share_scope="해당 매출 행 전체(다른 제품·단서 포함)" if shared else "해당 매출 행",
@@ -209,6 +215,11 @@ def classify(doc: dict, rules: dict, review: dict, approved_only: bool) -> dict:
         tot = sum(r["annual_rent_eok"] for r in rents)
         facts.append(fact("industry", "임대", "공시 기반 계산", basis=f"보유 자산 표 {len(rents)}개의 연간임대료 합 {tot:,.1f}억 원", review="검토 불필요(공시 수치)"))
         facts.append(fact("revenue_model", "임대료", "공시 기반 계산", basis=f"자산별 연간임대료 합 {tot:,.1f}억 원 · 원문 표기는 연간, 보고 기간 매출과 기간이 다를 수 있음"))
+    assets = [p for p in doc["products"] if p["judgement"] in ("임대 자산 후보", "보유 부동산 후보(임대 여부 미확인)")]
+    if assets and not rents:
+        leased = sum(p["judgement"] == "임대 자산 후보" for p in assets)
+        facts.append(fact("industry", "부동산 임대" if leased else "부동산 보유", "규칙 기반 추론",
+                          basis=f"보유 부동산 표 {len(assets)}개(임차인·임대 항목 확인 {leased}개) · 매출 비중 미확인"))
     if not any(f["dimension"] == "industry" for f in facts):
         facts.append(fact("industry", "미확인", "수동 검토 필요", basis="규칙과 일치하는 매출 항목·제품 후보 없음"))
 
@@ -221,7 +232,7 @@ def classify(doc: dict, rules: dict, review: dict, approved_only: bool) -> dict:
     cust = by_kind.get("customer")
     if cust:
         items = sorted([r for r in cust["rows"] if r["role"] == "item" and r.get("amount") is not None], key=lambda r: -r["amount"])
-        if items:
+        if items and not GENERIC_NAME.match(re.sub(r"\s+", "", items[0]["name"].split(" > ")[-1])):
             top = items[0]
             facts.append(fact("customer_type", f"최대 거래처 {top['name']}", "공시 확인", share=top.get("ratio_calc"),
                               basis=f"{cust['table_id']} 거래처별 매출 · 비중은 공시 기반 계산 · {cust.get('scope_check')}", review="검토 불필요(공시 수치)"))
@@ -248,9 +259,11 @@ def classify(doc: dict, rules: dict, review: dict, approved_only: bool) -> dict:
                 facts.append(fact("customer_type", label, "공시 확인", basis=f"판매경로 표 {t['id']}({t['heading']})에 '{mm.group(0)}' 표기",
                                   review="검토 불필요(표 원문)"))
     for ch in doc.get("channel_shares", []):
+        confirmed = ch.get("status", "").startswith("공시 확인")
         for sh in ch["shares"]:
-            facts.append(fact("sales_channel", sh["path"], "공시 확인", share=sh["share_pct"],
-                              basis=f"판매경로 표 {ch['table_id']}({ch['heading'][:30]}) · {ch['sum_check']}", review="검토 불필요(공시 수치)"))
+            facts.append(fact("sales_channel", sh["path"], "공시 확인" if confirmed else "수동 검토 필요", share=sh["share_pct"],
+                              basis=f"판매경로 표 {ch['table_id']}({ch['heading'][:30]}) · {ch['sum_check']} · {ch.get('status', '')}",
+                              review="검토 불필요(공시 수치)" if confirmed else "수동 검토 필요"))
     if not any(f["dimension"] == "customer_type" for f in facts):
         facts.append(fact("customer_type", "미확인", "수동 검토 필요", basis="거래처 표·판매 경로 문장 근거 없음"))
 

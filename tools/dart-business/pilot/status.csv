@@ -1,6 +1,6 @@
 ﻿code,name,market,fs,finote_rcept,selected_rcept,amended,download,cache,bytes,sha256,seconds,report_check,business_section,sections,tables,breakdowns,matched_breakdowns,revenue_status,products,error
 005930,삼성전자,KOSPI,CFS,20260310002820,20260310002820,확인함,수집 성공,재사용,780394,56aec6645106e1438845e6c583777e551915fec10c5eba0df0fad00679c918b4,0.0,정상,본문 추출,7,39,5,3,공시 확인(Finote 매출과 합계 일치),21,
-005380,현대자동차,KOSPI,CFS,20260318001394,20260318001394,확인함,수집 성공,재사용,864071,affb4906f45a1d066526b39b9e9f63b50430cbf15af96c610abca09151c86a2e,0.0,정상,본문 추출,12,31,9,1,공시 확인(Finote 매출과 합계 일치),18,
+005380,현대자동차,KOSPI,CFS,20260318001394,20260318001394,확인함,수집 성공,재사용,864071,affb4906f45a1d066526b39b9e9f63b50430cbf15af96c610abca09151c86a2e,0.0,정상,본문 추출,12,31,8,1,공시 확인(Finote 매출과 합계 일치),18,
 035420,NAVER,KOSPI,CFS,20260313001021,20260313001021,확인함,수집 성공,재사용,827816,36854dfc2f41019aba59889f719b88717f32bf0821896cc3b22db3cd8078c30b,0.0,정상,본문 추출,7,34,2,2,공시 확인(Finote 매출과 합계 일치),18,
 323410,카카오뱅크,KOSPI,OFS,20260318000884,20260318000884,확인함,수집 성공,재사용,423252,5ffa08a4cbaf6063734097609ff2dcb6adc713c45c687616d90ea9c44632d66e,0.0,정상,본문 추출,5,24,1,1,공시 확인(Finote 매출과 합계 일치),81,
 000020,동화약품,KOSPI,CFS,20260318001027,20260318001027,확인함,수집 성공,재사용,515831,afecb7a62571f3ce316ef297f21f9b36ab0e1036a438826506f07edf19eb0e74,0.0,정상,본문 추출,7,50,4,4,공시 확인(Finote 매출과 합계 일치),30,

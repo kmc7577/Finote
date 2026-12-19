@@ -39,7 +39,7 @@ sys.path.insert(0, str(HERE))
 import business  # noqa: E402
 import dartdoc  # noqa: E402
 
-COLLECTOR_VERSION = "collect-1.1.0"
+COLLECTOR_VERSION = "collect-1.3.0"
 ROOT = HERE.parent.parent
 ARCHIVE = ROOT / "dist" / "data" / "dart-archive.js"
 API = "https://opendart.fss.or.kr/api/"
@@ -212,7 +212,9 @@ def resolve_filing(c: dict, dart: Dart, corp: dict, check: bool) -> dict:
     same.sort(key=lambda x: x["rcept_no"])
     info["report_nm"] = mine.get("report_nm", "")
     info["amendments"] = [{"rcept_no": x["rcept_no"], "report_nm": x["report_nm"], "rcept_dt": x.get("rcept_dt")} for x in same if x["rcept_no"] != c["rcept"]]
-    latest = same[-1] if same else mine
+    # [첨부정정]·[첨부추가]는 첨부서류만 바뀐 정정이라 본문 문서가 없다(document.xml → 014). 본문 선택에서 뺀다.
+    body = [x for x in same if not re.search(r"\[첨부(정정|추가)\]", x["report_nm"])]
+    latest = body[-1] if body else mine
     if latest["rcept_no"] != c["rcept"]:
         info["selected_rcept"] = latest["rcept_no"]
         info["selection"] = f"최신 정정본 사용({latest['report_nm']}) · Finote 재무수치는 {c['rcept']} 기준"
@@ -232,6 +234,12 @@ def process(c: dict, dart: Dart, corp: dict, args, now: str) -> tuple[dict, dict
     st["amended"] = "정정 있음" if sel["amendments"] else ("확인함" if sel["list_checked"] else "미확인")
     try:
         blob, cached, took = dart.document(sel["selected_rcept"])
+        if blob[:2] != b"PK" and sel["selected_rcept"] != c["rcept"] and b"<status>014</status>" in blob:
+            # 정정본에 본문 파일이 없으면 Finote 접수번호(원본)로 되돌린다
+            sel["selection"] += f" → {sel['selected_rcept']} 본문 없음(014), Finote 접수번호 사용"
+            sel["selected_rcept"] = c["rcept"]
+            st["selected_rcept"] = c["rcept"]
+            blob, cached, took = dart.document(c["rcept"])
     except RuntimeError as e:
         st.update(download="수집 실패", error=str(e))
         return st, None
@@ -259,10 +267,14 @@ def process(c: dict, dart: Dart, corp: dict, args, now: str) -> tuple[dict, dict
         return st, None
     analysis = business.analyze(parsed, cover, c["finote_sales_eok"], c["fs"])
     matched = [b for b in analysis["breakdowns"] if b.get("scope_check") == "Finote 매출과 일치"]
+    sales_secs = [x for x in parsed["sections"] if x["key"] in ("products", "sales")]
+    not_provided = bool(sales_secs) and all(x["tables"] == 0 and x["chars"] < 300 and re.search(r"해당\s*사항\s*(이\s*)?없", x["text"])
+                                            for x in sales_secs)
     st.update(business_section="본문 추출", sections=len(parsed["sections"]), tables=len(parsed["tables"]),
               breakdowns=len(analysis["breakdowns"]), matched_breakdowns=len(matched),
               revenue_status=("공시 확인(Finote 매출과 합계 일치)" if matched else
                               "수동 검토 필요(일부 범위·다른 기준 표만 있음)" if analysis["breakdowns"] else
+                              "공시 미제공(주요 제품·매출 항목이 '해당사항 없음')" if not_provided else
                               "수동 검토 필요(매출 구성 표 미검출: 공시 미제공인지 파싱 실패인지 원문 확인)"),
               products=sum(1 for p in analysis["products"] if p["judgement"] in ("제품·서비스 후보", "사업부문 후보")))
     doc = {

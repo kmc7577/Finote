@@ -90,5 +90,14 @@ class Business(unittest.TestCase):
             dartdoc.extract_business("<DOCUMENT><SECTION-1><TITLE>I. 회사의 개요</TITLE></SECTION-1></DOCUMENT>")
 
 
+    def test_amended_report_cover_after_correction_block(self):
+        doc = document([("1. 사업의 개요", "<P>개요</P>")], start="2025.01.01", end="2025.12.31")
+        doc = doc.replace("<BODY>", '<BODY><CORRECTION><P>정정 사유</P></CORRECTION><SECTION-1 AID="CEO-CERT-COR"><TITLE>확인서</TITLE></SECTION-1>')
+        info = dartdoc.cover_info(doc)
+        self.assertEqual((info["period_start"], info["period_end"], info["period_months"]), ("2025-01-01", "2025-12-31", 12))
+        self.assertEqual(info["term"], 10)
+        self.assertTrue(info["is_amendment"])
+
+
 if __name__ == "__main__":
     unittest.main()

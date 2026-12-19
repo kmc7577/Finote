@@ -121,6 +121,15 @@ class Filing(unittest.TestCase):
             for f in ("sections.csv", "revenue_breakdowns.csv", "product_candidates.csv", "evidence.csv", "kv_records.csv"):
                 self.assertTrue((out / f).exists(), f)
 
+    def test_no_sales_items_reported_as_not_provided(self):
+        c = self.company()
+        blob = zip_bytes({f"{c['rcept']}.xml": document([("1. 사업의 개요", "<P>개요</P>"),
+                                                         ("2. 주요 제품 및 서비스", "<P>- 당사는 부동산투자회사로 해당사항 없습니다.</P>"),
+                                                         ("4. 매출 및 수주상황", "<P>- 해당사항 없습니다.</P>")])})
+        with tempfile.TemporaryDirectory() as d:
+            st, _ = collect.process(c, FakeDart(Path(d), {("document.xml", c["rcept"]): blob}), {}, args(False), "x")
+            self.assertEqual(st["revenue_status"], "공시 미제공(주요 제품·매출 항목이 '해당사항 없음')")
+
     def test_period_mismatch_flagged(self):
         c = {**self.company(), "rcept": "20260310000002"}
         blob = zip_bytes({f"{c['rcept']}.xml": document([("2. 주요 제품 및 서비스", SAMPLE_PRODUCTS)], start="2025년 07월 01일")})
@@ -146,6 +155,29 @@ class Filing(unittest.TestCase):
             self.assertIsNone(doc)
             self.assertEqual(st["download"], "수집 실패")
             self.assertIn("오프라인", st["error"])
+
+
+    def test_attachment_only_amendment_not_used_for_body(self):
+        items = [{"rcept_no": "20260310000001", "report_nm": "사업보고서 (2025.12)"},
+                 {"rcept_no": "20260319000002", "report_nm": "[첨부정정]사업보고서 (2025.12)"}]
+        with tempfile.TemporaryDirectory() as d:
+            dart = FakeDart(Path(d), {("list.json", "C1"): json.dumps({"status": "000", "list": items}).encode()})
+            info = collect.resolve_filing(self.company(), dart, {"900001": "C1"}, True)
+            self.assertEqual(info["selected_rcept"], "20260310000001")
+            self.assertEqual(len(info["amendments"]), 1)  # 기록은 남긴다
+
+    def test_missing_amendment_body_falls_back(self):
+        c = self.company()
+        items = [{"rcept_no": c["rcept"], "report_nm": "사업보고서 (2025.12)"},
+                 {"rcept_no": "20260420000009", "report_nm": "[기재정정]사업보고서 (2025.12)"}]
+        err = '<result><status>014</status><message>파일이 존재하지 않습니다.</message></result>'.encode()
+        with tempfile.TemporaryDirectory() as d:
+            dart = FakeDart(Path(d), {("list.json", "C1"): json.dumps({"status": "000", "list": items}).encode(),
+                                      ("document.xml", "20260420000009"): err, ("document.xml", c["rcept"]): GOOD_ZIP(c["rcept"])})
+            st, doc = collect.process(c, dart, {"900001": "C1"}, args(True), "x")
+            self.assertEqual(st["download"], "수집 성공")
+            self.assertEqual(doc["meta"]["rcept_no"], c["rcept"])
+            self.assertIn("본문 없음(014)", doc["meta"]["selection"])
 
 
 class KeySafety(unittest.TestCase):
