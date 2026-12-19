@@ -16,7 +16,7 @@ jobs:
     env:
       CODES: '005930,395400,003540,000720'
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
       - name: Recreate input and run offline tests
@@ -27,26 +27,22 @@ jobs:
         env:
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
         run: python3 collect.py --codes "$CODES" --max-requests 8 --workers 1
-      - name: Check extraction and local reuse
+      - name: Show aggregate progress
         if: always()
+        run: cat output/progress.json
+      - name: Verify reports and table evidence
+        run: python3 verify_pilot.py
+      - name: Confirm offline reuse and reproducibility
         run: |
-          cat output/progress.json
-          python3 - <<'PY'
-          import collect, csv, re
-          from pathlib import Path
-          for row in csv.DictReader(open('output/status.csv',encoding='utf-8-sig')):
-              print(row['종목코드'],row['상태'],row['후보 수'])
-              if row['상태'] not in ('review','no_candidates'):
-                  continue
-              num=row['접수번호']
-              s=collect.Sections()
-              s.feed(collect.read_zip(Path('cache',num+'.zip').read_bytes(),num))
-              s.close()
-              if row['후보 수']=='0':
-                  for i,(topic,table) in enumerate(s.tables,1):
-                      head=[collect.compact(x) for x in table[0]]
-                      if len(table)>1 and (i<25 or any(re.search('구분|부문|자산명|상품|공종|보험|사업명',x) for x in head)):
-                          print(i,topic,len(table),[x for x in head[:8] if re.fullmatch('[가-힣·/()]{1,12}',x)])
-          PY
+          sha256sum output/{candidates,signals}.csv > "$RUNNER_TEMP/checksums"
           python3 collect.py --codes "$CODES" --offline
-          cat output/progress.json
+          python3 - <<'PY'
+          import json
+          with open('output/progress.json') as f:
+              p = json.load(f)
+          if (p['http_requests'],p['parsed'],p['reused']) != (0,0,4):
+              raise SystemExit('Cache reuse failed')
+          PY
+          sha256sum -c "$RUNNER_TEMP/checksums"
+          python3 collect.py --codes "$CODES" --offline --reparse
+          sha256sum -c "$RUNNER_TEMP/checksums"

@@ -1,4 +1,5 @@
 """Reproduce the Collector input from the matching Finote checkout."""
+
 import json
 from pathlib import Path
 
