@@ -18,7 +18,7 @@ def fetch(rcpt,key):
     for n in range(3):
         try:
             bulk.before_request()
-            with client.open(url,timeout=45) as f:data=f.read(LIMIT+1)
+            with client.open(url,timeout=120) as f:data=f.read(LIMIT+1)
             if len(data)>LIMIT:raise Bad('zip_size')
             if data.startswith(b'PK'):return data
             status=re.search(rb'<status>\s*(\d{3})',data,re.I)

@@ -1,0 +1,52 @@
+name: Finote annual report check
+on:
+  push:
+    branches: [codex/collector-v4]
+    paths: [.github/workflows/collector-check.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: collector
+    env:
+      CODES: '005930,395400,003540,000720'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Recreate input and run offline tests
+        run: |
+          python3 snapshot.py
+          python3 -m unittest
+      - name: Fetch selected reports
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+        run: python3 collect.py --codes "$CODES" --max-requests 8 --workers 1
+      - name: Check extraction and local reuse
+        if: always()
+        run: |
+          cat output/progress.json
+          python3 - <<'PY'
+          import collect, csv, re
+          from pathlib import Path
+          for row in csv.DictReader(open('output/status.csv',encoding='utf-8-sig')):
+              print(row['종목코드'],row['상태'],row['후보 수'])
+              if row['상태'] not in ('review','no_candidates'):
+                  continue
+              num=row['접수번호']
+              s=collect.Sections()
+              s.feed(collect.read_zip(Path('cache',num+'.zip').read_bytes(),num))
+              s.close()
+              if row['후보 수']=='0':
+                  for i,(topic,table) in enumerate(s.tables,1):
+                      head=[collect.compact(x) for x in table[0]]
+                      if len(table)>1 and (i<25 or any(re.search('구분|부문|자산명|상품|공종|보험|사업명',x) for x in head)):
+                          print(i,topic,len(table),[x for x in head[:8] if re.fullmatch('[가-힣·/()]{1,12}',x)])
+          PY
+          python3 collect.py --codes "$CODES" --offline
+          cat output/progress.json
