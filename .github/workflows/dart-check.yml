@@ -1,0 +1,73 @@
+name: OpenDART Samsung check
+on:
+  push:
+    branches: [codex/dart-check]
+    paths: [.github/workflows/dart-check.yml]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify company and annual report
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+        shell: python
+        run: |
+          import io, json, os, time, zipfile
+          import urllib.request as http
+          from urllib.error import HTTPError
+          from urllib.parse import urlencode
+          from xml.etree import ElementTree as ET
+
+          class NoRedirect(http.HTTPRedirectHandler):
+              def redirect_request(self, *args):
+                  return None
+
+          client = http.build_opener(NoRedirect)
+          key = os.environ.get("DART_API_KEY", "").strip()
+          if not key:
+              raise SystemExit("Missing DART_API_KEY")
+
+          def fetch(endpoint, **params):
+              start = time.monotonic()
+              url = "https://opendart.fss.or.kr/api/" + endpoint
+              query = urlencode(dict(crtfc_key=key, **params))
+              try:
+                  with client.open(url + "?" + query, timeout=100) as r:
+                      data = r.read(67108865)
+              except HTTPError as e:
+                  raise SystemExit(f"{endpoint} HTTP {e.code}")
+              except Exception as e:
+                  raise SystemExit(f"{endpoint} {type(e).__name__}")
+              if len(data) > 67108864:
+                  raise SystemExit("Response exceeds 64 MiB")
+              print(endpoint, len(data), "bytes", round(time.monotonic()-start, 2), "s")
+              return data
+
+          def fail(code):
+              safe = code if isinstance(code, str) and len(code)==3 and code.isdigit() else "unknown"
+              raise SystemExit("DART status " + safe)
+
+          try:
+              company = json.loads(fetch("company.json", corp_code="00126380"))
+              if company.get("status") != "000":
+                  fail(company.get("status"))
+              if company.get("stock_code") != "005930":
+                  raise SystemExit("Unexpected company")
+              print("Samsung Electronics 005930 OK")
+              receipt = "20260310002820"
+              data = fetch("document.xml", rcept_no=receipt)
+              buf = io.BytesIO(data)
+              if not zipfile.is_zipfile(buf):
+                  fail(ET.fromstring(data).findtext("status"))
+              with zipfile.ZipFile(buf) as z:
+                  if sum(i.file_size for i in z.infolist()) > 134217728 or z.testzip():
+                      raise SystemExit("ZIP invalid or too large")
+                  root = ET.fromstring(z.read(receipt + ".xml"))
+                  if not root.findall(".//BODY") or "사업보고서" not in "".join(root.itertext()):
+                      raise SystemExit("Annual report body missing")
+              print(receipt, "ZIP CRC and annual report XML OK")
+          except Exception as e:
+              raise SystemExit(type(e).__name__)
