@@ -20,11 +20,12 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-CLASSIFIER_VERSION = "classify-1.1.0"
+CLASSIFIER_VERSION = "classify-1.2.0"
 
 DIMENSIONS = ["industry", "customer_type", "revenue_model", "demand", "competition", "cost_asset", "external", "stage"]
 DIM_KO = {"industry": "산업·사업 영역", "customer_type": "고객 유형", "revenue_model": "수익 창출 방식", "demand": "수요 발생 구조",
-          "competition": "경쟁 구조", "cost_asset": "비용·자산 구조", "external": "외부 환경 노출", "stage": "성장 단계"}
+          "competition": "경쟁 구조", "cost_asset": "비용·자산 구조", "external": "외부 환경 노출", "stage": "성장 단계",
+          "sales_channel": "판매 경로(참고)"}
 
 KIND_RANK = {"product": 30, "segment": 25, "fin_income": 25, "segment_matrix": 20, "customer": 10, "sales_type": 5, "region": 0}
 
@@ -131,7 +132,11 @@ SPLIT = re.compile(r"(?<=[다요함])\.\s+|\n")
 LOW_EXPOSURE = {"경기 변동": re.compile(r"(덜|적게)\s*받|영향(이|을)?\s*(적|크지\s*않|없|미미|덜)|수요\s*탄력성이\s*낮|경기\s*방어")}
 
 
-def find_sentences(doc, keys, pattern, n=2):
+# 같은 낱말이 사업과 무관한 뜻으로 쓰인 문장(예: 사옥 건축허가)은 근거에서 뺀다
+OFF_TOPIC = {"인허가·진입장벽": re.compile(r"건축\s*허가|허가서|착공|부지|공사|토지")}
+
+
+def find_sentences(doc, keys, pattern, n=2, exclude=None):
     """해당 항목의 문장 중 패턴이 있고 부정·참조 문장이 아닌 것."""
     out = []
     for sec in doc["sections"]:
@@ -141,7 +146,7 @@ def find_sentences(doc, keys, pattern, n=2):
         for sent in SPLIT.split(text):
             sent = sent.strip()
             if (20 <= len(sent) <= 320 and " | " not in sent and PREDICATE.search(sent) and re.search(pattern, sent)
-                    and not NEGATION.search(sent)):
+                    and not NEGATION.search(sent) and not (exclude and exclude.search(sent))):
                 out.append({"section": sec["title"], "sentence": sent[:220]})
                 if len(out) >= n:
                     return out
@@ -242,6 +247,10 @@ def classify(doc: dict, rules: dict, review: dict, approved_only: bool) -> dict:
             if mm and not any(f["dimension"] == "customer_type" and f["value"] == label and f["status"] == "공시 확인" for f in facts):
                 facts.append(fact("customer_type", label, "공시 확인", basis=f"판매경로 표 {t['id']}({t['heading']})에 '{mm.group(0)}' 표기",
                                   review="검토 불필요(표 원문)"))
+    for ch in doc.get("channel_shares", []):
+        for sh in ch["shares"]:
+            facts.append(fact("sales_channel", sh["path"], "공시 확인", share=sh["share_pct"],
+                              basis=f"판매경로 표 {ch['table_id']}({ch['heading'][:30]}) · {ch['sum_check']}", review="검토 불필요(공시 수치)"))
     if not any(f["dimension"] == "customer_type" for f in facts):
         facts.append(fact("customer_type", "미확인", "수동 검토 필요", basis="거래처 표·판매 경로 문장 근거 없음"))
 
@@ -289,12 +298,12 @@ def classify(doc: dict, rules: dict, review: dict, approved_only: bool) -> dict:
                                                                ("인허가·진입장벽", r"인허가|(?<!특)허가|면허|진입\s*장벽|본인가|인가를|인가\s*(요건|취득|기준)")]),
         ("cost_asset", ("materials", "facilities"), [("생산설비 보유", r"생산\s*능력|가동률|설비\s*투자|공장"), ("원재료 매입", r"원재료"),
                                                      ("연구개발 투자", r"연구\s*개발\s*비")]),
-        ("external", ("risk", "other", "overview"), [("환율", r"환율"), ("금리", r"금리|이자율"), ("원자재 가격", r"원자재|원재료\s*가격|유가"),
+        ("external", ("risk", "other", "overview"), [("환율", r"환율"), ("금리", r"금리|이자율"), ("원자재 가격", r"원자재|원재료\s*(가격|비용|매입)|(유가|원유\s*가격)[^.]{0,40}(원가|비용|매입|부담)"),
                                                      ("정부 규제", r"규제|관계\s*법령"), ("관세·무역", r"관세|무역\s*(분쟁|규제|장벽)|수출\s*규제"),
                                                      ("경기 변동", r"경기\s*(변동|민감|침체|둔화|흐름)")]),
     ]:
         for label, pat in pairs:
-            ev = find_sentences(doc, keys, pat, n=4 if label in LOW_EXPOSURE else 2)
+            ev = find_sentences(doc, keys, pat, n=4 if label in LOW_EXPOSURE else 2, exclude=OFF_TOPIC.get(label))
             low = [e for e in ev if label in LOW_EXPOSURE and LOW_EXPOSURE[label].search(e["sentence"])]
             ev = [e for e in ev if e not in low][:2]
             if ev:

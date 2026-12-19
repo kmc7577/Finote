@@ -11,7 +11,7 @@ import re
 
 from dartdoc import parse_number
 
-EXTRACTOR_VERSION = "business-1.1.0"
+EXTRACTOR_VERSION = "business-1.2.0"
 
 S = lambda x: re.sub(r"\s+", "", x or "")  # noqa: E731  비교용 공백 제거
 
@@ -437,8 +437,8 @@ def product_candidates(tables: list[dict], models: dict, breakdowns: list[dict])
 
     by_id = {t["id"]: t for t in tables}
     for rec in kv_records(tables):
-        if rec.get("annual_rent_eok") is not None:
-            add(rec["name"], "lease_asset", by_id[rec["table_id"]], 0, "구분", "임대 자산", rec.get("annual_rent_raw", ""))
+        if rec.get("annual_rent_eok") is not None or rec.get("leased"):
+            add(rec["name"], "lease_asset", by_id[rec["table_id"]], 0, "구분", "임대 자산", rec.get("annual_rent_raw", "") or "임차인·임대차 항목")
     for b in breakdowns:
         if b["kind"] in ("region", "customer", "sales_type", "fin_income") or b.get("combined"):
             continue
@@ -472,6 +472,11 @@ def product_candidates(tables: list[dict], models: dict, breakdowns: list[dict])
                 ctx = " | ".join(dict.fromkeys(x for x in t["rows"][i] if x and parse_number(x) is None))
                 for p in split_products(cell):
                     add(p, m["kind"], t, i, head, "주요 제품·서비스 열", ctx)
+                if col0_names and len(t["rows"][i]) > 1 and sum(r[0] == cell for r in t["rows"][m["h"]:]) > 1:
+                    sub = re.match(r"^\s*\(([^()]{2,60})\)", t["rows"][i][1])  # '신용대출 | (중신용대출,중신용플러스대출) …'
+                    if sub:
+                        for p in split_products(sub.group(1)):
+                            add(p, m["kind"], t, i, m["heads"][1], "세부 상품(설명 열 괄호)", ctx)
     out = []
     for c in cands.values():
         if "임대 자산" in c["roles"]:
@@ -486,6 +491,34 @@ def product_candidates(tables: list[dict], models: dict, breakdowns: list[dict])
             c["judgement"] = "제품·서비스 후보"
         c["status"] = "공시 확인(이름) · 규칙 기반 추론(역할)"
         out.append(c)
+    return out
+
+
+# ---------------------------------------------------------------- 판매경로 비중
+
+
+def channel_shares(tables: list[dict], kinds: dict) -> list[dict]:
+    """판매경로 표에서 '경로 | 비중(%)'을 꺼낸다. 가로(머리 행 + 비중 행)와 세로(경로 열 + 비중 열) 모두."""
+    out = []
+    for t in tables:
+        if kinds.get(t["id"]) != "channel" or len(t["rows"]) < 2:
+            continue
+        rows = t["rows"]
+        pct = lambda x: (parse_number(x) or {}).get("value") if re.search(r"%|^\s*[0-9.]+\s*$", x or "") else None
+        found = []
+        for i, r in enumerate(rows[1:], 1):  # 가로: 첫 칸이 '비중'
+            if re.search(r"비\s*중|비\s*율", r[0]) and all(pct(x) is not None for x in r[1:] if x.strip() not in ("", "-")):
+                found = [(rows[0][c], pct(x)) for c, x in enumerate(r) if c and pct(x) is not None]
+                break
+        if not found:  # 세로: 머리 행에 '비중' 열
+            col = next((c for c, h in enumerate(rows[0]) if re.search(r"비\s*중|비\s*율", h)), None)
+            if col:
+                found = [(r[0], pct(r[col])) for r in rows[1:] if pct(r[col]) is not None and not TOTAL_RE.search(r[0])]
+        if len(found) >= 2:
+            tot = sum(v for _, v in found)
+            out.append({"table_id": t["id"], "heading": t["heading"], "shares": [{"path": S(k), "share_pct": v} for k, v in found],
+                        "sum_pct": round(tot, 2), "sum_check": "합 100%" if abs(tot - 100) <= 1 else f"합 {tot:.1f}%",
+                        "status": "공시 확인(경로·비중)"})
     return out
 
 
@@ -509,6 +542,8 @@ def kv_records(tables: list[dict]) -> list[dict]:
                 rec["annual_rent_raw"] = m.group(0)
             if re.search(r"임대차\s*기간", key):
                 rec["lease_term"] = val
+            if re.search(r"임차인|임대차\s*(기간|계약)|임대료", key):
+                rec["leased"] = True
         recs.append(rec)
     return recs
 
@@ -600,6 +635,7 @@ def analyze(parsed: dict, cover: dict, finote_sales_eok: float | None, fs_scope:
         "breakdowns": breakdowns,
         "products": product_candidates(tables, models, breakdowns),
         "kv_records": kv_records(tables),
+        "channel_shares": channel_shares(tables, {x["id"]: x["kind"] for x in table_index}),
         "evidence": evidence(parsed["sections"]),
         "table_index": table_index,
         "fs_scope": fs_scope,

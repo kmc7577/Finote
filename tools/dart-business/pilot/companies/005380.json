@@ -40,10 +40,10 @@
   "report_check": "정상",
   "finote_sales_eok": 1862544.72,
   "finote_fs": "CFS",
-  "collected_at": "2026-12-18T22:27:11+09:00",
+  "collected_at": "2026-12-19T23:01:48+09:00",
   "collector_version": "collect-1.1.0",
   "parser_version": "dartdoc-1.0.0",
-  "extractor_version": "business-1.1.0",
+  "extractor_version": "business-1.2.0",
   "verification": "자동 추출 · 수동 검토 전"
  },
  "sections": [
@@ -4535,6 +4535,7 @@
   }
  ],
  "kv_records": [],
+ "channel_shares": [],
  "evidence": [
   {
    "dimension": "business",

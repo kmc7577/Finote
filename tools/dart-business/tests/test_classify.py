@@ -92,7 +92,7 @@ class Classify(unittest.TestCase):
 
     def test_unknown_dimensions_not_filled(self):
         res = fc.classify(doc(), RULES, {}, False)
-        self.assertEqual(set(res["unknown_dimensions"]), set(fc.DIM_KO.values()))
+        self.assertEqual(set(res["unknown_dimensions"]), {fc.DIM_KO[d] for d in fc.DIMENSIONS})
         self.assertTrue(all(f["share_pct"] is None for f in res["facts"]))
 
     def test_region_table_not_primary(self):
@@ -151,6 +151,23 @@ class Precision(unittest.TestCase):
         sec = {"title": "1. 사업의 개요", "key": "overview", "text": "전체 유효시장규모를 파악하기 어려움에 따라 정확한 시장점유율의 산정이 어렵습니다."}
         res = fc.classify(doc(sections=[sec]), RULES, {}, False)
         self.assertFalse([f for f in facts(res, "competition") if f["value"].startswith("점유율")])
+
+
+    def test_building_permit_and_oil_demand_are_off_topic(self):
+        sec = {"title": "7. 기타 참고사항", "key": "other",
+               "text": "본사 신축과 관련하여 서울시의 건축허가서를 교부 받았습니다.\n유가 하락에 따른 소비심리 개선으로 대형차 판매가 증가하였습니다."}
+        res = fc.classify(doc(sections=[sec]), RULES, {}, False)
+        vals = {f["value"] for f in res["facts"]}
+        self.assertNotIn("인허가·진입장벽", vals)
+        self.assertNotIn("원자재 가격", vals)
+
+    def test_channel_shares_are_reference_not_dimension(self):
+        d = doc()
+        d["channel_shares"] = [{"table_id": "s4t7", "heading": "판매경로", "sum_check": "합 100%",
+                                "shares": [{"path": "도매", "share_pct": 40.0}, {"path": "소매", "share_pct": 60.0}]}]
+        res = fc.classify(d, RULES, {}, False)
+        ch = [f for f in res["facts"] if f["dimension"] == "sales_channel"]
+        self.assertEqual([(f["value"], f["share_pct"], f["status"]) for f in ch], [("도매", 40.0, "공시 확인"), ("소매", 60.0, "공시 확인")])
 
 
 if __name__ == "__main__":

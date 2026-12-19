@@ -1,5 +1,5 @@
 {
- "collected_at": "2026-12-18T22:27:11+09:00",
+ "collected_at": "2026-12-19T23:01:48+09:00",
  "codes": "pilot",
  "offset": 0,
  "limit": 0,
@@ -9,6 +9,6 @@
  "api_seconds": 0.0,
  "collector_version": "collect-1.1.0",
  "parser_version": "dartdoc-1.0.0",
- "extractor_version": "business-1.1.0",
+ "extractor_version": "business-1.2.0",
  "archive_extracted": "2026-12-16"
 }

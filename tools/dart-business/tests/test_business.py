@@ -141,5 +141,26 @@ class Candidates(unittest.TestCase):
         self.assertEqual({p["name"] for p in a["products"]}, {"가상 해외송금", "가상 체크카드"})
 
 
+    def test_lease_asset_without_rent_field(self):
+        t = table([["구 분", "가상호텔 타워"], ["위치", "서울"], ["주요 임차인", "가상호텔 외"]])
+        a = analyze([("2. 주요 제품 및 서비스", "<P>3) 보유 자산 개요</P>" + t)])
+        self.assertEqual(a["products"][0]["judgement"], "임대 자산 후보")
+
+    def test_sub_products_in_description_brackets(self):
+        t = table([["구분", "내용"], ["가상대출", "(직장인대출,중금리대출) 직장인 대상 상품"], ["가상대출", "(정책대출) 정부 지원 상품"],
+                   ["가상예금", "(특판) 반복되지 않는 이름은 세부 상품으로 보지 않음"]])
+        a = analyze([("2. 영업의 현황", "<P>주요 상품 및 서비스 개요</P>" + t)])
+        names = {p["name"] for p in a["products"]}
+        self.assertTrue({"가상대출", "직장인대출", "중금리대출", "정책대출", "가상예금"} <= names)
+        self.assertNotIn("특판", names)
+
+    def test_channel_shares_horizontal(self):
+        t = table([["경 로", "도매", "소매", "직판"], ["비 중", "15%", "25%", "60%"]])
+        a = analyze([("4. 매출 및 수주상황", "<P>(3) 판매경로별 매출액 비중</P>" + t)])
+        ch = a["channel_shares"][0]
+        self.assertEqual([(x["path"], x["share_pct"]) for x in ch["shares"]], [("도매", 15.0), ("소매", 25.0), ("직판", 60.0)])
+        self.assertEqual(ch["sum_check"], "합 100%")
+
+
 if __name__ == "__main__":
     unittest.main()

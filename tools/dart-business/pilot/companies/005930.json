@@ -40,10 +40,10 @@
   "report_check": "정상",
   "finote_sales_eok": 3336059.38,
   "finote_fs": "CFS",
-  "collected_at": "2026-12-18T22:27:11+09:00",
+  "collected_at": "2026-12-19T23:01:48+09:00",
   "collector_version": "collect-1.1.0",
   "parser_version": "dartdoc-1.0.0",
-  "extractor_version": "business-1.1.0",
+  "extractor_version": "business-1.2.0",
   "verification": "자동 추출 · 수동 검토 전"
  },
  "sections": [
@@ -3889,6 +3889,33 @@
   }
  ],
  "kv_records": [],
+ "channel_shares": [
+  {
+   "table_id": "s4t7",
+   "heading": "(3) 판매경로별 매출액 비중",
+   "shares": [
+    {
+     "path": "도매",
+     "share_pct": 15.0
+    },
+    {
+     "path": "소매",
+     "share_pct": 22.0
+    },
+    {
+     "path": "특직판",
+     "share_pct": 54.0
+    },
+    {
+     "path": "기타",
+     "share_pct": 9.0
+    }
+   ],
+   "sum_pct": 100.0,
+   "sum_check": "합 100%",
+   "status": "공시 확인(경로·비중)"
+  }
+ ],
  "evidence": [
   {
    "dimension": "business",

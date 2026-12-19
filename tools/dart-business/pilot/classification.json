@@ -3,7 +3,7 @@
   "code": "000020",
   "name": "동화약품",
   "rcept_no": "20260318001027",
-  "classifier_version": "classify-1.1.0",
+  "classifier_version": "classify-1.2.0",
   "rules_version": "rules-v1.1-2026-12-18",
   "primary_breakdown": {
    "table_id": "s2t1",
@@ -429,7 +429,7 @@
   "code": "005380",
   "name": "현대자동차",
   "rcept_no": "20260318001394",
-  "classifier_version": "classify-1.1.0",
+  "classifier_version": "classify-1.2.0",
   "rules_version": "rules-v1.1-2026-12-18",
   "primary_breakdown": {
    "table_id": "s2t1+s8t1",
@@ -655,12 +655,12 @@
     "basis": "'인허가|(?<!특)허가|면허|진입\\s*장벽|본인가|인가를|인가\\s*(요건|취득|기준)' 문장",
     "evidence": [
      {
-      "section": "6. (제조서비스업)주요계약 및 연구개발활동",
-      "sentence": "글로벌 비지니스센터 콤플렉스 착공과 관련하여 수도권 정비 심의를 2019년 1월 10일에 통과하였고, 국방부와 기본 합의서를 2019년 11월 19일에 체결하였으며, 2019년 11월 26일에는 서울시의 건축허가서를 교부 받았습니다"
+      "section": "1. (금융업)사업의 개요",
+      "sentence": "신용카드업은 경제시스템 내에서 주요한 지급결제 기능을 담당하기 때문에 금융위원회의 허가를 얻어야만 시장진입이 가능하고, 높은 수준의 위험관리능력과 IT 및 정보보안 기술이 필요한 사업입니다"
      },
      {
-      "section": "6. (제조서비스업)주요계약 및 연구개발활동",
-      "sentence": "그리고 2020년 5월에 본공사가 착공되어 토공사가 진행 중이며, 2025년 2월 새로운 디자인으로 변경하여 서울시에 제안서 접수하였으며 현재 협상을 통한 변경 인허가 절차 진행 중입니다.당사 및 당사의 계열회사인 기아와 현대모비스 3개사는 2022년 7월에 미래 신사업 중심 거점 운영을 통한 미국 Top-tier 신기술 개발 및 혁신기업 발굴 등의 글로벌 기업으로서 성장기반 강화, 투자 프"
+      "section": "5. (금융업)재무건전성 등 기타 참고사항",
+      "sentence": "또한 자동차금융 부분에 대한 집중도 및 의존도가 매우 높아 영업환경을 좌우하는 가장 큰 변수는 자동차 내수시장의 성장률입니다.할부/리스사는 자본적정성 및 위험관리를 비롯한 여러 부문에서 감독당국이 정한 요건을 상시적으로 충족해야 하는 등 일정 수준의 사업 요건이 존재하기는 하나, 다른 금융권에 비해 상대적으로 진입장벽은 낮은 수준입니다"
      }
     ],
     "review": "수동 검토 필요"
@@ -715,20 +715,6 @@
      {
       "section": "5. (제조서비스업)위험관리 및 파생거래",
       "sentence": "따라서, 이자율과 외환위험을 관리하기 위해 파생상품계약 등을 체결하여 위험회피수단으로 사용하고 있습니다"
-     }
-    ],
-    "review": "수동 검토 필요"
-   },
-   {
-    "dimension": "external",
-    "value": "원자재 가격",
-    "status": "규칙 기반 추론",
-    "share_pct": null,
-    "basis": "'원자재|원재료\\s*가격|유가' 문장",
-    "evidence": [
-     {
-      "section": "7. (제조서비스업)기타 참고사항",
-      "sentence": "2014년 이후에는 실물경기 회복과 실거래가 인하, 유가 하락에 따른 중대형 SUV와 픽업에 대한 소비심리 개선 등으로 증가세가 지속되었습니다"
      }
     ],
     "review": "수동 검토 필요"
@@ -805,7 +791,7 @@
   "code": "005930",
   "name": "삼성전자",
   "rcept_no": "20260310002820",
-  "classifier_version": "classify-1.1.0",
+  "classifier_version": "classify-1.2.0",
   "rules_version": "rules-v1.1-2026-12-18",
   "primary_breakdown": {
    "table_id": "s2t1",
@@ -971,6 +957,42 @@
     "basis": "판매경로 표 s4t7((3) 판매경로별 매출액 비중)에 '도매' 표기",
     "evidence": [],
     "review": "검토 불필요(표 원문)"
+   },
+   {
+    "dimension": "sales_channel",
+    "value": "도매",
+    "status": "공시 확인",
+    "share_pct": 15.0,
+    "basis": "판매경로 표 s4t7((3) 판매경로별 매출액 비중) · 합 100%",
+    "evidence": [],
+    "review": "검토 불필요(공시 수치)"
+   },
+   {
+    "dimension": "sales_channel",
+    "value": "소매",
+    "status": "공시 확인",
+    "share_pct": 22.0,
+    "basis": "판매경로 표 s4t7((3) 판매경로별 매출액 비중) · 합 100%",
+    "evidence": [],
+    "review": "검토 불필요(공시 수치)"
+   },
+   {
+    "dimension": "sales_channel",
+    "value": "특직판",
+    "status": "공시 확인",
+    "share_pct": 54.0,
+    "basis": "판매경로 표 s4t7((3) 판매경로별 매출액 비중) · 합 100%",
+    "evidence": [],
+    "review": "검토 불필요(공시 수치)"
+   },
+   {
+    "dimension": "sales_channel",
+    "value": "기타",
+    "status": "공시 확인",
+    "share_pct": 9.0,
+    "basis": "판매경로 표 s4t7((3) 판매경로별 매출액 비중) · 합 100%",
+    "evidence": [],
+    "review": "검토 불필요(공시 수치)"
    },
    {
     "dimension": "revenue_model",
@@ -1262,7 +1284,7 @@
   "code": "035420",
   "name": "NAVER",
   "rcept_no": "20260313001021",
-  "classifier_version": "classify-1.1.0",
+  "classifier_version": "classify-1.2.0",
   "rules_version": "rules-v1.1-2026-12-18",
   "primary_breakdown": {
    "table_id": "s1t2",
@@ -1661,7 +1683,7 @@
   "code": "323410",
   "name": "카카오뱅크",
   "rcept_no": "20260318000884",
-  "classifier_version": "classify-1.1.0",
+  "classifier_version": "classify-1.2.0",
   "rules_version": "rules-v1.1-2026-12-18",
   "primary_breakdown": {
    "table_id": "s2t6",
@@ -1719,6 +1741,15 @@
    },
    {
     "dimension": "industry",
+    "value": "부동산",
+    "status": "규칙 기반 추론",
+    "share_pct": null,
+    "basis": "R54 ↔ 제품 후보 '부동산담보대출' (s2t12 12행) · 매출 비중 미확인",
+    "evidence": [],
+    "review": "수동 검토 필요"
+   },
+   {
+    "dimension": "industry",
     "value": "광고",
     "status": "규칙 기반 추론",
     "share_pct": null,
@@ -1764,6 +1795,15 @@
     "status": "규칙 기반 추론",
     "share_pct": 100.0,
     "basis": "사업 단서 '금융'의 검토 소재",
+    "evidence": [],
+    "review": "수동 검토 필요"
+   },
+   {
+    "dimension": "demand",
+    "value": "거래와 임대 구분",
+    "status": "규칙 기반 추론",
+    "share_pct": null,
+    "basis": "사업 단서 '부동산'의 검토 소재",
     "evidence": [],
     "review": "수동 검토 필요"
    },
@@ -1918,7 +1958,7 @@
   "code": "330590",
   "name": "롯데리츠",
   "rcept_no": "20260310002810",
-  "classifier_version": "classify-1.1.0",
+  "classifier_version": "classify-1.2.0",
   "rules_version": "rules-v1.1-2026-12-18",
   "primary_breakdown": null,
   "facts": [

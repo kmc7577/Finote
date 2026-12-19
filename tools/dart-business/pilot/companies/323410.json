@@ -35,10 +35,10 @@
   "report_check": "정상",
   "finote_sales_eok": 30862.91,
   "finote_fs": "OFS",
-  "collected_at": "2026-12-18T22:27:11+09:00",
+  "collected_at": "2026-12-19T23:01:48+09:00",
   "collector_version": "collect-1.1.0",
   "parser_version": "dartdoc-1.0.0",
-  "extractor_version": "business-1.1.0",
+  "extractor_version": "business-1.2.0",
   "verification": "자동 추출 · 수동 검토 전"
  },
  "sections": [
@@ -3867,13 +3867,22 @@
   {
    "name": "신용대출",
    "roles": [
-    "주요 제품·서비스 열"
+    "주요 제품·서비스 열",
+    "세부 상품(설명 열 괄호)"
    ],
    "sources": [
     {
      "table_id": "s2t12",
      "row": 3,
      "column": "구분",
+     "kind": "other",
+     "section": "2. 영업의 현황",
+     "context": "신용대출 | (신용대출) 우량 직장인을 대상으로 한 카카오뱅크 자체 신용대출 상품. 만기일시상환 또는 원금/원리금균등분할상환이 가능"
+    },
+    {
+     "table_id": "s2t12",
+     "row": 3,
+     "column": "내용",
      "kind": "other",
      "section": "2. 영업의 현황",
      "context": "신용대출 | (신용대출) 우량 직장인을 대상으로 한 카카오뱅크 자체 신용대출 상품. 만기일시상환 또는 원금/원리금균등분할상환이 가능"
@@ -3906,6 +3915,106 @@
      "table_id": "s2t12",
      "row": 7,
      "column": "구분",
+     "kind": "other",
+     "section": "2. 영업의 현황",
+     "context": "신용대출 | (새희망홀씨) 소득이 적거나 신용이 낮아 은행에서 대출받기 어려웠던 금융 소비자를 위한 서민 맞춤형 상품으로 은행 자체 재원 기반의 무보증 신용대출"
+    }
+   ],
+   "entity_like": false,
+   "region_like": false,
+   "judgement": "제품·서비스 후보",
+   "status": "공시 확인(이름) · 규칙 기반 추론(역할)"
+  },
+  {
+   "name": "중신용대출",
+   "roles": [
+    "세부 상품(설명 열 괄호)"
+   ],
+   "sources": [
+    {
+     "table_id": "s2t12",
+     "row": 4,
+     "column": "내용",
+     "kind": "other",
+     "section": "2. 영업의 현황",
+     "context": "신용대출 | (중신용대출,중신용플러스대출) 직장인 중저신용자를 대상으로 한 카카오뱅크 자체 신용 기반 중금리 대출. 사잇돌대출에 비해 높은 최대한도 제공"
+    }
+   ],
+   "entity_like": false,
+   "region_like": false,
+   "judgement": "제품·서비스 후보",
+   "status": "공시 확인(이름) · 규칙 기반 추론(역할)"
+  },
+  {
+   "name": "중신용플러스대출",
+   "roles": [
+    "세부 상품(설명 열 괄호)"
+   ],
+   "sources": [
+    {
+     "table_id": "s2t12",
+     "row": 4,
+     "column": "내용",
+     "kind": "other",
+     "section": "2. 영업의 현황",
+     "context": "신용대출 | (중신용대출,중신용플러스대출) 직장인 중저신용자를 대상으로 한 카카오뱅크 자체 신용 기반 중금리 대출. 사잇돌대출에 비해 높은 최대한도 제공"
+    }
+   ],
+   "entity_like": false,
+   "region_like": false,
+   "judgement": "제품·서비스 후보",
+   "status": "공시 확인(이름) · 규칙 기반 추론(역할)"
+  },
+  {
+   "name": "햇살론15",
+   "roles": [
+    "세부 상품(설명 열 괄호)"
+   ],
+   "sources": [
+    {
+     "table_id": "s2t12",
+     "row": 5,
+     "column": "내용",
+     "kind": "other",
+     "section": "2. 영업의 현황",
+     "context": "신용대출 | (햇살론15) 저신용등급자를 위한 정부 정책대출상품. 연소득 4,500만원 이하의 국민행복기금의 보증이 가능한 신용점수가 낮은 직장인 대상"
+    }
+   ],
+   "entity_like": false,
+   "region_like": false,
+   "judgement": "제품·서비스 후보",
+   "status": "공시 확인(이름) · 규칙 기반 추론(역할)"
+  },
+  {
+   "name": "햇살론뱅크",
+   "roles": [
+    "세부 상품(설명 열 괄호)"
+   ],
+   "sources": [
+    {
+     "table_id": "s2t12",
+     "row": 6,
+     "column": "내용",
+     "kind": "other",
+     "section": "2. 영업의 현황",
+     "context": "신용대출 | (햇살론뱅크) 정책서민금융상품을 이용했던 저소득 ㆍ저신용자가 부채 또는 신용도 개선을 통해 은행권에 안착할 수 있도록 지원하는 징검다리 성격의 상품"
+    }
+   ],
+   "entity_like": false,
+   "region_like": false,
+   "judgement": "제품·서비스 후보",
+   "status": "공시 확인(이름) · 규칙 기반 추론(역할)"
+  },
+  {
+   "name": "새희망홀씨",
+   "roles": [
+    "세부 상품(설명 열 괄호)"
+   ],
+   "sources": [
+    {
+     "table_id": "s2t12",
+     "row": 7,
+     "column": "내용",
      "kind": "other",
      "section": "2. 영업의 현황",
      "context": "신용대출 | (새희망홀씨) 소득이 적거나 신용이 낮아 은행에서 대출받기 어려웠던 금융 소비자를 위한 서민 맞춤형 상품으로 은행 자체 재원 기반의 무보증 신용대출"
@@ -3982,6 +4091,46 @@
      "table_id": "s2t12",
      "row": 12,
      "column": "구분",
+     "kind": "other",
+     "section": "2. 영업의 현황",
+     "context": "개인사업자 대출 | (부동산담보대출) 공동주택, 오피스텔, 집합상가 등 다양한 담보물이 인정되며, 신청자 정보와 담보 부동산 정보 입력 시 가조회를 통해 예상 한도와 금리를 빠르게 확인 가능"
+    }
+   ],
+   "entity_like": false,
+   "region_like": false,
+   "judgement": "제품·서비스 후보",
+   "status": "공시 확인(이름) · 규칙 기반 추론(역할)"
+  },
+  {
+   "name": "보증서 대출",
+   "roles": [
+    "세부 상품(설명 열 괄호)"
+   ],
+   "sources": [
+    {
+     "table_id": "s2t12",
+     "row": 11,
+     "column": "내용",
+     "kind": "other",
+     "section": "2. 영업의 현황",
+     "context": "개인사업자 대출 | (보증서 대출) 기관 방문없이 상품비교 부터 실행까지 한번에 비대면으로 진행할 수 있는 개인사업자 대상 이자지원 대출"
+    }
+   ],
+   "entity_like": false,
+   "region_like": false,
+   "judgement": "제품·서비스 후보",
+   "status": "공시 확인(이름) · 규칙 기반 추론(역할)"
+  },
+  {
+   "name": "부동산담보대출",
+   "roles": [
+    "세부 상품(설명 열 괄호)"
+   ],
+   "sources": [
+    {
+     "table_id": "s2t12",
+     "row": 12,
+     "column": "내용",
      "kind": "other",
      "section": "2. 영업의 현황",
      "context": "개인사업자 대출 | (부동산담보대출) 공동주택, 오피스텔, 집합상가 등 다양한 담보물이 인정되며, 신청자 정보와 담보 부동산 정보 입력 시 가조회를 통해 예상 한도와 금리를 빠르게 확인 가능"
@@ -4803,6 +4952,106 @@
    "region_like": false,
    "judgement": "제품·서비스 후보",
    "status": "공시 확인(이름) · 규칙 기반 추론(역할)"
+  },
+  {
+   "name": "AI 스미싱 문자 확인 서비스",
+   "roles": [
+    "세부 상품(설명 열 괄호)"
+   ],
+   "sources": [
+    {
+     "table_id": "s2t14",
+     "row": 26,
+     "column": "내용",
+     "kind": "segment",
+     "section": "2. 영업의 현황",
+     "context": "카카오뱅크 AI | (AI 스미싱 문자 확인 서비스) 카카오뱅크 앱에서 의심가는 문자를 복사 ㆍ 붙여넣기 하면 스미싱 위험 정도에 대한 답변을 받을 수 있어, 문자의 신뢰도를 판단하는데 중요한 기준을 제공하는 서비스"
+    }
+   ],
+   "entity_like": false,
+   "region_like": false,
+   "judgement": "제품·서비스 후보",
+   "status": "공시 확인(이름) · 규칙 기반 추론(역할)"
+  },
+  {
+   "name": "AI 검색",
+   "roles": [
+    "세부 상품(설명 열 괄호)"
+   ],
+   "sources": [
+    {
+     "table_id": "s2t14",
+     "row": 27,
+     "column": "내용",
+     "kind": "segment",
+     "section": "2. 영업의 현황",
+     "context": "카카오뱅크 AI | (AI 검색) 금융권 최초로 생성형 AI를 활용한 대화형 검색 서비스를 도입하여, 누구나 쉽고 편리하게 대화 형태로 카카오뱅크의 상품ㆍ서비스 안내는 물론 금융 전반에 대한 지식을 제공받을 수 있음"
+    }
+   ],
+   "entity_like": false,
+   "region_like": false,
+   "judgement": "제품·서비스 후보",
+   "status": "공시 확인(이름) · 규칙 기반 추론(역할)"
+  },
+  {
+   "name": "AI 금융계산기",
+   "roles": [
+    "세부 상품(설명 열 괄호)"
+   ],
+   "sources": [
+    {
+     "table_id": "s2t14",
+     "row": 28,
+     "column": "내용",
+     "kind": "segment",
+     "section": "2. 영업의 현황",
+     "context": "카카오뱅크 AI | (AI 금융계산기) 생성형 AI 기술을 활용해, 대화하듯 쉽고 가볍게 예ㆍ적금, 대출, 환율부터 일상 속 계산까지 제공하는 금융 계산 서비스"
+    }
+   ],
+   "entity_like": false,
+   "region_like": false,
+   "judgement": "제품·서비스 후보",
+   "status": "공시 확인(이름) · 규칙 기반 추론(역할)"
+  },
+  {
+   "name": "AI 이체",
+   "roles": [
+    "세부 상품(설명 열 괄호)"
+   ],
+   "sources": [
+    {
+     "table_id": "s2t14",
+     "row": 29,
+     "column": "내용",
+     "kind": "segment",
+     "section": "2. 영업의 현황",
+     "context": "카카오뱅크 AI | (AI 이체) 국내 금융권 최초 생성형 AI 기반 대화만으로 송금이 가능한 서비스로, 고객이 일상 언어로 간편하게 이체를 요청하면 AI가 이체해주는 서비스"
+    }
+   ],
+   "entity_like": false,
+   "region_like": false,
+   "judgement": "제품·서비스 후보",
+   "status": "공시 확인(이름) · 규칙 기반 추론(역할)"
+  },
+  {
+   "name": "AI 모임총무",
+   "roles": [
+    "세부 상품(설명 열 괄호)"
+   ],
+   "sources": [
+    {
+     "table_id": "s2t14",
+     "row": 30,
+     "column": "내용",
+     "kind": "segment",
+     "section": "2. 영업의 현황",
+     "context": "카카오뱅크 AI | (AI 모임총무) 모임통장의 회비, 지출 내역을 AI가 자동으로 분석하여 모임통장 요약 및 정리 업무를 대신해주는 서비스로, 모임통장을 더 쉽고 편하게 관리할 수 있음"
+    }
+   ],
+   "entity_like": false,
+   "region_like": false,
+   "judgement": "제품·서비스 후보",
+   "status": "공시 확인(이름) · 규칙 기반 추론(역할)"
   }
  ],
  "kv_records": [
@@ -4897,6 +5146,7 @@
    }
   }
  ],
+ "channel_shares": [],
  "evidence": [
   {
    "dimension": "business",

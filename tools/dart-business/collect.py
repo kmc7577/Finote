@@ -337,6 +337,10 @@ def summarize(docs: list[dict], out: Path):
     write_csv(out / "product_candidates.csv", prod, ["code", "name", "rcept_no", "candidate", "judgement", "roles", "table_id", "row", "column",
                                                      "section", "sources", "status", "review"])
     write_csv(out / "evidence.csv", ev, ["code", "name", "rcept_no", "dimension", "keyword", "sentence", "section", "section_key", "status"])
+    ch = [{"code": d["meta"]["code"], "name": d["meta"]["name"], "rcept_no": d["meta"]["rcept_no"], "table_id": c["table_id"],
+           "heading": c["heading"], "path": sh["path"], "share_pct": sh["share_pct"], "sum_check": c["sum_check"], "status": c["status"]}
+          for d in docs for c in d.get("channel_shares", []) for sh in c["shares"]]
+    write_csv(out / "channel_shares.csv", ch, ["code", "name", "rcept_no", "table_id", "heading", "path", "share_pct", "sum_check", "status"])
     write_csv(out / "kv_records.csv", kv, ["code", "name", "rcept_no", "table_id", "record", "annual_rent_eok", "lease_term", "fields"])
 
 
