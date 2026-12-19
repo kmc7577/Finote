@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib import error, parse, request
 
 import bulk
+import business
 from bulk import Bad, Stop, atomic
 from finote_classify import classify
 
@@ -408,6 +409,7 @@ def parse_annual(job):
     xml = read_zip(raw, r)
     signals = []
     parts, found = extract(xml, k, order, signals)
+    metrics = business.extract_business(xml, k, name)
     digest = hashlib.sha256(raw).hexdigest()
     items = []
     for item, meta in found.items():
@@ -423,9 +425,10 @@ def parse_annual(job):
             zip_sha256=digest,
             candidates=items,
             signals=signals,
+            business_review=metrics,
         ),
     )
-    return ("review" if items else "no_candidates"), [" / ".join(parts), items, signals]
+    return ("review" if items else "no_candidates"), [" / ".join(parts), items, signals, metrics]
 
 
 COLUMNS = [
@@ -499,13 +502,14 @@ def run(a):
             "annual",
             parse_annual,
             None if a.offline else download,
-            ("collect.py", "finote_classify.py"),
+            ("collect.py", "finote_classify.py", "business.py"),
         )
         failed = count = 0
         with (
             csv_output(out / "status.csv") as status,
             csv_output(out / "candidates.csv") as candidate,
             csv_output(out / "signals.csv") as signal,
+            csv_output(out / "business.csv") as metric,
         ):
             signal(
                 [
@@ -534,12 +538,15 @@ def run(a):
                     "지표 표기 수",
                 ]
             )
+            metric(["종목코드", "기업명", "접수번호", *business.COLUMNS, "원문"])
             candidate(COLUMNS)
             for job, state, source, data in results:
                 c, name, industry, r = job.meta
-                topics, items, signals = data or ("", [], [])
+                topics, items, signals, metrics = data or ("", [], [], [])
                 failed += data is None
                 url = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=" + r
+                for entry in metrics:
+                    metric([c, name, r, *entry, url])
                 for entry in signals:
                     signal([c, name, r, *entry, url])
                 status(
