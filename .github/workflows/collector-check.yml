@@ -1,0 +1,48 @@
+name: Finote annual report check
+on:
+  push:
+    branches: [codex/collector-v4]
+    paths: [.github/workflows/collector-check.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: collector
+    env:
+      CODES: '005930,395400,003540,000720'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Recreate input and run offline tests
+        run: |
+          python3 snapshot.py
+          python3 -m unittest
+      - name: Fetch selected reports
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+        run: python3 collect.py --codes "$CODES" --max-requests 8 --workers 1
+      - name: Show aggregate progress
+        if: always()
+        run: cat output/progress.json
+      - name: Verify reports and table evidence
+        run: python3 verify_pilot.py
+      - name: Confirm offline reuse and reproducibility
+        run: |
+          sha256sum output/{candidates,signals}.csv > "$RUNNER_TEMP/checksums"
+          python3 collect.py --codes "$CODES" --offline
+          python3 - <<'PY'
+          import json
+          with open('output/progress.json') as f:
+              p = json.load(f)
+          if (p['http_requests'],p['parsed'],p['reused']) != (0,0,4):
+              raise SystemExit('Cache reuse failed')
+          PY
+          sha256sum -c "$RUNNER_TEMP/checksums"
+          python3 collect.py --codes "$CODES" --offline --reparse
+          sha256sum -c "$RUNNER_TEMP/checksums"
