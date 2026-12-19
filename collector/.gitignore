@@ -1,0 +1,5 @@
+# Keep raw disclosures, exports, and review data local.
+*
+!/.gitignore
+!/*.py
+!/README.md
