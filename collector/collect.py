@@ -502,7 +502,7 @@ def run(a):
             "annual",
             parse_annual,
             None if a.offline else download,
-            ("collect.py", "finote_classify.py", "business.py"),
+            ("collect.py", "finote_classify.py", "business.py", "segment_tables.py"),
         )
         failed = count = 0
         with (
