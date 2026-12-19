@@ -65,3 +65,7 @@ python3 benchmark.py --batch 2446 --workers 2
 ```
 
 합성 XML로 분할 실행과 일괄 실행의 후보 CSV 해시, 반복 다운로드·분석 횟수를 비교한다. 실행 시간은 실서버 소요 시간으로 해석할 수 없다.
+
+## 외부 보관
+
+별도 설치와 설정이 필요한 R2·Supabase 연동은 [저장소 연결 및 복구 가이드](../docs/collector-storage.md)에 정리했다. 기존 collect.py는 외부 보관을 자동 실행하지 않는다.
