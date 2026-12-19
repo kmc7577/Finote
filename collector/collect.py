@@ -253,7 +253,9 @@ def extract(xml, industry="", order=None, signals=None):
             return
         if key.endswith("부문") and compact(column) != "사업부문":
             return
-        if re.search("내부거래(?:제거|조정)|연결조정", key):
+        if re.search(r"내부거래(?:제거|조정|등|$)|연결조정|부문합계(?:[(]주[0-9]+[)])?$", key):
+            return
+        if key in {"단순합계", "매출총계", "내수단가", "수출단가", "매출에누리등"}:
             return
         seen.add(key)
         found[value] = [topic, idx, row_no, column]
@@ -265,6 +267,18 @@ def extract(xml, industry="", order=None, signals=None):
         if ("수주잔고" in headings and headings.intersection({"수주일자", "수주총액"})) or (
             "공사명" in headings and "발주처" in headings
         ):
+            continue
+        if "구분" in first:
+            # A marketing-mix table may contain 제품 in its first data row.
+            j = first.index("구분")
+            if {"판촉", "가격"} <= {compact(row[j]) for row in table[1:] if len(row) > j}:
+                continue
+        if industry.startswith("681") and first[:1] == ["대상자산"] and len(first) == 2:
+            labels = [compact(row[0]) for row in table[1:] if row]
+            if any(x.startswith("임차인") for x in labels) and any(
+                x.startswith("임대료") for x in labels
+            ):
+                add(table[0][1], 1, table[0][0])
             continue
         if industry.startswith("66") and {"사업부문", "설명", "영업수익"} <= set(first):
             j = first.index("사업부문")
@@ -309,6 +323,13 @@ def extract(xml, industry="", order=None, signals=None):
                     compact(x),
                 )
             ]
+            if i == 0 and "사업부문" in first:
+                if industry.startswith("49") and any(x.startswith("매출액") for x in first):
+                    cols.extend(j for j, x in enumerate(first) if x == "매출유형,품목등")
+                if industry.startswith("47") and "매출유형" in first:
+                    cols.extend(j for j, x in enumerate(first) if x == "주요재화및서비스")
+            if i == 0 and industry.startswith("582") and {"IP", "플랫폼", "수익모델"} <= set(first):
+                cols.extend(j for j, x in enumerate(first) if x == "게임명")
             if industry.startswith(("41", "42")):
                 cols.extend(j for j, x in enumerate(header) if compact(x) == "주요생산및판매제품유형")
             if not cols:
