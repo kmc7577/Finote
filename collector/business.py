@@ -3,6 +3,8 @@
 import re
 from html import unescape
 
+from segment_tables import SALES, PROFIT, amount, evidence, span, additional, hold_reason
+
 COLUMNS = [
     "결산연도", "출처", "위치", "범위", "항목", "값", "단위", "분모", "비중(%)", "검토", "원문 단서"
 ]
@@ -11,39 +13,10 @@ ROW = re.compile(r"<TR\b[^>]*>(.*?)</TR>", re.S | re.I)
 CELL = re.compile(r"<T[HED]\b[^>]*>(.*?)</T[HED]>", re.S | re.I)
 PERIOD = re.compile(r"사업연도(20\d\d)년0?1월0?1일부터\1년12월31일까지")
 UNIT = re.compile(r"당기\(단위[:：](백만원|천원|억원|원)\)$")
-SALES = {"순매출액", "총매출액", "고객과의계약에서생기는수익", "매출액", "수익(매출액)", "외부고객으로부터의수익", "영업수익", "외부매출액"}
-PROFIT = {"영업이익", "영업이익(손실)", "영업손익"}
 
 
 def plain(s):
     return "".join(unescape(re.sub("<[^>]*>", "", s)).split())
-
-
-def span(attrs):
-    def size(key):
-        m = re.search(key + r'="([0-9]{1,3})"', attrs, re.I)
-        return int(m[1]) if m else 1
-    return size("colspan"), size("rowspan")
-
-
-def amount(s):
-    if re.fullmatch(r"\([0-9,]+\)", s):
-        s = "-" + s[1:-1]
-    if re.fullmatch(r"-?(?:\d{1,3}(?:,\d{3})+|\d{1,20})", s) and len(s) <= 27:
-        return int(s.replace(",", ""))
-
-
-def evidence(scope, label, value, unit, clue, total=None, review="별도 검토"):
-    share = ""
-    if total and 0 <= value <= total:
-        share = round(100 * value / total, 2)
-        if re.fullmatch(r"기타(부문)?|공통", label):
-            review = "세부 구성 검토"
-        elif value * 10 >= total * 3:
-            review = "최우선"
-        else:
-            review = "주요" if value * 10 >= total else "손익·성장성 검토"
-    return [scope, label, value, unit, total or "", share, review, clue[:180]]
 
 
 def segments(rows, unit, financial, spans):
@@ -187,10 +160,10 @@ def airline(rows, year, company, context, parent):
 
 
 def note_values(rows, raw_rows, unit, context, content, industry):
-    if industry.startswith("66"):
-        yield from finance(rows, unit, context)
+    """Return baseline evidence plus a provisional breakdown to resolve across tables."""
+    baseline = list(finance(rows, unit, context)) if industry.startswith("66") else []
     if "부문" not in content[:160] or "지역" in content[:120]:
-        return
+        return baseline, []
     financial = industry.startswith(("64", "65", "66", "681"))
     spans = [
         [span(attrs) for attrs in re.findall(r"<T[HED]\b([^>]*)>", r, re.I)]
@@ -200,10 +173,12 @@ def note_values(rows, raw_rows, unit, context, content, industry):
     if not found and not financial and "보고부문" in content:
         found.extend(vertical(rows, unit))
     if found:
-        yield from found
-    elif len(rows) >= 2 and any(x in SALES for row in rows for x in row):
-        yield evidence("연결 주석", "부문표 확인", "", unit, context[-55:] + " · " + content[:115],
-                       review="표 구조·조정 확인")
+        return baseline + found, []
+    if len(rows) < 2 or not any(x in SALES for row in rows for x in row):
+        return baseline, []
+    baseline.append(evidence("연결 주석", "부문표 확인", "", unit,
+                             context[-55:] + " · " + content[:115], review=hold_reason(rows)))
+    return baseline, [] if financial else additional(rows, spans, unit)
 
 
 def extract_business(xml, industry, name):
@@ -216,6 +191,7 @@ def extract_business(xml, industry, name):
     parent = False
     table = paragraph = 0
     result = []
+    options = []
     for block in BLOCK.finditer(xml):
         kind, body = block[1].upper(), block[2]
         if kind == "TITLE":
@@ -253,7 +229,18 @@ def extract_business(xml, industry, name):
                 if rows and air:
                     found.extend(airline(rows, year, plain(name), context, parent))
                 elif rows and unit:
-                    found.extend(note_values(rows, raw_rows, unit[1], context, content, industry))
+                    found, extra = note_values(rows, raw_rows, unit[1], context, content, industry)
+                    if extra:
+                        options.append([prefix + row for row in extra])
         result.extend(prefix + row for row in found)
         context = (context + content)[-115:]
+    # Prefer a single direct breakdown to pre-elimination figures. Never
+    # stack several axes or replace a previously reconciled v4.3 series.
+    if not any(r[7] for r in result):
+        direct = [g for g in options if g[0][3] != "연결 조정 전"]
+        choices = direct or options
+        if len(choices) == 1:
+            selected = choices[0]
+            result = [r for r in result if r[2] != selected[0][2] or r[4] != "부문표 확인"]
+            result.extend(selected)
     return result
