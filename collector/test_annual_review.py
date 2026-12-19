@@ -103,3 +103,45 @@ class AnnualReview(unittest.TestCase):
         signals = []
         extract("<TITLE>II. 사업의 내용</TITLE><TABLE>" + table + "</TABLE>", "68112", signals=signals)
         self.assertEqual(signals, [["임대면적(평)", "개요", 1, 3, 1]])
+
+    def test_new_headers_require_context(self):
+        for industry, header, values, expected in [
+            (
+                "493",
+                ["사업부문", "매출유형, 품목 등", "매출액(제1기)"],
+                ["택배", "택배물류", "120"],
+                "택배물류",
+            ),
+            (
+                "47111",
+                ["사업부문", "매출유형", "주요 재화 및 서비스"],
+                ["백화점", "판매", "의류 등"],
+                "의류 등",
+            ),
+            (
+                "58211",
+                ["IP", "플랫폼", "게임명", "수익 모델"],
+                ["시리즈", "PC", "가상게임", "유료"],
+                "가상게임",
+            ),
+        ]:
+            table = "".join(
+                "<TR>" + "".join("<TD>" + x + "</TD>" for x in row) + "</TR>" for row in [header, values]
+            )
+            self.assertEqual(list(report(table, industry)[1]), [expected])
+            self.assertFalse(report(table, "001")[1])
+            self.assertFalse(report(table.replace(header[0], "무관"), industry)[1])
+
+    def test_lease_not_purchase(self):
+        t = "<TR><TD>대상자산</TD><TD>가상빌딩</TD></TR><TR><TD>임차인(주1)</TD><TD>회사</TD></TR><TR><TD>임대료율</TD><TD>4%</TD></TR>"
+        self.assertEqual(report(t, "68112")[1]["가상빌딩"][2], 1)
+        self.assertFalse(report(t.replace("임대료율", "매매가"), "68112")[1])
+
+    def test_marketing_and_subtotals(self):
+        t = "<TR><TD>구분</TD></TR><TR><TD>제품</TD></TR><TR><TD>판촉</TD></TR><TR><TD>가격</TD></TR>"
+        self.assertFalse(report(t)[1])
+        t = "<TR><TH>품목</TH></TR>" + "".join(
+            "<TR><TD>" + s + "</TD></TR>"
+            for s in ["유통", "매출 총계", "설비, 내부거래 등", "지점 부문 합계(주1)", "내수단가"]
+        )
+        self.assertEqual(list(report(t)[1]), ["유통"])
