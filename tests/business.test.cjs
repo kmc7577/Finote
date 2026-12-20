@@ -64,10 +64,33 @@ test('ship orders do not multiply sales, leased properties do not receive fictit
  assert.equal(reit.plan.questions.length,0);
  assert.equal(B.compute(reit,{}).value,null);
  assert.ok(JSON.stringify(V.report(reit,{})).includes('반기'));
+ assert.ok(!JSON.stringify(V.report(reit,{})).includes('연간 공시'));
 });
 test('new answers survive backup and invalid directions are rejected',()=>{
  const data={current:'ss',custom:[],notes:{},business:{ss:{at:1,method:'PBR',answers:{'0-C-01':'skip'}}}};
  const result=backup.decode(backup.encode(data));
  assert.equal(result.business.ss.answers['0-C-01'],'skip');
  data.business.ss.answers['0-C-01']=9;assert.equal(backup.validate(data),false);
+});
+test('each supported group separates customer, unit, repeat behavior and pricing',()=>{
+ for(const code of ['005930','004370','005380','035420','323410','000020','000050']){
+  for(const g of get(code).plan.group){
+   assert.ok(g.customer && g.unit && g.frequency && g.pricing);
+  }
+ }
+});
+test('entertainment firm with a similar name is not a REIT',()=>{
+ assert.ok(!get('369370').plan.hold);
+});
+test('cosmetics customer is a brand in contract production and a buyer in retail',()=>{
+ const retail=get('090430'),factory=get('192820');
+ assert.equal(retail.plan.group[0].kind,'repeat');
+ assert.equal(factory.plan.group[0].kind,'supply');
+ assert.ok(!factory.plan.questions.some(q=>q.id.endsWith('C-01')));
+ assert.ok(factory.plan.questions.some(q=>q.id.endsWith('shipments')));
+});
+test('airline overview supplies an everyday ticket decision, no invented product cell',()=>{
+ const ctx=get('091810');
+ assert.equal(ctx.plan.questions[0].id,'0-L-01');
+ assert.ok(ctx.plan.notes.some(n=>n.includes('개요 첫 부분')));
 });

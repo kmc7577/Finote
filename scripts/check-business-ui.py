@@ -3,7 +3,7 @@ import re,sys,tempfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from subprocess import check_output
-CASES=['005930','005380','004370','323410','329180','330590','000040','000050','000220']
+CASES=['005930','005380','004370','323410','329180','330590','000040','000050','000220','035420','000020','093380','091810','192820','090430']
 def run(browser,code,folder):
     errors=[]
     page=browser.new_page(viewport={'width':390,'height':844},has_touch=True)

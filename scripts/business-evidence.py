@@ -1,10 +1,32 @@
 """Offline. Read collector v4.6 outputs. Never publish a filing body or a candidate cell."""
 from pathlib import Path
-import argparse, csv, json, re
+import argparse, csv, hashlib, json, re
 from collections import Counter, defaultdict
 
 # Both industry and a product cell must support a family. Never infer a brand.
 RULES = [
+    ('27', '반도체검사용프로브카드|반도체테스트용프로브카드', '반도체 검사 부품', 'supply'),
+    ('204', '화장품OEM|화장품ODM', '화장품', 'supply'),
+    ('261', '실리콘부품|실리콘카바이드부품', '반도체 제조용 부품', 'supply'),
+    ('29', '증착장비', '생산·검사 장비', 'supply'),
+    ('10', '육계|통닭|샌드위치|케이크|신선통오리|횟감용참치', '식품', 'repeat'),
+    ('10', '양계사료|양돈사료', '사료', 'supply'),
+    ('20', '계면활성제|발포제|글리콜에테르|화학비료|복합비료', '화학 소재', 'supply'),
+    ('21', '체외진단|면역진단|생화학진단|분자진단', '진단 제품', 'supply'),
+    ('26', '콘덴서|스테핑모터|휴대폰내외장부품|휴대폰용case', '전자 부품', 'supply'),
+    ('27', '체성분분석기|방사선검출기', '의료 제품', 'supply'),
+    ('28', '수배전반|전력제어시스템', '전기 제품', 'supply'),
+    ('29', '트랙터|콤바인|이앙기|사출성형기|유압브레이커|레이저가공기|서비스로봇', '기계 관련 제품', 'supply'),
+    ('303', '알루미늄휠|차체부품|워터펌프|차축|변속기|자동차내장|HVAC|AXLE|MUFFLER', '자동차 부품', 'parts'),
+    ('47', '의류|성인복|의복류|신발|레인부츠|어패럴', '옷과 신발 등 패션 상품', 'store'),
+    ('47', '가전제품|전자제품', '가전제품', 'store'),
+    ('58', '게임콘텐츠|클럽오디션|승리의여신니케|퍼즐탄탄', '게임', 'game'),
+    ('61', '알뜰폰|MVNO', '알뜰폰', 'line'),
+    ('62', '전산장비유지보수|네트워크구축|네트워크장비|S/W개발', '기업용 정보 서비스', 'services'),
+    ('63', '웹툰|웹소설|디지털만화', '온라인 콘텐츠', 'services'),
+    ('63', 'SMS서비스|메시징서비스|데이터서비스|데이터판매', '인터넷 서비스', 'services'),
+    ('71', '광고대행|광고제작|매체대행', '광고 서비스', 'ads'),
+    ('73', '임상시험|인체적용시험|신뢰성평가', '시험 서비스', 'services'),
     ('10', '라면|면류|스낵|과자|비스킷|식품|유제품|유산균|음료|우유|치즈|냉동|소스|간장|김치|제과|빵류|커피|햄류|생수|조미료|우유|떡류|어묵|유음료|봉지면|용기면|장류|과자|시리얼|냉동식품|아이스크림|제빵|건강기능식품|비타민', '식품', 'repeat'),
     ('11', '맥주|소주|음료|주류|생수|와인|막걸리', '음료·주류', 'repeat'),
     ('20423', '화장품|스킨케어|색조|기초화장|메이크업', '화장품', 'repeat'),
@@ -23,7 +45,9 @@ RULES = [
     ('25', '볼트|너트|절삭|용접|금형|금속가공|철제|배관|피팅|단조|나사|금속부품', '금속 가공품', 'supply'),
     ('27', '임플란트|치과|의료기기|의료장비|진단기|진단키트|내시경|초음파|엑스레이|수술|치료기', '의료 제품', 'supply'),
     ('27', '계측|압력계|센서|측정기|측정장비|검사장비|계량기', '측정 장비', 'supply'),
-    ('28', '리튬|배터리|전지|전극|분리막|음극재|양극재|전구체|충전지', '배터리 관련 제품', 'supply'),
+    ('28', '연료전지', '연료전지', 'supply'),
+    ('28', '배터리|이차전지|2차전지|리튬전지|소형전지|전극|분리막|음극재|양극재|전구체|충전지', '배터리 관련 제품', 'supply'),
+    ('26', '감시카메라|네트워크카메라|보안카메라|영상보안|CCTV', '영상 보안 장비', 'supply'),
     ('26', '모듈|소자|전자부품|커넥터|반도체|소켓|카메라렌즈|기판|전기회로|인쇄회로|센서|트랜지스터|다이오드|디스플레이|패널|컴포넌트|웨이퍼|광학필름|MLCC|PCB|OLED|WAFER|IC칩|칩부품|LCD|LED|NAND|DRAM|TESTSOCKET', '전자 부품', 'supply'),
     ('26', '통신장비|통신기기|중계기|안테나|무선장비|영상장비|네트워크장비|무선통신|기지국', '통신 기기', 'supply'),
     ('29', '반도체|디스플레이|이차전지|배터리|LCD|OLED|2차전지|검사장비|자동화설비|자동화장비|제조장비', '생산·검사 장비', 'supply'),
@@ -50,6 +74,8 @@ RULES = [
     ('261', 'DRAM|D램|반도체|메모리|NAND|집적회로', '반도체', 'parts'),
     ('303', '샤시|모듈부품|BRAKE|시트|STEERING|DOORTRIM|자동차부품|자동차용|자동차내장|자동차시트|차량용|브레이크', '자동차 부품', 'parts'),
     ('29271', '반도체.{0,6}장비|반도체.{0,5}설비', '반도체 장비', 'equipment'),
+    ('31114', '정밀계측시스템|가스감지및안전|통합제어및모니터링', '선박용 계측·제어 장비', 'supply'),
+    ('31114', '선박구성부분품|조선블록|선박기자재|조선기자재|선박엔진|실린더라이너', '선박 부품', 'supply'),
     ('311', '선박|조선|선체|컨테이너선|LNG선', '선박', 'orders'),
     ('41', '건설|공사|주택|아파트|토목|건축', '건설', 'orders'),
     ('42', '건설|공사|토목|건축', '공사', 'orders'),
@@ -76,6 +102,7 @@ def classify(row, ksic):
     if re.search('배당|이자|예금|대출|적금|보증금|수수료|임대료|수익$',text):
         return '계약·금융',None
     for prefix,pat,label,kind in RULES:
+        if prefix=='311' and ksic=='31114':continue
         if ksic.startswith(prefix) and re.search(pat,text,re.I):
             return '유형 일치',(kind,label)
     return '검토 대기',None
@@ -121,11 +148,117 @@ for kind, names in {
 }.items():
     for n in names.split():
         CATEGORIES[n]=(n,kind)
-CATEGORIES.update({'면제품류':('라면 등 면 제품','repeat'),'양념소스류':('양념과 소스','repeat'),
+CATEGORIES.update({'디스플레이/반도체용전자재료':('화면·반도체 제조용 소재','supply'),
+                   '전자부품유통':('전자 부품 유통','supply'),'금속재료':('금속 소재','supply'),
+                   '알루미늄':('알루미늄','supply'),'비철금속':('금속 소재','supply'),
+                   'IT서비스':('기업용 정보 서비스','services'),'유가공':('유제품','repeat'),
+                   '화장품등':('화장품 등','repeat'),'면제품류':('라면 등 면 제품','repeat'),'양념소스류':('양념과 소스','repeat'),
                    '소맥분':('밀가루','supply'),'공연':('공연','concert'),
                    'EV전지':('전기차 배터리','supply'),'납축전지':('납축 전지','supply')})
 
-def build(source,review,parsed,output,ledger):
+def representative(items, matches, ksic, lines):
+    if len(matches)!=1:
+        return False
+    # A single late hit can be a subsidiary. Don't treat it as an issuer-wide product.
+    first=next((r for r in items if classify(r,ksic)[0] not in ('제외','부문','자산')),None)
+    if first is None or classify(first,ksic)[1] not in matches:
+        return False
+    if any(x[3] in ('연결 외부매출','연결 순매출','연결 부문표') and x[7] for x in lines):
+        return False
+    return True
+
+def contract_supplier(text):
+    return bool(re.search(r'ODM|OEM|주문자상표|수탁생산|전문의류제조|식품소재|화장품원료|화장품소재|브랜드업체에공급|유통회사에공급|제품을제안하고개발',text,re.I))
+
+def model_kind(kind, text):
+    return 'supply' if kind=='repeat' and contract_supplier(text) else kind
+
+def overview(text,ksic):
+    # The introductory description must identify the business. A mention in a risk
+    # factor, an industry trend or a subsidiary list is insufficient.
+    if not text or re.search('지주회사|다각화|부동산임대|사업부문으로구분|개사업부문|개의사업부문|업계의현황|산업의특성',text):
+        return None
+    if re.search('당사의사업은크게|각사업의주요제품|사업별로보면|구분되며|사업으로구분',text[:220]):return None
+    specific=[
+        ('20423','화장품원료|화장품소재','화장품 원료','supply'),
+        ('511','항공운송|항공사','항공권','air'),
+        ('46','반도체테스트소켓','반도체 검사 부품','supply'),
+        ('203','유기질비료|유기비료','비료','supply'),
+        ('21','소모성의료기기|의료용흡인기','의료 소모품','supply'),
+        ('26','블랭크마스크','반도체·화면 제조용 소재','supply'),
+        ('20','제조공정용특수화학제품','전자 제품 제조용 화학 소재','supply'),
+        ('10','식품소재','식품 원료','supply'),
+        ('10','유제품|유가공품|우유류','우유 등 유제품','repeat'),
+        ('10','과자류|비스킷|스낵류','과자','repeat'),
+        ('10','라면|면류','라면 등 면 제품','repeat'),
+        ('20423','화장품','화장품','repeat'),
+        ('14','의류|의복','의류','repeat'),
+        ('303','자동차부품|자동차용부품','자동차 부품','parts'),
+        ('303','시트|차량용시트','자동차 시트','parts'),
+        ('29','반도체제조장비|반도체공정장비|반도체검사장비','반도체 생산·검사 장비','equipment'),
+        ('261','반도체설계|팹리스|시스템반도체','반도체','supply'),
+        ('28','전선|케이블','전선·케이블','supply'),
+        ('58','모바일게임|온라인게임|PC게임','게임','game'),
+        ('63','웹툰|웹소설','온라인 콘텐츠','services'),
+        ('71','광고대행|종합광고|광고기획','광고 서비스','ads'),
+    ]
+    if not re.search(r'당사|회사는|주요사업|제조|생산|판매|서비스|공급|기업|운영',text[:220]):
+        return None
+    for prefix,pattern,label,kind in specific:
+        if ksic.startswith(prefix) and re.search(pattern,text[:220],re.I):
+            return model_kind(kind,text),label
+    if not re.search(r'당사|회사는|주요사업|주력사업|전문기업',text[:200]):
+        return None
+    # Require evidence of a sale or supply near the product.
+    pairs=set()
+    for prefix,pattern,label,kind in RULES:
+        if not ksic.startswith(prefix) or kind not in ('repeat','game','supply','parts','services','equipment','ads','line'):
+            continue
+        if re.search(pattern,text,re.I):
+            pairs.add((model_kind(kind,text),label))
+    if len(pairs)!=1:return None
+    kind,label=pairs.pop()
+    if not re.search(r'제조|공급|판매|생산|납품|제공|운영|서비스',text[:220]):
+        return None
+    if kind=='repeat' and re.search('원료|소재|수출전문|기업고객',text):return None
+    if label.endswith('유통') and '유통' not in text:return None
+    if label=='생산·검사 장비' and not re.search('장비|설비',text):return None
+    if label=='의료 제품' and not re.search('의료기기|의료제품|치과|임플란트',text):return None
+    return kind,label
+
+def verify_files(catalog, sample, review, cache, recheck, original):
+    # CSV output in v4.6 guards formula-like cells with a single quote.
+    def read(name):
+        with (review/name).open(encoding='utf-8-sig', newline='') as f:
+            return list(csv.reader(f))[1:]
+    def cell(v):
+        if v is None:
+            return ''
+        return ("'" if isinstance(v,str) and v.lstrip().startswith(('=', '+', '-', '@')) else '')+str(v)
+    for file,key in [('candidates','candidates'),('business','business_review'),('statements','statements')]:
+        expected=Counter(tuple(r if key=='candidates' else [r[0],*r[3:-1]]) for r in read(file+'.csv'))
+        found=Counter()
+        for code in sample:
+            parsed=json.loads((recheck/(catalog[code][3]+'.json')).read_text())
+            for r in parsed[key]:
+                found[tuple(map(cell,r if key=='candidates' else [code,*r]))]+=1
+        if expected!=found:
+            raise ValueError(f'{file}: missing {sum((expected-found).values())}, extra {sum((found-expected).values())}')
+    manifest={r[0]:r for r in read('sha256.csv')}
+    if set(manifest)!=sample:raise ValueError('sample manifest')
+    size=0
+    for code,(_,_,_,receipt,*_) in catalog.items():
+        f=(original if code in sample else cache)/(receipt+'.zip')
+        digest=hashlib.sha256(f.read_bytes()).hexdigest()
+        if code in sample:
+            doc=json.loads((recheck/(receipt+'.json')).read_text())
+            if (manifest[code][2:]!=[receipt,str(f.stat().st_size),digest] or
+                doc['receipt']!=receipt or doc['code']!=code or doc['zip_sha256']!=digest):
+                raise ValueError('source mismatch '+code)
+        size+=f.stat().st_size
+    print('verified',len(catalog),'ZIP bytes',size)
+
+def build(source,review,parsed,output,ledger,cache=None,recheck=None,original=None):
     catalog={x[0]:x for x in map(json.loads,source.read_text().splitlines())}
     assert len(catalog)==2446
     sample=set((review/'codes.txt').read_text().strip().split(','))
@@ -145,8 +278,18 @@ def build(source,review,parsed,output,ledger):
         x=json.loads(file.read_text())
         code=x['code']
         assert code not in rows and catalog[code][3]==x['receipt']==file.stem
+        if cache and hashlib.sha256((cache/(file.stem+'.zip')).read_bytes()).hexdigest()!=x['zip_sha256']:
+            raise ValueError('ZIP mismatch '+code)
         rows[code]=x['candidates']
         segments[code]=x['business_review']
+    if set(rows)!=set(catalog) or len(catalog)!=2446:
+        raise ValueError('incomplete corpus')
+    if not (cache and original and recheck):raise ValueError('all source directories required')
+    verify_files(catalog,sample,review,cache,recheck,original)
+    intros={}
+    for code,(_,_,_,receipt,*_) in catalog.items():
+        payload=json.loads(((recheck if code in sample else parsed)/(receipt+'.json')).read_text())
+        intros[code]=re.sub(r'\s+','',payload['sections'].get('개요',''))[:360]
     index={}
     counts=defaultdict(Counter)
     with ledger.open('w',encoding='utf-8-sig') as stream:
@@ -154,7 +297,7 @@ def build(source,review,parsed,output,ledger):
         w.writerow(['code','receipt','section','table','row','decision','model'])
         for code,(ticker,name,ksic,receipt,*_) in catalog.items():
             group='300' if code in sample else '2146'
-            if code not in rows:continue
+            if not rows[code]:counts[group]['후보 없음']+=1
             counts[group]['처리']+=1
             matches={}
             for r in rows[code]:
@@ -166,16 +309,42 @@ def build(source,review,parsed,output,ledger):
                     matches.setdefault(pair,r[4:7])
             if len(matches)>1:
                 counts[group]['복수 유형 보류']+=1
+            if len(matches)==1 and not representative(rows[code],matches,ksic,segments[code]):
+                counts[group]['대표성 보류']+=1
+                continue
             if len(matches)==1:
                 (kind,label),loc=next(iter(matches.items()))
-                index[code]=[receipt,kind,label,*loc]
+                adjusted=model_kind(kind,intros[code])
+                if adjusted!=kind:
+                    counts[group]['납품 전환']+=1
+                index[code]=[receipt,adjusted,label,*loc]
                 counts[group]['자동 연결 후보']+=1
+    for code,(_,_,ksic,receipt,*_) in catalog.items():
+        group='300' if code in sample else '2146'
+        text=intros[code]
+        if any(x[3] in ('연결 외부매출','연결 순매출','연결 부문표') and x[7] for x in segments[code]):
+            continue
+        if (re.search('순수지주회사|총[2-9]개의사업부문|각사업의주요제품',text)
+                or (ksic.startswith(('26','27','28','29')) and
+                    any(re.search('건강기능식품|화장품제조|식품제조|의류판매',r[2]) for r in rows[code]))):
+            index.pop(code,None)
+            continue
+        pair=overview(text,ksic)
+        old=index.get(code)
+        # Keep table matches, except for a clearly identified intermediate material.
+        if not pair or (old and pair[1] not in ('반도체·화면 제조용 소재','식품 원료','화장품 원료')):continue
+        if not old and len({classify(r,ksic)[1] for r in rows[code]}-{None})>1:continue
+        if not old and any(classify(r,ksic)[1] and classify(r,ksic)[1][0] in ('contract','orders') for r in rows[code]):continue
+        index[code]=[receipt,*pair,'개요',0,0]
+        counts[group]['개요 사용']+=1
     # Each entry contains a controlled label and evidence coordinates only.
     output.write_text('const FinoteBusinessEvidence={\n'+',\n'.join(json.dumps(k)+':'+json.dumps(v,ensure_ascii=False) for k,v in sorted(index.items()))+'\n};\n')
     parts={}
     for code,lines in sorted(segments.items()):
         detail=breakdown(lines)
         if detail:
+            for item in detail[2]:
+                item[1]=model_kind(item[1],intros[code])
             parts[code]=[catalog[code][3],*detail]
     with output.open('a') as js:
         js.write('const FinoteBusinessParts={\n'+',\n'.join(json.dumps(k)+':'+json.dumps(v,ensure_ascii=False) for k,v in parts.items())+'\n};\n')
@@ -184,4 +353,6 @@ if __name__=='__main__':
     p=argparse.ArgumentParser()
     for arg in ['source','review','parsed','output','ledger']:
         p.add_argument(arg,type=Path)
+    for arg in ['--cache','--original','--recheck']:
+        p.add_argument(arg,type=Path,required=True)
     build(**vars(p.parse_args()))

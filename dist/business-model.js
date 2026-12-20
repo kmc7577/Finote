@@ -4,12 +4,36 @@
 const FinoteBusiness=(()=>{
  const T=FinoteTemplates;
  const sets={
-  repeat:['C-01','C-03','units','C-02'],goods:['C-01','C-02'],car:['A-01','A-03'],
+  air:['L-01','L-02'],repeat:['C-01','C-03','units','C-02'],goods:['C-01','C-02'],car:['A-01','A-03'],
   parts:['B-01','contractPrice'],equipment:['shipments','contractPrice'],medicine:['P-01'],
   store:['R-01','R-03','R-02'],game:['G-01','G-02'],freight:['F-01','F-02'],
   line:['U-01','U-02'],chip:['M-01','M-02'],loan:['N-01','N-06'],
   concert:['K-01','K-02'],supply:['shipments','contractPrice'],hotel:['H-01','H-02'],power:['V-01'],ads:['D-02','adSpend'],shop:['E-01','E-02'],
   services:['usage','fee'],general:['volume','fee']
+ };
+ // These are simplifying sales models, never additional claims about a filing.
+ const profiles={
+  air:['탑승객','표 한 장','판매한 항공권 수','같은 노선과 좌석의 요금'],
+  repeat:['소비자','제품 한 개','구매 횟수와 한 번에 사는 개수','할인 후 가격'],
+  goods:['구매자','제품 한 개','한 사람이 사는 양 유지','할인 후 가격'],
+  car:['신차 구매자','차 한 대','판매 대수','같은 차종의 할인 후 가격'],
+  parts:['완제품 업체','완제품 한 대','제품마다 들어가는 부품 수 유지','부품 납품 가격'],
+  equipment:['설비 구매 기업','장비 한 대','납품 수량','납품 가격'],
+  medicine:['약을 쓰는 사람','사용자 한 명','한 사람의 사용량 유지','판매 가격 유지'],
+  store:['매장 고객','구매 한 건','방문 구매 횟수','한 번에 쓰는 돈'],
+  game:['게임 이용자','이용자 한 명','접속 횟수는 지출에 포함','무료 이용자 포함 연간 지출'],
+  freight:['짐을 맡기는 고객','같은 종류의 짐','운반량','같은 거리의 운송료'],
+  line:['통신 가입자','회선 하나','연평균 이용 회선','월 요금'],
+  chip:['전자기기 업체','기기 한 대','기기마다 쓰는 양 유지','칩 시장 가격'],
+  loan:['대출 고객','대출 고객 한 명','연평균 남은 원금','금리 유지'],
+  concert:['관객','표 한 장','판매한 표 수','같은 자리의 표 가격'],
+  supply:['납품받는 고객','동일한 제품','납품 수량','납품 가격'],
+  hotel:['투숙객','객실 한 곳의 하룻밤','판매한 숙박 일수','같은 방의 하룻밤 요금'],
+  power:['전기 사용자','같은 양의 전기','전기 사용량','평균 요금 유지'],
+  ads:['광고주','광고주 한 곳','광고 횟수는 지출에 포함','연간 광고비'],
+  shop:['주문 고객','고객 한 명','구매 횟수는 결제액에 포함','연간 결제액에 같은 수수료율 적용'],
+  services:['서비스 고객','이용 한 건','전체 이용 횟수','건당 받는 금액'],
+  general:['고객','판매 한 건','전체 판매 건수','건당 받는 금액']
  };
  const extra={
   shipments:['volume','고객사에 납품할 수량','고객사가 제품을 더 만들거나 재고를 줄일 때 주문량이 어떻게 될지 떠올려 보세요.'],
@@ -33,7 +57,10 @@ const FinoteBusiness=(()=>{
   const detail=FinoteBusinessParts[code];
   const relevant=detail&&detail[0]===receipt&&h.scope==='CFS'&&h.kind==='annual'&&h.row[0]===2025&&
    Math.abs(detail[2]-h.row[1])<=.02?detail[3].filter(x=>x[2]>=.05).sort((a,b)=>b[2]-a[2]):[];
-  const add=(name,kind,weight=1)=>group.push({name,kind,weight,ids:sets[kind]});
+  const add=(name,kind,weight=1)=>{
+   const [customer,unit,frequency,pricing]=profiles[kind];
+   group.push({name,kind,weight,ids:sets[kind],customer,unit,frequency,pricing});
+  };
   const rev=FinoteRevenueComposition.match(c);
   const share=(key)=>rev?.rows.find(x=>x.name===key)?.ratio/100;
   let hold=null;
@@ -97,11 +124,11 @@ const FinoteBusiness=(()=>{
   else if(code==='323410'){
    add('카카오뱅크 대출','loan');
    notes.push('2025년 포괄손익계산서와 이자손익 주석. 대출 이자수익 20,256.37억 원 및 예금 등 조달비용의 대출분을 잔액에 비례시켜요. 대손비용 2,438.14억 원도 같은 비율, 판관비는 순영업수익 대비 비율을 유지해요. 유가증권 이자와 수수료는 유지해요.');
-  }else if(/리츠|REIT/i.test(c.name)){
+  }else if(/리츠|REIT/i.test(c.name)&&/^6[48]/.test(ks)){
    hold=code==='330590'?'롯데리츠는 2025년 7~12월 반기 공시예요. 연 1.5% 인상, 물가 연동, 매출 연동 등 계약이 달라 자산별 변동 임대료와 배당 재원을 확인해야 해요.':'계약별 임대료와 임대 면적, 결산 기간을 확인해야 해요.';
   }else if(FinoteForecastHorizon.financial(c)){
    hold='이자·수수료 등 실제 수익과 관련 비용을 나눌 자료가 필요해요.';
-  }else if(code==='329180'||/^311|^41|^42/.test(ks)||evidence?.[1]==='orders'){
+  }else if(code==='329180'||(/^311|^41|^42/.test(ks)&&!(ks==='31114'&&evidence?.[1]==='supply'))||evidence?.[1]==='orders'){
    hold='새 주문이 언제 매출이 될지 알려면 남은 일감과 납품 일정이 필요해요. 새 주문은 참고로만 봐요.';
   }else if(relevant.length){
    for(const [name,kind,weight] of relevant.slice(0,2))add(name,kind,weight);
@@ -110,11 +137,14 @@ const FinoteBusiness=(()=>{
    const [,kind,label,section,table,row]=evidence;
    if(kind==='contract')hold='기술이전 계약별로 지급 조건과 시점이 달라 추가 자료가 필요해요.';
    else add(label,kind);
-   notes.push('사업보고서 '+section+' 대상표 '+table+' 행 '+row+'의 품목과 업종을 함께 분류했어요. 대표성은 추정이에요.');
+   if(kind==='air')notes.push('항공권 판매로 항공 운송을 대표해요. 화물과 부가 서비스의 구성은 유지한다고 가정해요.');
+   if(section==='개요'&&table===0)notes.push('사업보고서 II장 사업의 개요 첫 부분과 업종을 함께 확인한 추정이에요. 회사가 실제로 파는 품목과 적용 범위를 확인해 주세요.');
+   else notes.push('사업보고서 '+section+' 대상표 '+table+' 행 '+row+'의 품목과 업종을 함께 분류했어요. 대표성은 추정이에요.');
   }else{
    add('이 회사의 상품·서비스','general');
    notes.push('대표 품목을 확인하지 못해 회사 전체 판매 건수와 한 건당 평균 금액으로 단순화했어요. 제품 구성은 유지해요.');
   }
+  if(group.some(g=>g.kind==='supply'))notes.push('기업에 공급한다고 보고 소비자의 구매 횟수는 별도로 반영하지 않아요.');
   if(rev&&['005930','005380','035420','000660'].includes(code))links.push({text:rev.label,url:rev.url});
   if(receipt)links.push({text:'2025년 사업보고서 · 제품 및 재무제표',url:FinoteLatest.link(receipt)});
   if(group.length===1&&group[0].weight===1&&code!=='323410')notes.push(group[0].name+' 관련 판단이 전체 매출을 대표한다고 가정해요.');

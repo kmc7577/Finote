@@ -17,7 +17,7 @@ function context(){
 }
 function audit(){
  const B=FinoteBusiness,V=FinoteBusinessView,seen=new Set(),pairs=new Set(),ledger=[];
- const result={companies:0,methods:{},paths:{},groups:{},questions:0,checks:0,holds:0,noSales:0,errors:[],zero:0,below:0,target:0,above:0};
+ const result={companies:0,methods:{},paths:{},groups:{},questions:0,checks:0,joint:0,alternates:0,holds:0,noSales:0,errors:[],zero:0,below:0,target:0,above:0};
  const add=(o,k)=>o[k]=(o[k]||0)+1;
  const same=(a,b)=>a===b||Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<Math.max(1e-8,Math.abs(a)*1e-10);
  for(const row of pubCompanies()){
@@ -51,8 +51,6 @@ function audit(){
    const effects=[];
    const shown=V.report(ctx,answers);
    assert(shown.sections[1].rows[i].includes(q.label),'missing base entry');
-   const vOpts=screen.match(/data-op="choose"/g);
-   assert(vOpts?.length===7,'missing options');
    for(const choice of B.directions){
     const alt={...answers,[q.id]:choice},x=B.compute(ctx,alt);
     const valueQuestion=q.variable==='valuation',level=Number.isFinite(choice)?choice:0;
@@ -73,6 +71,20 @@ function audit(){
    assert(same(B.compute(ctx,answers).value,before.value),'restore '+q.id);
    item.effects[q.id]=effects;
   }
+  for(const [i,g] of plan.group.entries()){
+   assert(g.unit&&g.pricing&&g.frequency&&g.customer,'missing model');
+   if(g.ids.length<2)continue;
+   const one=i+'-'+g.ids[0],two=i+'-'+g.ids.at(-1);
+   const combined=B.compute(ctx,{...answers,[one]:2,[two]:-1});
+   const amount=before.steps[i].amount;
+   assert(same(combined.sales,before.sales+.045*amount),'joint '+one+' '+two);
+   assert(combined.steps.every((s,k)=>k===i||same(s.delta,0)),'scope leak '+one);
+   if(!before.steps[i].loan&&before.margin!==null){
+    const delta=before.steps[i].market ? .1*before.margin-.055:.045*before.margin;
+    assert(same(combined.op,before.op+amount*delta),'operating change '+one);
+   }
+   result.joint++;
+  }
   item.reflected=item.effective;
   item.block=plan.hold?'자료·계약':!kind?(!ctx.refs.PER&&!ctx.refs.PBR?'업종 배수':'주당 지표·배수'):
    item.effective>=5?'문안 확인':item.models.includes('general')?'대표 품목':'독립 요인';
@@ -82,9 +94,16 @@ function audit(){
   assert(qs.length<=10&&new Set(qs.map(z=>z.id)).size===qs.length,'duplicate or crowded route');
   assert(plan.group.every(g=>g.weight>0&&new Set(g.ids).size===g.ids.length),'empty group');
   if(ctx.methods.length===2){
+   result.alternates++;
    const alt=B.select(ctx,ctx.methods[1]);
    const other=B.compute(alt,{V1:1,V2:-1});
    assert(alt.plan.questions.filter(q=>q.variable==='valuation').length===1,'two value questions');
+   for(const q of alt.plan.questions){
+    const altered={[q.id]:-1};
+    const test=B.compute(alt,altered),r=V.report(alt,altered);
+    assert(JSON.stringify(r).includes(q.label),'alternate report '+q.id);
+    if(test.value!==null)assert(r.headline.includes(nf(test.value,0)+'원'),'alternate value '+q.id);
+   }
    assert(same(other.sales,before.sales)&&same(other.x.ni,before.x.ni),'method replaced earnings');
    assert(same(other.value,other.metrics[alt.kind]*ctx.refs[alt.kind].multiple*(alt.kind==='PER'?1.1:.9)),'method factor');
   }

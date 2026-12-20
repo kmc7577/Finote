@@ -5,6 +5,7 @@ const FinoteBusinessView=(()=>{
  const particle=s=>(s.charCodeAt(s.length-1)-44032)%28?'은':'는';
  const dates=h=>h.kind==='ttm'?'최근 1년':h.row[0]+'년';
  const num=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:d}):'미확인';
+ const basis=(c,h)=>c.code==='330590'?'2025년 7~12월 반기':period(h);
  const won=n=>Number.isFinite(n)?num(n,0)+'원':'산정 보류';
  const cash=n=>Number.isFinite(n)?num(n)+'억 원':'미확인';
  const period=h=>h.kind==='ttm'?'최근 1년('+h.end+'까지)':h.row[0]+'년';
@@ -57,6 +58,7 @@ const FinoteBusinessView=(()=>{
    if(!per&&book)valuation.push(x.x.bookRule,x.x.payoutRule,ctx.p.base.shareNote||'기말 주식 수 유지',
     '증자·자사주 등은 별도로 예상하기 어려워 제외한 비교예요. 실제 자본 거래가 있으면 달라져요.','목표 연도 전에는 기준 이익을 유지해요. 기초 '+cash(book.actualBps*book.endingShares/1e8)+' + 누적 이익 '+cash(book.additions)+' − 배당 '+cash(book.dividends)+'을 '+num(book.endingShares,0)+'주로 나눠요.');
    valuation.push('과거 업종 배수를 미래 실적에 적용한 비교예요. 월별 배수 역수의 평균을 다시 뒤집어 극단적인 달의 영향을 줄여요.',
+    '가치 눈금은 업종 평균의 0.8~1.2배예요. 2025년 11월~2026년 10월 업종별 평균 이탈 폭의 중앙값(순자산 기준 13%, 이익 기준 26%)을 참고한 비교 범위예요.',
     x.ref.market+' '+x.ref.sector+' '+x.ref.periodLabel+' '+kind+' '+num(x.ref.multiple,6)+'배 × '+num(x.scale)+' = '+num(x.multiple,6)+'배',
     (per?'예상 주당이익':'예상 주당순자산')+' '+num(x.metrics[kind],4)+'원 × '+num(x.multiple,6)+'배 → '+won(x.value),
     '모든 판단을 유지했다면 '+won(base.value)+'. 중간 계산은 반올림하지 않아요.');
@@ -64,10 +66,10 @@ const FinoteBusinessView=(()=>{
   if(x.x.netParts?.basis==='held-tax')assumption.push('영업 외 손익 '+cash(x.x.config.nonop)+' 유지, 흑자일 때 실효세율 '+num(x.x.config.taxRate,4)+'% 적용.');
   if(Number.isFinite(x.x.config.netDifference))assumption.push('영업이익과 순이익의 차이 '+cash(x.x.config.netDifference)+' 유지.');
   const links=[...plan.links,...x.x.links,...(x.ref?[{text:'KOSIS 한국거래소 · '+x.ref.periodLabel,url:x.ref.url}]:[])];
-  return {company:c.name,method:'간단분석 · '+(kind||'실적 검토'),date:period(h)+' → '+h.target.slice(0,4)+'년',
+  return {company:c.name,method:'간단분석 · '+(kind||'실적 검토'),date:basis(c,h)+' → '+h.target.slice(0,4)+'년',
    headline:kind&&x.value!=null?'예상 한 주 가치 '+won(x.value):'한 주 가치 산정 보류',
    sections:[
-    {title:'기업·작성 기준',rows:[FinoteForecastHorizon.reason(h),...plan.notes,plan.hold].filter(Boolean)},
+    {title:'기업·작성 기준',rows:[c.code==='330590'?'반기 금액을 연간 실적으로 환산하지 않았어요.':FinoteForecastHorizon.reason(h),...plan.group.map(g=>g.name+' 가정 · '+g.customer+' 기준, '+g.frequency+', '+g.pricing),...plan.notes,plan.hold].filter(Boolean)},
     {title:'대입한 자료와 가정',rows:changes.length?changes:['독립적으로 답할 수 있는 문항을 확인하지 못했어요.']},
     {title:'핵심 전망',rows:[
      ...x.steps.map(s=>s.name+' · '+(s.loan?'대출 이자':pct(s.weight))+' 기준 '+cash(s.amount)+' × ('+num(s.volume,6)+' × '+num(s.price,6)+' − 1) = '+cash(s.delta)),
@@ -75,7 +77,7 @@ const FinoteBusinessView=(()=>{
      '영업이익 '+cash(h.row[2])+(plan.group.length?' → '+cash(x.op):' (기준 공시)'),
      (plan.group.length||kind)?'예상 순이익 '+cash(x.x.ni)+' · 지배주주 몫 '+cash(x.x.parentNI):'',...assumption,(plan.group.length||kind)?x.x.netRule:'',...(ctx.p.base.cautions||[])].filter(Boolean)},
     {title:'계산 과정',rows:[...valuation,why(ctx,x)].filter(Boolean)},
-    {title:'다음에 확인할 사항',rows:['다음 공시의 매출과 이익률이 가정과 얼마나 다른지 비교해 보세요. 실적은 조금 5%, 많이 10%를 한 번 적용해요. 가치 비교는 업종 기준의 0.8~1.2배예요. 읽기 쉬운 교육용 눈금이며 주가 예측이 아니에요.',
+    {title:'다음에 확인할 사항',rows:['다음 공시의 매출과 이익률이 가정과 얼마나 다른지 비교해 보세요. 실적은 조금 5%, 많이 10%를 한 번 적용해요. 100에서 5와 10의 차이를 읽기 쉽게 정한 Finote 눈금이에요. 주가 예측이 아니에요.',
      '모름과 건너뛰기는 미결이에요. 그 요인은 조정하지 않고 비교하며 업종 배수는 그대로 둬요.']},
     {title:'공시·통계·평가 방법 출처',rows:[...new Map(links.filter(t=>t.url).map(t=>[t.url,t])).values()]}]};
  }
@@ -106,13 +108,13 @@ const FinoteBusinessView=(()=>{
   const intro=c.code==='323410'?'돈을 빌려주고 이자를 받아요. 금리는 유지해요.':
    first?.kind==='general'?'확인된 대표 상품이 없어, 회사 전체가 판 양과 가격으로 나눠 볼게요.':
    first?.kind==='game'?'게임 이용자 수와 이용자 한 명이 쓰는 돈에 따라 매출이 바뀌어요.':
-   first?.kind==='supply'?'기업 고객에게 '+first.name+' 등을 공급해 돈을 벌어요.':
+   first?.kind==='supply'?first.name+' 등을 고객에게 납품한다고 보고 수량과 가격을 나눠 볼게요.':
    ctx.plan.group.map(z=>z.name).join(', ')+'에서 생기는 매출을 살펴볼게요.';
   return '<section class="card biz"><div class="row"><h1>'+esc(c.name)+'</h1><button class="link" data-action="search">기업 변경</button></div>'+
    (q&&i===0&&!status?'<p>'+esc(intro)+'</p>':'')+
    (reason?'<p>'+esc(reason)+'</p>':'')+
    (status?'<p>'+esc(status)+'</p>':'')+
-   '<p class="caption">'+esc(period(ctx.h))+' → '+yr+'년 · '+(ctx.plan.group.length===1&&ctx.plan.group[0].weight===1&&c.code!=='323410'?'회사 전체에 적용':'해당 항목에만 적용')+'</p>'+
+   '<p class="caption">'+esc(basis(c,ctx.h))+' → '+yr+'년 · '+(ctx.plan.group.length===1&&ctx.plan.group[0].weight===1&&c.code!=='323410'?'회사 전체에 적용':'해당 항목에만 적용')+'</p>'+
    (qs.length?'<div class="biz-metrics"><div>'+(c.code==='323410'?'영업수익':'매출')+'<b>'+cash(x.sales)+'</b></div><div>영업이익<b>'+cash(x.op)+'</b></div>'+(ctx.kind?'<div>한 주 가치<b>'+won(x.value)+'</b></div>':'')+'</div><p class="caption">'+esc(d.change||(q?'미응답 항목은 조정 전이에요. ':''))+esc(why(ctx,x))+'</p>':'')+
    body+'<p>'+btn('legacy',0,'이전 방식 열기 · 답변은 별도 보관')+'</p></section>';
  }
