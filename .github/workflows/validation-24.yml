@@ -1,0 +1,38 @@
+name: Finote annual validation 24
+on:
+  push:
+    branches: [codex/validation-24]
+    paths: [.github/workflows/validation-24.yml]
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: collector
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: python3 snapshot.py
+      - name: Fetch 24 annual filings
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+        run: python3 collect.py --codes '000990,001680,002350,003230,003670,005180,006800,009150,011780,012330,014680,023530,041510,047040,051900,069960,128940,185750,192820,251270,253450,272450,293490,375500' --max-requests 30 --workers 2
+      - if: always()
+        run: |
+          mkdir export
+          cp output/*.csv output/progress.json export/
+          cat output/progress.json
+          if compgen -G 'cache/*.zip' >/dev/null; then
+            zip -q raw.zip cache/*.zip
+            openssl cms -encrypt -binary -aes-256-cbc -in raw.zip -outform DER -out export/raw.cms ../.github/validation.crt
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Finote-validation-24
+          path: collector/export/
+          retention-days: 14
