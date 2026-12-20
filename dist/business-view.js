@@ -15,28 +15,29 @@ const FinoteBusinessView=(()=>{
   if(i<0||i>4)return i<0?'미응답':names(q)[i]+' · 답하지 않음';
   return names(q)[i]+' · '+(q.variable==='valuation'?'업종 배수 × '+num(1+a*.1):num(a*5)+'%');
  };
- const result=(ctx,x)=>ctx.kind?won(x.value):cash(x.op);
+ const result=(ctx,x)=>ctx.kind?won(x.value):cash(x.op??x.sales);
  function why(ctx,x){
   if(ctx.plan.hold&&!ctx.kind)return ctx.plan.hold;
   if(ctx.c.code==='323410')return '은행에 맞는 업종 배수가 없어 대출과 이익의 변화까지만 비교해요.';
+  if(!ctx.kind&&!(x.metrics.PER>0)&&!(x.metrics.PBR>0))return '한 주 이익과 순자산을 계산할 양수 실적과 주식 수를 확인해야 해요.';
   if(!ctx.kind)return !ctx.refs.PER&&!ctx.refs.PBR?'대응 업종에 최근 12개월의 양수 배수가 모두 있어야 해요.':'같은 기간의 양수인 주당이익 또는 주당순자산과 대응 업종 배수가 함께 필요해요.';
   if(!Number.isFinite(x.value))return '이 가정에서는 '+(ctx.kind==='PER'?'주당이익':'주당순자산')+'이 양수이고 배수가 유효해야 계산할 수 있어요.';
   return '';
  }
  function report(ctx,a){
   const {c,plan,h,kind}=ctx,x=B.compute(ctx,a),base=B.compute(ctx,{}),book=x.x.book;
-  const loan=c.code==='323410',title=loan?'영업수익':'매출';
+  const loan=c.code==='323410',title=loan||ctx.p.base.financial||ctx.p.base.reit?'영업수익':'매출';
   const changes=plan.questions.map(q=>{
    const v=a[q.id],label=q.topic+' · '+q.label+' — '+answer(q,v);
    if(!Number.isFinite(v))return label;
    const instead=v===0?1:0,y=B.compute(ctx,{...a,[q.id]:instead});
-   return label+'. 이 답만 '+answer(q,instead)+'로 바꾸면 '+(kind?'한 주 가치 ':'영업이익 ')+result(ctx,x)+' → '+result(ctx,y);
+   return label+'. 다른 답은 두고 ‘'+answer(q,instead)+'’ 선택 시 '+(kind?'한 주 가치 ':x.op==null?'매출 ':'영업이익 ')+result(ctx,x)+' → '+result(ctx,y);
   });
   const assumption=loan?['조달비용은 대출 이자수익이 전체 이자수익에서 차지하는 몫으로 배분한 추정이에요. 대출 관련 순이자 변동 = 대출 이자 변동 × (1 − 11,382.16 ÷ 24,568.60).',
    '판관비율 5,174.78 ÷ 14,106.63 유지. 대손비용은 대출 잔액에 비례한다고 가정했어요.']:
    ['가격은 할인과 환율을 포함한 원화 기준이에요. 매출 변화에 따라 원가와 판매관리비의 매출 대비 비율을 유지해요.'+
     (x.margin===null?' 영업이익률은 미확인입니다.':' 기준 영업이익률 '+pct(x.margin)+'.')];
-  if(x.margin!==null&&x.priceChange!==0)assumption.push('메모리 시세 변화는 같은 양을 만드는 비용이 같다고 봐요. 가격 변화에 전부 기존 이익률을 쓰면 '+cash(x.sales*x.margin)+', 같은 양의 비용을 고정하면 '+cash(x.sales*x.margin+x.priceChange*(1-x.margin))+'의 영업이익이에요.');
+  if(x.margin!==null&&x.priceChange!==0)assumption.push((x.steps.some(s=>s.market)?'메모리 시세 변화는 같은 양을 만드는 비용이 같다고 봐요. ':'')+'가격 변화에 전부 기존 이익률을 쓰면 '+cash(x.sales*x.margin)+', 같은 양의 비용을 고정하면 '+cash(x.sales*x.margin+x.priceChange*(1-x.margin))+'의 영업이익이에요.');
   if(plan.hold&&plan.group.length===0){
    assumption.length=0;
    assumption.push('실적 전망을 조정하지 않았어요. '+plan.hold);
@@ -49,7 +50,12 @@ const FinoteBusinessView=(()=>{
    if(per&&ctx.p.base.equivalentEPS)valuation.push('지배주주 이익 '+cash(x.x.parentNI)+' ÷ 환산 '+num(ctx.p.base.units,0)+'주');
    if(per&&ctx.p.base.sameEpsWindow&&!ctx.p.base.equivalentEPS&&!x.x.commonNI)valuation.push('기준 EPS '+num(ctx.p.base.actualEPS)+'원 × 예상 지배주주 이익 ÷ 기준 지배주주 이익 '+cash(ctx.p.base.parentNI));
    if(per)valuation.push(x.x.sharesRule||'이익 배분과 주식 수 가정을 유지해요.');
-   if(!per&&book)valuation.push(x.x.bookRule,x.x.payoutRule,'목표 연도 전에는 기준 이익을 유지해요. 기초 '+cash(book.actualBps*book.endingShares/1e8)+' + 누적 이익 '+cash(book.additions)+' − 배당 '+cash(book.dividends)+'을 '+num(book.endingShares,0)+'주로 나눠요.');
+   if(!per&&x.x.config.dividendUnknown&&book){
+    const none=FinoteProjection.derive(ctx.p.base,x.scenario,{payout:{choice:'manual',value:0}});
+    if(none.book)valuation.push('배당이 없다고 가정하면 같은 배수에서 한 주 가치 '+won(none.book.bps*x.multiple)+'.');
+   }
+   if(!per&&book)valuation.push(x.x.bookRule,x.x.payoutRule,ctx.p.base.shareNote||'기말 주식 수 유지',
+    '증자·자사주 등은 별도로 예상하기 어려워 제외한 비교예요. 실제 자본 거래가 있으면 달라져요.','목표 연도 전에는 기준 이익을 유지해요. 기초 '+cash(book.actualBps*book.endingShares/1e8)+' + 누적 이익 '+cash(book.additions)+' − 배당 '+cash(book.dividends)+'을 '+num(book.endingShares,0)+'주로 나눠요.');
    valuation.push('과거 업종 배수를 미래 실적에 적용한 비교예요. 월별 배수 역수의 평균을 다시 뒤집어 극단적인 달의 영향을 줄여요.',
     x.ref.market+' '+x.ref.sector+' '+x.ref.periodLabel+' '+kind+' '+num(x.ref.multiple,6)+'배 × '+num(x.scale)+' = '+num(x.multiple,6)+'배',
     (per?'예상 주당이익':'예상 주당순자산')+' '+num(x.metrics[kind],4)+'원 × '+num(x.multiple,6)+'배 → '+won(x.value),
@@ -87,7 +93,7 @@ const FinoteBusinessView=(()=>{
    body=(val&&ctx.methods.length>1?'<div class="biz-method">'+ctx.methods.map(k=>btn('method',ctx.methods.indexOf(k),k==='PBR'?'가진 재산 기준':'이익 기준',ctx.kind===k?'primary':'soft',ctx.kind===k)).join(' ')+'</div>':'')+'<div class="biz-track"><span style="width:'+100*(i+1)/qs.length+'%"></span></div>'+
      '<p class="q-step">'+(i+1)+' / '+qs.length+' · '+esc(q.topic)+'</p>'+
      '<h2 id="biz-ask">'+esc(prompt)+'</h2>'+
-     '<p>'+esc(q.hint)+'</p><p class="caption">'+(val?'같은 업종의 최근 12개월 평균 배수에 한 번 곱해요.':'Finote 눈금 · 목표 연도까지 한 번만 적용해요.')+'</p>'+
+     '<p>'+esc(q.hint)+'</p><p class="caption">'+(val?'업종의 12개월 평균 '+ctx.kind+' '+num(x.ref.multiple)+'배에 한 번 곱해요.':'Finote 눈금 · 목표 연도까지 한 번만 적용해요.')+'</p>'+
      '<div class="biz-options" role="group" aria-labelledby="biz-ask">'+names(q).map((t,j)=>btn('choose',j,t+(scale[j]?'  '+scale[j]:''),a[q.id]===B.directions[j]?'primary':'soft',a[q.id]===B.directions[j])).join('')+'</div>'+
      (i?btn('move',i-1,'이전 질문'):'');
   }else{
@@ -95,12 +101,20 @@ const FinoteBusinessView=(()=>{
    qs.map((z,j)=>btn('move',j,(j+1)+'. '+z.topic+' · '+z.label+' 수정')).join(' ');
   }
   const status=ctx.plan.hold||'';
+  const reason=q?.variable==='valuation'?(ctx.kind==='PBR'?'보유 자산을 바탕으로 한 주의 가치를 비교해요.':'회사가 한 주당 벌 수 있는 돈으로 비교해요.'):'';
+  const first=ctx.plan.group[0];
+  const intro=c.code==='323410'?'돈을 빌려주고 이자를 받아요. 금리는 유지해요.':
+   first?.kind==='general'?'확인된 대표 상품이 없어, 회사 전체가 판 양과 가격으로 나눠 볼게요.':
+   first?.kind==='game'?'게임 이용자 수와 이용자 한 명이 쓰는 돈에 따라 매출이 바뀌어요.':
+   first?.kind==='supply'?'기업 고객에게 '+first.name+' 등을 공급해 돈을 벌어요.':
+   ctx.plan.group.map(z=>z.name).join(', ')+'에서 생기는 매출을 살펴볼게요.';
   return '<section class="card biz"><div class="row"><h1>'+esc(c.name)+'</h1><button class="link" data-action="search">기업 변경</button></div>'+
-   (q&&i===0&&!status?'<p>'+esc(status||(c.code==='323410'?'대출 이자를 받아 돈을 벌어요. 금리와 수수료는 그대로 둬요.':ctx.plan.group.map(z=>z.name).join(', ')+' 판매로 버는 돈을 살펴볼게요.'))+'</p>':'')+
+   (q&&i===0&&!status?'<p>'+esc(intro)+'</p>':'')+
+   (reason?'<p>'+esc(reason)+'</p>':'')+
    (status?'<p>'+esc(status)+'</p>':'')+
    '<p class="caption">'+esc(period(ctx.h))+' → '+yr+'년 · '+(ctx.plan.group.length===1&&ctx.plan.group[0].weight===1&&c.code!=='323410'?'회사 전체에 적용':'해당 항목에만 적용')+'</p>'+
    (qs.length?'<div class="biz-metrics"><div>'+(c.code==='323410'?'영업수익':'매출')+'<b>'+cash(x.sales)+'</b></div><div>영업이익<b>'+cash(x.op)+'</b></div>'+(ctx.kind?'<div>한 주 가치<b>'+won(x.value)+'</b></div>':'')+'</div><p class="caption">'+esc(d.change||(q?'미응답 항목은 조정 전이에요. ':''))+esc(why(ctx,x))+'</p>':'')+
-   body+'<p>'+btn('legacy',0,'기존 분석과 다른 평가법 열기')+'</p></section>';
+   body+'<p>'+btn('legacy',0,'이전 방식 열기 · 답변은 별도 보관')+'</p></section>';
  }
  function paint(c){
   const node=document.getElementById('business-report');
@@ -122,7 +136,7 @@ const FinoteBusinessView=(()=>{
    next.answers[qs[d.at].id]=B.directions[j];next.at=d.at+1;
    const after=B.compute(ctx,next.answers);
    if(before.value!==after.value||before.op!==after.op||before.sales!==after.sales){
-    next.change=(ctx.kind?'한 주 가치 ':'영업이익 ')+result(ctx,before)+' → '+result(ctx,after);
+    next.change=(ctx.kind?'한 주 가치 ':after.op==null?'매출 ':'영업이익 ')+result(ctx,before)+' → '+result(ctx,after);
    }
   }
   state.business={...old,[c.id]:next};

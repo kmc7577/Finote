@@ -80,11 +80,61 @@ def classify(row, ksic):
             return '유형 일치',(kind,label)
     return '검토 대기',None
 
+# Independent business scopes only. The app also checks the total against the actual
+# consolidated statement, the receipt and the year before it accepts any group.
+def breakdown(rows):
+    bytable = defaultdict(list)
+    units = {'원': 1, '천원': 1000, '백만원': 1000000, '억원': 100000000}
+    for r in rows:
+        year, source, table, scope, name, value, unit, total = r[:8]
+        if (year != '2025' or scope not in ('연결 외부매출','연결 순매출','연결 부문표')
+                or unit not in units or not value or not total or not re.fullmatch(r'표 [0-9]+',table)):
+            continue
+        bytable[(table,unit,int(total))].append((name,int(value)))
+    valid = []
+    for (table,unit,total),lines in bytable.items():
+        if total<=0 or len(lines)<2 or sum(v for _,v in lines)!=total or min(v for _,v in lines)<0:
+            continue
+        # Keep only a reviewed category dictionary. Raw text stays offline.
+        shares = {}
+        for label,amount in lines:
+            key = re.sub(r'(사업부문|사업부|사업|부문|매출액|매출|판매|수익)$','',''.join(label.split()))
+            if key in CATEGORIES and amount>0:
+                topic,kind=CATEGORIES[key]
+                if topic in shares:
+                    shares.clear()
+                    break
+                shares[topic]=(kind,amount/total)
+        if shares:
+            valid.append([table,total*units[unit]/1e8,[[k,*v] for k,v in shares.items()]])
+    return valid[0] if len(valid)==1 else None
+
+CATEGORIES = {}
+for kind, names in {
+    'repeat': '라면 스낵 음료 가공식품 식품 식음료 맥주 소주 화장품 유아용품 유아의류 의류',
+    'medicine': '의약품 전문의약품 일반의약품',
+    'game': '게임 모바일게임 온라인게임',
+    'freight': '택배 선박운송 화물자동차운송 물류',
+    'hotel': '객실',
+    'services': '교육 영화 드라마 광고대행 소프트웨어 통신서비스 음악서비스 렌탈 서비스',
+    'supply': '전자부품 건축자재 전선 전력선 통신선 식자재 사료 철강제품 석유화학 금속 기계 반도체장비 자동차부품 이차전지소재 반도체 전지소재 의료기기 섬유제품 합성수지 자동차차체부품 합성고무 금형제품 동박',
+}.items():
+    for n in names.split():
+        CATEGORIES[n]=(n,kind)
+CATEGORIES.update({'면제품류':('라면 등 면 제품','repeat'),'양념소스류':('양념과 소스','repeat'),
+                   '소맥분':('밀가루','supply'),'공연':('공연','concert'),
+                   'EV전지':('전기차 배터리','supply'),'납축전지':('납축 전지','supply')})
+
 def build(source,review,parsed,output,ledger):
     catalog={x[0]:x for x in map(json.loads,source.read_text().splitlines())}
     assert len(catalog)==2446
     sample=set((review/'codes.txt').read_text().strip().split(','))
     rows=defaultdict(list)
+    segments=defaultdict(list)
+    with (review/'business.csv').open(encoding='utf-8-sig') as f:
+        for row in list(csv.reader(f))[1:]:
+            assert row[2]==catalog[row[0]][3]
+            segments[row[0]].append(row[3:])
     with (review/'candidates.csv').open(encoding='utf-8-sig') as f:
         data=csv.reader(f)
         next(data)
@@ -96,6 +146,7 @@ def build(source,review,parsed,output,ledger):
         code=x['code']
         assert code not in rows and catalog[code][3]==x['receipt']==file.stem
         rows[code]=x['candidates']
+        segments[code]=x['business_review']
     index={}
     counts=defaultdict(Counter)
     with ledger.open('w',encoding='utf-8-sig') as stream:
@@ -121,6 +172,13 @@ def build(source,review,parsed,output,ledger):
                 counts[group]['자동 연결 후보']+=1
     # Each entry contains a controlled label and evidence coordinates only.
     output.write_text('const FinoteBusinessEvidence={\n'+',\n'.join(json.dumps(k)+':'+json.dumps(v,ensure_ascii=False) for k,v in sorted(index.items()))+'\n};\n')
+    parts={}
+    for code,lines in sorted(segments.items()):
+        detail=breakdown(lines)
+        if detail:
+            parts[code]=[catalog[code][3],*detail]
+    with output.open('a') as js:
+        js.write('const FinoteBusinessParts={\n'+',\n'.join(json.dumps(k)+':'+json.dumps(v,ensure_ascii=False) for k,v in parts.items())+'\n};\n')
     print(json.dumps(counts,ensure_ascii=False))
 if __name__=='__main__':
     p=argparse.ArgumentParser()

@@ -12,3 +12,15 @@
 .biz .caption{color:#526079;font-size:.875rem}
 .biz .btn:focus-visible{outline:3px solid #215af2;outline-offset:2px}
 @media(max-width:480px){.biz-options{grid-template-columns:1fr 1fr}.biz-metrics{grid-template-columns:1fr 1fr}.biz-metrics>div:last-child:nth-child(3){grid-column:1/-1}}
+
+.biz-method{display:flex;flex-wrap:wrap;gap:6px}
+.biz .written-result{font-variant-numeric:tabular-nums}
+@media(max-width:480px){
+ .biz{margin-top:10px;line-height:1.48}
+ .biz-metrics{gap:5px;margin:10px 0}
+ .biz-metrics>div{padding:8px 10px}
+ .biz-metrics>div:last-child:nth-child(3){display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center}
+ .biz p{margin:8px 0}
+ .biz-track{margin-top:15px}
+ .biz h2{margin:10px 0}
+}

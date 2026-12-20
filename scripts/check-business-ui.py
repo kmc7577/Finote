@@ -34,6 +34,9 @@ def run(browser,code,folder):
             assert page.evaluate('state.business[active().id].answers[Object.keys(state.business[active().id].answers)[0]]')==1
         while options().count():step(2)
     check()
+    if code=='005930':
+        step(0)
+        page.locator('[data-op=move]').first.tap()
     go()
     item=page.locator('#business-report')
     raw=check()
@@ -58,6 +61,10 @@ def run(browser,code,folder):
     compact=lambda s:re.sub(r'\s+','',s)
     assert compact(title) in compact(txt),(code,txt[:130])
     assert '원문' in txt
+    if '조화평균' in raw:
+        assert '조화평균' in compact(txt)
+        assert '12개월' in compact(txt)
+    if '조금 늘어요' in raw:assert '조금늘어요' in compact(txt)
     if page.locator('[data-op=move]').count():
         page.locator('[data-op=move]').first.tap()
         step(5)
@@ -65,6 +72,17 @@ def run(browser,code,folder):
         assert '답하지 않음' in check()
         page.locator('[data-op=move]').first.tap()
         go()
+        assert page.locator('.written-result').inner_text()==title
+    if code=='005930':
+        page.locator('[data-op=move]').last.tap()
+        page.locator('[data-op=method]').last.tap()
+        step(3)
+        assert '간단분석 · PER' in check()
+        assert '업종 배수 × 1.1' in check()
+        assert page.evaluate('state.business.ss.answers.V2===undefined')
+        page.locator('[data-op=move]').last.tap()
+        page.locator('[data-op=method]').first.tap()
+        step(2)
         assert page.locator('.written-result').inner_text()==title
     page.locator('header [data-value="5"]').tap()
     page.locator('[data-action=open-visual-report]').first.tap()

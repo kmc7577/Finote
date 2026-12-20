@@ -35,8 +35,8 @@ const FinoteBookValue=(()=>{
   const month=ref.periodLabel||period||ref.period.slice(0,4)+'년 '+Number(ref.period.slice(4))+'월';
   return {value:ref.multiple, label:ref.market+' '+ref.sector+' · '+month, month, url:ref.url, kind};
  }
- const band=(base=1)=>[.8,1,1.2].map(factor=>({factor,multiple:base*factor}));
- const adjustLabel=f=>f===1?'그대로':f<1?'20% 낮게':'20% 높게';
+ const band=(base=1)=>[.8,.9,1,1.1,1.2].map(factor=>({factor,multiple:base*factor}));
+ const adjustLabel=f=>f===1?'그대로':Math.round(Math.abs(f-1)*100)+'% '+(f<1?'낮게':'높게');
  const adjustText=(f,b)=>b?(f===1?'KOSIS 업종 지수 기준':('KOSIS 업종 지수 대비 '+adjustLabel(f))):
   (f===1?'1배 계산 예시(업종 배수 아님)':('1배 계산 예시보다 '+adjustLabel(f)));
  const multiplierText=n=>num(n,6);
@@ -86,7 +86,7 @@ const FinoteBookValue=(()=>{
    b.addEventListener('click',()=>{const remain=FinoteViewportPosition.capture(b);multiple=m;factor=f;mOrigin=adjustText(f,benchmark);show();saveDraft();remain(b);});
    row.append(b);
   }
-  if(benchmark)chooser.append(row,el('p',benchmark?'보정하지 않으면 출처에 있는 업종 지수 배수를 써요. ±20%는 Finote가 제안하는 시나리오예요.':'±20%는 1배 예시의 보정 폭이에요. 과거 자료나 적정 범위가 아니에요.','valuation-caption'));
+  if(benchmark)chooser.append(row,el('p',benchmark?'보정하지 않으면 출처에 있는 업종 지수 배수를 써요. ±10%와 ±20%는 Finote가 제안하는 시나리오예요.':'±10%와 ±20%는 1배 예시의 보정 폭이에요. 과거 자료나 적정 범위가 아니에요.','valuation-caption'));
   const number=(label,placeholder,step='any')=>{
    const wrap=el('label',label,'field'),input=el('input');input.type='number';input.step=step;input.inputMode='decimal';input.placeholder=placeholder;
    wrap.append(input);return {wrap,input};
@@ -190,7 +190,7 @@ const FinoteBookValue=(()=>{
    if(validShares(saved.manualShares)&&real(saved.manualEquity)){manualEquity=saved.manualEquity;manualShares=saved.manualShares;manualBreakdown=[manualEquity,manualShares];}
    if(real(saved.manualBps)){bps=saved.manualBps;type='manual';}
    if(saved.factor===null&&real(saved.multiple)&&saved.multiple>0&&saved.multiple<=100){factor=null;multiple=saved.multiple;mOrigin='사용자가 입력한 배수';}
-   else if([.8,1,1.2].includes(saved.factor)&&saved.source===(benchmark?.label??null)){
+   else if([.8,.9,1,1.1,1.2].includes(saved.factor)&&saved.source===(benchmark?.label??null)){
     factor=saved.factor;multiple=base*factor;mOrigin=adjustText(factor,benchmark);
    }
   }

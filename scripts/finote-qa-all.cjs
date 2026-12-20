@@ -212,7 +212,7 @@ const work=()=>{
  check(!FinoteBookValue.result(-100,1.2)&&!FinoteBookValue.result(10,-3),'negative book or multiple held');
  const max=FinoteResearchVisual.plan({company:'검수 회사',headline:'주당 참고값 약 10,000원',sections:[{title:'검수: 전체 자료',rows:new Array(50).fill({text:'충분히 긴 보고서 줄: 광범위한 사업과 가정 및 같은 기준을 표시합니다.',url:'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260318001394'})}]});
  check(FinoteBookValue.sectorBenchmark({kind:'PER',multiple:1},'PBR')===null,'incompatible industry data entered PBR');
- check(FinoteBookValue.band()[1].multiple===1,'no-match fallback should be one explicit example');
+ check(FinoteBookValue.band().map(v=>v.multiple).join(',')==='0.8,0.9,1,1.1,1.2','valuation scale must have five steps');
  report.reportTestPages=max.length;check(max.length>5&&max.flatMap(p=>p.items).filter(i=>i.href).length>=100,'report truncation on repeated sources');
  return report;
 };

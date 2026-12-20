@@ -5,11 +5,11 @@ const FinoteBusiness=(()=>{
  const T=FinoteTemplates;
  const sets={
   repeat:['C-01','C-03','units','C-02'],goods:['C-01','C-02'],car:['A-01','A-03'],
-  parts:['B-01','C-02'],equipment:['B-03','C-02'],medicine:['P-01'],
+  parts:['B-01','contractPrice'],equipment:['shipments','contractPrice'],medicine:['P-01'],
   store:['R-01','R-03','R-02'],game:['G-01','G-02'],freight:['F-01','F-02'],
   line:['U-01','U-02'],chip:['M-01','M-02'],loan:['N-01','N-06'],
-  supply:['shipments','contractPrice'],hotel:['H-01','H-02'],power:['V-01'],ads:['D-02','adSpend'],shop:['E-01','E-02'],
-  services:['volume','fee'],general:['volume','fee'],project:['delivery'],orders:['delivery']
+  concert:['K-01','K-02'],supply:['shipments','contractPrice'],hotel:['H-01','H-02'],power:['V-01'],ads:['D-02','adSpend'],shop:['E-01','E-02'],
+  services:['usage','fee'],general:['volume','fee']
  };
  const extra={
   shipments:['volume','고객사에 납품할 수량','고객사가 제품을 더 만들거나 재고를 줄일 때 주문량이 어떻게 될지 떠올려 보세요.'],
@@ -18,7 +18,7 @@ const FinoteBusiness=(()=>{
   adSpend:['spend','광고주 한 곳이 일 년에 쓰는 광고비','업체당 광고 예산이 어떻게 달라질지 생각해 보세요.'],
   volume:['volume','고객에게 판매한 전체 수량이나 이용 건수','가격은 그대로 두고 주문이나 이용이 얼마나 잦을지 떠올려 보세요.'],
   fee:['price','같은 상품이나 서비스를 한 번 팔 때 받는 돈','할인까지 포함해 같은 조건에서 비교해 보세요.'],
-  delivery:['volume','이미 맡은 일 중 그해에 끝내서 매출로 기록할 작업량','새 주문은 빼고 기존 현장의 진행과 납품 지연 소식을 생각해 보세요.']
+  usage:['volume','고객이 서비스를 이용하는 횟수','새로 이용하는 고객과 단골의 사용 빈도를 함께 생각해 보세요.']
  };
  const record=id=>T[id]||extra[id];
  const directions=[-2,-1,0,1,2,'unknown','skip'];
@@ -29,7 +29,10 @@ const FinoteBusiness=(()=>{
  function design(c,h){
   const code=c.code,ks=sector(c),group=[],notes=[],links=[];
   const receipt=pubCompanies().find(x=>x.code===code)?.dart.rcept;
-  const evidence=FinoteBusinessEvidence[code];
+  const evidence=FinoteBusinessEvidence[code]?.[0]===receipt?FinoteBusinessEvidence[code]:null;
+  const detail=FinoteBusinessParts[code];
+  const relevant=detail&&detail[0]===receipt&&h.scope==='CFS'&&h.kind==='annual'&&h.row[0]===2025&&
+   Math.abs(detail[2]-h.row[1])<=.02?detail[3].filter(x=>x[2]>=.05).sort((a,b)=>b[2]-a[2]):[];
   const add=(name,kind,weight=1)=>group.push({name,kind,weight,ids:sets[kind]});
   const rev=FinoteRevenueComposition.match(c);
   const share=(key)=>rev?.rows.find(x=>x.name===key)?.ratio/100;
@@ -100,7 +103,10 @@ const FinoteBusiness=(()=>{
    hold='이자·수수료 등 실제 수익과 관련 비용을 나눌 자료가 필요해요.';
   }else if(code==='329180'||/^311|^41|^42/.test(ks)||evidence?.[1]==='orders'){
    hold='새 주문이 언제 매출이 될지 알려면 남은 일감과 납품 일정이 필요해요. 새 주문은 참고로만 봐요.';
-  }else if(evidence&&evidence[0]===receipt){
+  }else if(relevant.length){
+   for(const [name,kind,weight] of relevant.slice(0,2))add(name,kind,weight);
+   notes.push('연결 공시 '+detail[1]+'에서 부문 합계와 손익계산서가 일치해요. 표시한 사업만 조정하고 나머지는 그대로 두었어요.');
+  }else if(evidence){
    const [,kind,label,section,table,row]=evidence;
    if(kind==='contract')hold='기술이전 계약별로 지급 조건과 시점이 달라 추가 자료가 필요해요.';
    else add(label,kind);
@@ -109,10 +115,14 @@ const FinoteBusiness=(()=>{
    add('이 회사의 상품·서비스','general');
    notes.push('대표 품목을 확인하지 못해 회사 전체 판매 건수와 한 건당 평균 금액으로 단순화했어요. 제품 구성은 유지해요.');
   }
-  if(rev&&['005930','005380','035420'].includes(code))links.push({text:rev.label,url:rev.url});
+  if(rev&&['005930','005380','035420','000660'].includes(code))links.push({text:rev.label,url:rev.url});
   if(receipt)links.push({text:'2025년 사업보고서 · 제품 및 재무제표',url:FinoteLatest.link(receipt)});
   if(group.length===1&&group[0].weight===1&&code!=='323410')notes.push(group[0].name+' 관련 판단이 전체 매출을 대표한다고 가정해요.');
-  if(group.some(g=>!(g.weight>0))||group.reduce((s,g)=>s+g.weight,0)>1.000001)throw Error('사업 비중 오류 '+code);
+  if(group.some(g=>!(g.weight>0))||group.reduce((s,g)=>s+g.weight,0)>1.000001){
+   group.length=0;notes.length=0;
+   hold='기준 공시와 일치하는 사업별 매출 구성을 다시 확인해야 해요.';
+  }
+  if(group.some(g=>!g.ids))throw Error('등록되지 않은 사업 유형 '+code);
   const questions=group.flatMap((g,i)=>g.ids.map(id=>{
    const [variable,label,hint]=record(id);
    return {id:i+'-'+id,variable,hint,topic:g.name,label};
