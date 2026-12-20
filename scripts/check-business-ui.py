@@ -1,0 +1,77 @@
+"""Run against a locally served dist/ in fresh browser contexts, using synthetic choices."""
+import re,sys,tempfile
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from subprocess import check_output
+CASES=['005930','005380','004370','323410','329180','330590','000040','000050','000220']
+def run(browser,code,folder):
+    errors=[]
+    page=browser.new_page(viewport={'width':390,'height':844},has_touch=True)
+    page.on('pageerror',lambda error:errors.append(str(error)))
+    page.set_default_timeout(15000)
+    page.goto(sys.argv[1])
+    page.locator('header [data-action=search]').tap()
+    page.locator('#query').fill(code)
+    page.locator('#hits .found').first.tap()
+    page.locator('nav [data-value="6"]').tap()
+    assert page.evaluate("active().code")==code
+    main=page.locator('main')
+    def check():
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),code
+        text=main.inner_text()
+        assert not re.search('NaN|undefined|Infinity',text)
+        return text
+    def options():return page.locator('[data-op=choose]')
+    def step(index):
+        check()
+        assert options().count()==7
+        options().nth(index).tap()
+    def go():
+        if options().count():
+            step(3)
+            page.reload()
+            check()
+            assert page.evaluate('state.business[active().id].answers[Object.keys(state.business[active().id].answers)[0]]')==1
+        while options().count():step(2)
+    check()
+    go()
+    item=page.locator('#business-report')
+    raw=check()
+    title=page.locator('.written-result').inner_text()
+    print(code,title,flush=True)
+    page.locator('[data-op=save]').tap()
+    page.reload()
+    assert page.evaluate('webBackup.validate(webBackup.decode(webBackup.encode(state)))')
+    assert page.evaluate('state.visualReports[0].model.headline')==title
+    for width,height in [(320,640),(844,390),(768,1024)]:
+        page.set_viewport_size({'width':width,'height':height})
+        check()
+    page.evaluate("document.documentElement.style.fontSize='200%'")
+    check()
+    page.evaluate("document.documentElement.style.fontSize=''")
+    with page.expect_download() as download:
+        page.locator('.finote-pdf').tap()
+    pdf=folder/(code+'.pdf')
+    download.value.save_as(pdf)
+    assert pdf.read_bytes().startswith(b'%PDF')
+    txt=check_output(['pdftotext',str(pdf),'-']).decode()
+    compact=lambda s:re.sub(r'\s+','',s)
+    assert compact(title) in compact(txt),(code,txt[:130])
+    assert '원문' in txt
+    if page.locator('[data-op=move]').count():
+        page.locator('[data-op=move]').first.tap()
+        step(5)
+        while options().count():step(2)
+        assert '답하지 않음' in check()
+        page.locator('[data-op=move]').first.tap()
+        go()
+        assert page.locator('.written-result').inner_text()==title
+    page.locator('header [data-value="5"]').tap()
+    page.locator('[data-action=open-visual-report]').first.tap()
+    assert page.locator('#saved-image-report .written-result').inner_text()==title
+    assert not errors,errors
+    page.close()
+with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
+    browser=pw.chromium.launch(executable_path=sys.argv[2] if len(sys.argv)>2 else None)
+    for code in CASES:run(browser,code,Path(tmp))
+    browser.close()

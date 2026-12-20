@@ -303,6 +303,7 @@ function notes(c){
 }
 
 
+let legacyAnalysis=false;
 function render(){
  observer.disconnect();const c=active();
  $('nav').innerHTML=[[0,'기업분석','저장된 공시와 실적'],[6,'간단분석','가정부터 리포트까지']].map(([i,title,sub])=>{
@@ -310,10 +311,12 @@ function render(){
   return '<button data-action="page" data-value="'+i+'"'+(selected?' aria-current="page"':'')+'><strong>'+title+'</strong><small>'+sub+'</small></button>';
  }).join('');
  document.title=`${c.name} · ${tabs[page]} | Finote`;
- main.innerHTML=[analysis,compare,valuation,notes,reportPage,previewHome,c.id==='ss'?samsungFlow.view:questionView.view,questionView.view][page](c);
+ const business=page===6&&!legacyAnalysis&&!c.demo&&!c.custom&&!c.quick&&/^\d{6}$/.test(c.code);
+ main.innerHTML=business?FinoteBusinessView.view(c):[analysis,compare,valuation,notes,reportPage,previewHome,c.id==='ss'?samsungFlow.view:questionView.view,questionView.view][page](c);
  if([2,4].includes(page))main.insertAdjacentHTML('afterbegin',modeLinks(c));
  if(page===5)document.title='Finote · 최근 기록';
  if(!$('h1',main))main.insertAdjacentHTML('afterbegin',`<h1 class="sr">${esc(c.name)} ${tabs[page]}</h1>`);
+ if(business)FinoteBusinessView.paint(c);
  paintInlineResearch();
  scrollRegions();
  if(page===0){chart();observer.observe($('#chart'))}
@@ -331,6 +334,7 @@ function scrollRegions(){
 let scrollTick=0;
 addEventListener('resize',()=>{cancelAnimationFrame(scrollTick);scrollTick=requestAnimationFrame(scrollRegions)});
 function navigate(p,id,keepArchive=false){
+ if(p===6)legacyAnalysis=keepArchive;
  if((p===0||p===6)&&!keepArchive)id=canonicalIssuer(id||state.current);
  if(id&&/^d\d{6}$/.test(id)&&!get(id)){
   page=5;dlg.close();render();
@@ -481,6 +485,7 @@ document.addEventListener('click',async e=>{
  const el=e.target.closest('[data-action]');if(!el)return;
  const {action,id,value}=el.dataset,c=get(id)||active();
  switch(action){
+ case 'business':FinoteBusinessView.action(c,el);break;
  case 'home':navigate(0);break;
  case 'guides':navigate(6,id,el.dataset.archive==='yes');break;
  case 'guidedvalue':openGuidedValue(c);break;

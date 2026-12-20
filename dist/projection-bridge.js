@@ -138,6 +138,14 @@ const FinoteProjection=(()=>{
   out.config.payoutDefault=observedPayout===null?null:observedPayout*100;
   out.config.payoutCash=fixedDividend;out.config.cashBasis=cashBasis;out.config.dividendRecord=observedDividend!==null||is(actual.knownCommonDps);out.payout=payout;
   const at=t=>{
+   // A directional answer describes the target year once, not a compound annual rate.
+   if(x.targetOnly){
+    const last=t>=months-12;
+    const net=last?out.ni:actual.net;
+    const parent=last?out.parentNI:is(actual.parentNI)?actual.parentNI:is(net)&&ratio!==null?net*ratio:null;
+    return {sales:last?forecastSales:actual.sales,op:last?predictedOp:actual.op,net,parent,
+     common:is(parent)&&ordinary!==null?parent*ordinary:null};
+   }
    if(growth===null)return null;
    const scale=(1+growth)**(t/12),s=plus(x.segmentBase)&&x.segmentBase<actual.sales?actual.sales-x.segmentBase+x.segmentBase*scale:actual.sales*scale,
     o=is(predictedOp)?s*predictedOp/forecastSales:null;
