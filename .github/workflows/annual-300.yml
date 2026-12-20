@@ -27,7 +27,11 @@ jobs:
       - name: Fetch additional annual filings
         env:
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
-        run: python3 collect.py --codes '000990,001680,002350,003230,003670,005180,006800,009150,011780,012330,014680,023530,041510,047040,051900,069960,128940,185750,192820,251270,253450,272450,293490,375500' --max-requests 30 --workers 2
+        run: |
+          codes=$(cut -d' ' -f$((23*B+1))-$((23*B+23)) ../.github/extra.txt | tr ' ' ',')
+          test -n "$codes"
+          sleep $((B * 2))
+          python3 collect.py --codes "$codes" --max-requests 35 --workers 2
       - if: always()
         run: |
           mkdir export
