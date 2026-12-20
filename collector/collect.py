@@ -18,6 +18,7 @@ from urllib import error, parse, request
 
 import bulk
 import business
+import sales_tables
 from bulk import Bad, Stop, atomic
 from finote_classify import classify
 
@@ -124,6 +125,7 @@ class Sections(HTMLParser):
         self.order = []
         self.current = "개요"
         self.tables = []
+        self.table_context = []
         self.table = None
         self.cell = None
         self.row = None
@@ -135,6 +137,7 @@ class Sections(HTMLParser):
         if not self.active:
             return
         if t == "table":
+            self.before = compact("".join(self.parts.get(self.current, [])[-5:]))[-120:]
             self.table = []
             self.covered = {}
         if self.table is not None:
@@ -197,6 +200,7 @@ class Sections(HTMLParser):
         if t == "table" and self.table is not None:
             if self.active and self.table and self.current in ("제품", "매출", "개요"):
                 self.tables.append((self.current, self.table))
+                self.table_context.append(self.before)
             self.table = None
 
 
@@ -227,7 +231,7 @@ def table_signals(tables, industry):
                     yield [value, topic, index, number, column]
 
 
-def extract(xml, industry="", order=None, signals=None):
+def extract(xml, industry="", order=None, signals=None, sales=None, statements=()):
     p = Sections()
     p.feed(re.sub(r"<(?=[A-Z][a-z])", "&lt;", xml))
     p.close()
@@ -342,6 +346,23 @@ def extract(xml, industry="", order=None, signals=None):
                 for j in cols:
                     add(row[j], n, header[j])
             break
+    if not found:
+        for i, j, k, column in sales_tables.fallback_cells(p.tables, industry):
+            topic, table = p.tables[i]
+            idx = i + 1
+            add(table[j][k], j + 1, column)
+    if sales is not None and not industry.startswith(("64", "65", "66", "681")):
+        period = business.cover_period(xml)
+        if period:
+            year, term = period
+            for idx, (topic, table) in enumerate(p.tables, 1):
+                if topic != "제품":
+                    continue
+                group = sales_tables.sales_table(
+                    table, p.table_context[idx - 1], year, term, statements
+                )
+                if group:
+                    sales.append([[year, "II 제품", f"대상표 {idx}", *r] for r in group])
     return parts, found
 
 
@@ -408,8 +429,12 @@ def parse_annual(job):
     raw = job.src.read_bytes()
     xml = read_zip(raw, r)
     signals = []
-    parts, found = extract(xml, k, order, signals)
-    metrics = business.extract_business(xml, k, name)
+    statements = []
+    metrics = business.extract_business(xml, k, name, statements)
+    sales = [] if not any(r[5] != "" for r in metrics) else None
+    parts, found = extract(xml, k, order, signals, sales, statements)
+    if sales and len(sales) == 1:
+        metrics.extend(sales[0])
     digest = hashlib.sha256(raw).hexdigest()
     items = []
     for item, meta in found.items():
@@ -426,9 +451,10 @@ def parse_annual(job):
             candidates=items,
             signals=signals,
             business_review=metrics,
+            statements=statements,
         ),
     )
-    return ("review" if items else "no_candidates"), [" / ".join(parts), items, signals, metrics]
+    return ("review" if items else "no_candidates"), [" / ".join(parts), items, signals, metrics, statements]
 
 
 COLUMNS = [
@@ -502,7 +528,7 @@ def run(a):
             "annual",
             parse_annual,
             None if a.offline else download,
-            ("collect.py", "finote_classify.py", "business.py", "segment_tables.py"),
+            ("collect.py", "finote_classify.py", "business.py", "segment_tables.py", "sales_tables.py"),
         )
         failed = count = 0
         with (
@@ -510,6 +536,7 @@ def run(a):
             csv_output(out / "candidates.csv") as candidate,
             csv_output(out / "signals.csv") as signal,
             csv_output(out / "business.csv") as metric,
+            csv_output(out / "statements.csv") as statement,
         ):
             signal(
                 [
@@ -539,12 +566,16 @@ def run(a):
                 ]
             )
             metric(["종목코드", "기업명", "접수번호", *business.COLUMNS, "원문"])
+            statement(["종목코드", "기업명", "접수번호", "결산연도", "범위", "기수", "표제",
+                       "위치", "계정", "당기 금액", "단위", "원문"])
             candidate(COLUMNS)
             for job, state, source, data in results:
                 c, name, industry, r = job.meta
-                topics, items, signals, metrics = data or ("", [], [], [])
+                topics, items, signals, metrics, statements = data or ("", [], [], [], [])
                 failed += data is None
                 url = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=" + r
+                for entry in statements:
+                    statement([c, name, r, *entry, url])
                 for entry in metrics:
                     metric([c, name, r, *entry, url])
                 for entry in signals:
