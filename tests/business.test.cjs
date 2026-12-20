@@ -87,10 +87,76 @@ test('cosmetics customer is a brand in contract production and a buyer in retail
  assert.equal(retail.plan.group[0].kind,'repeat');
  assert.equal(factory.plan.group[0].kind,'supply');
  assert.ok(!factory.plan.questions.some(q=>q.id.endsWith('C-01')));
- assert.ok(factory.plan.questions.some(q=>q.id.endsWith('shipments')));
+ assert.equal(factory.plan.group[0].pattern,'brand');
+ assert.ok(factory.plan.questions.some(q=>q.id.endsWith('B-07')));
 });
 test('airline overview supplies an everyday ticket decision, no invented product cell',()=>{
  const ctx=get('091810');
- assert.equal(ctx.plan.questions[0].id,'0-L-01');
+ assert.equal(ctx.plan.questions[0].id,'0-L-03');
  assert.ok(ctx.plan.notes.some(n=>n.includes('개요 첫 부분')));
+});
+
+test('the common catalog uses one independent set per model and preserves the former path',()=>{
+ const expected={
+  brand:['192820','161890'],supply:['001440','093380'],parts:['012330'],equipment:['140860'],
+  input:['101490'],freight:['000120'],store:['004170'],air:['272450'],game:['036570'],
+  course:['133750'],service:['347740'],ads:['010470'],pharmacy:['000100']
+ };
+ const used=new Set();
+ for(const [key,[title,ids,formula,reason]] of Object.entries(B.patterns)){
+  assert.ok(title&&reason&&formula.split(' × ').length===ids.length,key);
+  assert.equal(new Set(ids.map(id=>B.record(id)[0])).size,ids.length);
+  for(const id of ids){
+   const [,label,hint,hold]=B.record(id);
+   assert.ok(label&&hint&&!hold&&!/2025|증가할까요|늘어날까요/.test(label),id);
+   used.add(id);
+  }
+  for(const code of expected[key]||[]){
+   const p=get(code);
+   assert.equal(p.plan.group[0].pattern,key);
+   const old=B.prepare(firms.get(code),true),a=B.compute(old,{}),b=B.compute(p,{});
+   close(a.sales,b.sales);
+   if(a.value!==null)close(a.value,b.value);
+   const changed=Object.fromEntries(ids.map((id,i)=>['0-'+id,[1,-1,2,-2][i]]));
+   const calc=B.compute(p,changed);
+   const ratio=ids.length===4 ? .987525 : 1.09725;
+   close(calc.sales,b.sales+b.steps[0].amount*(ratio-1));
+   close(calc.op,calc.sales*b.op/b.sales);
+   assert.ok(JSON.stringify(V.report(p,changed)).includes(formula));
+  }
+ }
+ for(const id of Object.keys(B.drivers))assert.ok(used.has(id),id);
+});
+test('retired aggregate is not applied twice, a pre-expansion draft retains its original question',()=>{
+ const c=firms.get('192820'),expanded=get(c.code),old=B.prepare(c,true);
+ assert.equal(old.plan.questions[0].id,'0-shipments');
+ const before=B.compute(old,{}),answers={'0-shipments':2};
+ close(B.compute(old,answers).sales,before.sales+.10*before.steps[0].amount);
+ close(B.compute(expanded,answers).sales,before.sales);
+ const state=vm.runInContext('state',context);
+ state.business[c.id]={at:0,answers};
+ assert.ok(V.view(c).includes('고객사에 납품할 수량'));
+ state.business[c.id]={at:0,answers:{},revision:2};
+ assert.ok(V.view(c).includes('생산을 맡기는 브랜드 수'));
+ delete state.business[c.id];
+});
+test('more frequent smaller orders, a narrower business and value-only toggles',()=>{
+ const p=get('000120'),old=B.compute(p,{});
+ const x=B.compute(p,{'0-F-04':2,'0-F-05':-1,'V1':1});
+ close(x.sales,old.sales+37457.35628*.045);
+ close(x.value,x.x.eps*p.refs.PER.multiple*1.1);
+ const neutral=B.compute(p,{'0-F-04':'unknown','0-F-05':'skip','V1':'skip'});
+ close(neutral.value,old.value);
+ const loss=get('272450'),more=B.compute(loss,{'0-L-03':1});
+ assert.ok(more.op<B.compute(loss,{}).op&&more.value<B.compute(loss,{}).value);
+ assert.ok(V.view(firms.get('272450')).includes('손실도 커져요'));
+ assert.ok(JSON.stringify(V.report(loss,{'0-L-03':1})).includes('손실도 커져요'));
+ assert.ok(!V.view(firms.get('192820')).includes('손실도 커져요'));
+});
+test('a multi-business route stays compact and avoids both baskets and their components',()=>{
+ for(const code of ['005930','035420','004370','259960','011200']){
+  const plan=get(code).plan;
+  assert.ok(plan.group.length>1&&plan.questions.length<=10);
+  assert.ok(plan.group.every(g=>!g.pattern));
+ }
 });

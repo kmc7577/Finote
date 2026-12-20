@@ -13,6 +13,8 @@ const FinoteBusiness=(()=>{
  };
  // These are simplifying sales models, never additional claims about a filing.
  const profiles={
+  course:['수강생','강좌 하나','신청 강좌 수','수강료'],
+  seat:['회사 고객','계정 하나','월평균 유료 계정 수','월 요금'],
   air:['탑승객','표 한 장','판매한 항공권 수','같은 노선과 좌석의 요금'],
   repeat:['소비자','제품 한 개','구매 횟수와 한 번에 사는 개수','할인 후 가격'],
   goods:['구매자','제품 한 개','한 사람이 사는 양 유지','할인 후 가격'],
@@ -44,16 +46,47 @@ const FinoteBusiness=(()=>{
   fee:['price','같은 상품이나 서비스를 한 번 팔 때 받는 돈','할인까지 포함해 같은 조건에서 비교해 보세요.'],
   usage:['volume','고객이 서비스를 이용하는 횟수','새로 이용하는 고객과 단골의 사용 빈도를 함께 생각해 보세요.']
  };
- const record=id=>T[id]||extra[id];
+ const record=id=>T[id]||extra[id]||FinoteDrivers[id];
+ // Only one path is active per business. A second independent business
+ // already supplies separate judgments, so leave its shorter path in place.
+ function patternFor(g){
+  const {kind,name}=g;
+  if(kind==='medicine')return /약국 제품/.test(name)?'pharmacy':null;
+  if(kind==='services'){
+   if(/시험 서비스|분석 서비스/.test(name))return 'service';
+   return null;
+  }
+  if(kind==='supply'||kind==='goods'){
+   if(/^(화장품|의류|식품|생활용품|화장품 등|과자|우유 등 유제품|식품·음료|음료·주류)$/.test(name)&&kind==='supply')return 'brand';
+   if(/생산·검사 장비|측정 장비|반도체장비|의료기기|생산 장비/.test(name))return 'equipment';
+   if(/^(전자 부품|자동차 부품|반도체|기계 부품)$/.test(name))return 'parts';
+   if(/소재|필름|포장재|원료|철강|알루미늄|석유화학|섬유제품|금속 재료/.test(name))return 'input';
+   if(/건축 자재/.test(name))return 'supply';
+   if(kind==='goods'&&!/전기 제품|고무·플라스틱/.test(name))return null;
+   return 'supply';
+  }
+  return Object.hasOwn(FinotePatterns,kind)?kind:null;
+ }
+ function expand(group){
+  if(group.length!==1)return;
+  const g=group[0],key=patternFor(g);
+  if(!key)return;
+  const [label,ids,formula,assumption]=FinotePatterns[key];
+  const variables=ids.map(id=>record(id)[0]);
+  if(new Set(variables).size!==ids.length||ids.some(id=>record(id)[3]))throw Error('중복 또는 보류 문항 '+key);
+  Object.assign(g,{ids,pattern:key,formula,assumption,modelLabel:label});
+ }
+
  const directions=[-2,-1,0,1,2,'unknown','skip'];
  const valueNames=['훨씬 약해요','조금 약해요','비슷해요','조금 강해요','훨씬 강해요','잘 모르겠어요','건너뛰기'];
  const names=['많이 줄어요','조금 줄어요','유지해요','조금 늘어요','많이 늘어요','잘 모르겠어요','건너뛰기'];
  const finite=Number.isFinite;
  const sector=c=>c.ksic||pubCompanies().find(x=>x.code===c.code)?.ksic||'';
- function design(c,h){
+ function design(c,h,classic){
   const code=c.code,ks=sector(c),group=[],notes=[],links=[];
   const receipt=pubCompanies().find(x=>x.code===code)?.dart.rcept;
   const evidence=FinoteBusinessEvidence[code]?.[0]===receipt?FinoteBusinessEvidence[code]:null;
+  const signal=!classic&&FinoteBusinessSignals[code]?.[0]===receipt?FinoteBusinessSignals[code]:null;
   const detail=FinoteBusinessParts[code];
   const relevant=detail&&detail[0]===receipt&&h.scope==='CFS'&&h.kind==='annual'&&h.row[0]===2025&&
    Math.abs(detail[2]-h.row[1])<=.02?detail[3].filter(x=>x[2]>=.05).sort((a,b)=>b[2]-a[2]):[];
@@ -133,6 +166,10 @@ const FinoteBusiness=(()=>{
   }else if(relevant.length){
    for(const [name,kind,weight] of relevant.slice(0,2))add(name,kind,weight);
    notes.push('연결 공시 '+detail[1]+'에서 부문 합계와 손익계산서가 일치해요. 표시한 사업만 조정하고 나머지는 그대로 두었어요.');
+  }else if(signal){
+   const [,kind,name]=signal;
+   add(name,kind);
+   notes.push(kind==='seat'?'사업 개요에서 계정별 월 과금을 확인했어요.':'사업보고서 II장 개요와 제품·매출 표에 같은 제품군이 있어 대표로 가정했어요.');
   }else if(evidence){
    const [,kind,label,section,table,row]=evidence;
    if(kind==='contract')hold='기술이전 계약별로 지급 조건과 시점이 달라 추가 자료가 필요해요.';
@@ -152,6 +189,7 @@ const FinoteBusiness=(()=>{
    group.length=0;notes.length=0;
    hold='기준 공시와 일치하는 사업별 매출 구성을 다시 확인해야 해요.';
   }
+  if(!classic)expand(group);
   if(group.some(g=>!g.ids))throw Error('등록되지 않은 사업 유형 '+code);
   const questions=group.flatMap((g,i)=>g.ids.map(id=>{
    const [variable,label,hint]=record(id);
@@ -159,9 +197,9 @@ const FinoteBusiness=(()=>{
   }));
   return {group,questions,notes,links,hold};
  }
- function prepare(c){
+ function prepare(c,classic=false){
   const d=FinoteQuestions.empty(c),h=d.horizon;
-  const plan=design(c,h);
+  const plan=design(c,h,classic);
   let p;
   if(c.id==='ss'){
    const b=SamsungSimple.baseline(c,FinoteLatestData.companies.ss);
@@ -229,5 +267,5 @@ const FinoteBusiness=(()=>{
   const value=ref&&metrics[method]>0?FinoteValuationMath.calculate(method.toLowerCase(),{eps:x.eps,bps:metrics.PBR,multiple}).value??null:null;
   return {x,steps,sales,op:operating,priceChange,margin,fixedCostGain,metrics,ref,scale,multiple,value,scenario};
  }
- return {prepare,select,compute,directions,names,valueNames,sets};
+ return {prepare,select,compute,directions,names,valueNames,sets,record,patternFor,patterns:FinotePatterns,drivers:FinoteDrivers};
 })();

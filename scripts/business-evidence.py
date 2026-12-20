@@ -258,6 +258,47 @@ def verify_files(catalog, sample, review, cache, recheck, original):
         size+=f.stat().st_size
     print('verified',len(catalog),'ZIP bytes',size)
 
+def sale_model(ksic,summary,items):
+    # Supplement a missing product only when both the sector and a selling
+    # activity agree. Do not infer multi-year revenue from orders.
+    text=summary[:600]
+    if not text or re.search('지주회사|다각화|부동산임대|각사업의주요제품|[2-9]개의?사업부문|업계의현황|수주잔고|진행률|기술이전|방산|조선소|플랜트건설',text):
+        return None
+    if not re.search('당사|회사는|주요제품|주요사업|주력사업|전문기업',text):return None
+    if not re.search('제조|생산|판매|공급|납품|제공|영위|서비스|운영',text):return None
+    if ksic.startswith(('58','62','63')) and re.search('계정당|사용자당|인당월|인당과금|계정별과금',text) and re.search('월정액|월요금|월구독|월과금|매월',text):
+        return 'seat','업무용 프로그램'
+    products=' '.join(re.sub(r'\s+','',r[2]) for r in items if r[4] in ('제품','매출'))[:180]
+    if not products or re.search('부동산|의류판매|건강기능식품|주식회사|지분법|수주잔고',products):return None
+    matches=set()
+    for prefixes,pattern,kind,label in [
+        (('26','27','29'),'반도체.{0,12}(검사|테스트|제조|공정|생산).{0,6}(장비|설비)|반도체장비|증착장비','equipment','반도체·화면 생산 장비'),
+        (('26','27','29'),'반도체부품|반도체소자|반도체칩|집적회로|실리콘부품|테스트소켓|프로브카드','parts','반도체 관련 부품'),
+        (('26','27','28'),'인쇄회로|PCB|MLCC|커넥터|콘덴서|회로기판|전자부품|센서|카메라모듈|LED모듈','parts','전자 부품'),
+        (('26','27','28'),'네트워크장비|통신장비|무선통신기기|중계기|안테나','supply','통신 장비'),
+        (('26','27'),'CCTV|영상감시|영상보안|보안카메라','supply','영상 보안 장비'),
+        (('26','28','30','25','22','29'),'자동차부품|차량용부품|자동차용부품|차체부품|자동차전장|제동장치|조향장치|자동차시트|자동차내장','parts','자동차 부품'),
+        (('20','22','24','28'),'음극재|양극재|이차전지소재|전해액|분리막|배터리소재','supply','배터리 소재'),
+        (('20','22'),'합성수지|합성고무|석유화학|폴리우레탄|폴리프로필렌|폴리에틸렌|플라스틱원료|화학소재','supply','화학 소재'),
+        (('20','22','17'),'포장재|포장용기|골판지|연포장|골판지원지|종이상자','supply','포장재'),
+        (('23','24','25'),'철강제품|냉연|스테인리스|스테인레스|열연|특수강|철판|강판|철근|강관|알루미늄|비철금속','supply','금속 소재'),
+        (('23','24'),'시멘트|레미콘|건축자재|건축용유리','supply','건축 자재'),
+        (('28',),'케이블|전력선|전선|전력기기|변압기|차단기','supply','전력 관련 제품'),
+        (('21','27','46'),'의료기기|임플란트|진단키트|의료기구|체외진단|의료소모품','supply','의료 제품'),
+        (('21',),'전문의약품|일반의약품|의약품제조|의약품판매|완제의약품|치료제','medicine','의약품'),
+        (('10','11'),'음료|유제품|유가공품|우유|면류|과자|라면|냉동식품|제과|가공식품|육가공','repeat','식품·음료'),
+        (('20','46','47'),'화장품|스킨케어|기초화장|색조화장','repeat','화장품'),
+        (('14','46','47'),'의류|의복|패션의류|캐주얼|아웃도어','repeat','의류'),
+        (('47',),'편의점|백화점|대형마트|할인점','store','매장 판매'),
+        (('58',),'모바일게임|온라인게임|PC게임|게임서비스|게임개발','game','게임'),
+        (('49','50','52'),'화물운송|화물자동차|택배|컨테이너운송','freight','화물 운송'),
+        (('85','58'),'수강료|강좌|강의','course','유료 강좌'),
+        (('59','90'),'공연티켓|공연매출|콘서트','concert','유료 공연')
+    ]:
+        if ksic.startswith(prefixes) and re.search(pattern,products,re.I) and re.search(pattern,text,re.I):
+            matches.add((model_kind(kind,text),label))
+    return matches.pop() if len(matches)==1 else None
+
 def build(source,review,parsed,output,ledger,cache=None,recheck=None,original=None):
     catalog={x[0]:x for x in map(json.loads,source.read_text().splitlines())}
     assert len(catalog)==2446
@@ -287,9 +328,11 @@ def build(source,review,parsed,output,ledger,cache=None,recheck=None,original=No
     if not (cache and original and recheck):raise ValueError('all source directories required')
     verify_files(catalog,sample,review,cache,recheck,original)
     intros={}
+    context={}
     for code,(_,_,_,receipt,*_) in catalog.items():
         payload=json.loads(((recheck if code in sample else parsed)/(receipt+'.json')).read_text())
-        intros[code]=re.sub(r'\s+','',payload['sections'].get('개요',''))[:360]
+        context[code]=re.sub(r'\s+','',payload['sections'].get('개요',''))[:600]
+        intros[code]=context[code][:360]
     index={}
     counts=defaultdict(Counter)
     with ledger.open('w',encoding='utf-8-sig') as stream:
@@ -348,6 +391,14 @@ def build(source,review,parsed,output,ledger,cache=None,recheck=None,original=No
             parts[code]=[catalog[code][3],*detail]
     with output.open('a') as js:
         js.write('const FinoteBusinessParts={\n'+',\n'.join(json.dumps(k)+':'+json.dumps(v,ensure_ascii=False) for k,v in parts.items())+'\n};\n')
+    signals={}
+    for code,(_,_,ksic,receipt,*_) in catalog.items():
+        if code in parts or any(x[3].startswith('연결') and x[7] for x in segments[code]):continue
+        pair=sale_model(ksic,context[code],rows[code])
+        if pair and (code not in index or (pair[0]=='seat' and index[code][1]=='services')):
+            signals[code]=[receipt,*pair]
+    with output.open('a') as js:
+        js.write('const FinoteBusinessSignals={\n'+',\n'.join(json.dumps(k)+':'+json.dumps(v,ensure_ascii=False) for k,v in sorted(signals.items()))+'\n};\n')
     print(json.dumps(counts,ensure_ascii=False))
 if __name__=='__main__':
     p=argparse.ArgumentParser()

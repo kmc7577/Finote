@@ -3,7 +3,9 @@ import re,sys,tempfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from subprocess import check_output
-CASES=['005930','005380','004370','323410','329180','330590','000040','000050','000220','035420','000020','093380','091810','192820','090430']
+CASES=['005930','005380','004370','323410','329180','330590','000040','000050','000220','035420','000020','093380','091810','192820','090430',
+       '000120','004170','012330','036570','101490','140860','161890','272450',
+       '010470','133750','347740','000100']
 def run(browser,code,folder):
     errors=[]
     page=browser.new_page(viewport={'width':390,'height':844},has_touch=True)
@@ -34,6 +36,7 @@ def run(browser,code,folder):
             assert page.evaluate('state.business[active().id].answers[Object.keys(state.business[active().id].answers)[0]]')==1
         while options().count():step(2)
     check()
+    if code in ('000040','272450'):assert '손실도 커져요' in check()
     if code=='005930':
         step(0)
         page.locator('[data-op=move]').first.tap()
@@ -41,6 +44,11 @@ def run(browser,code,folder):
     item=page.locator('#business-report')
     raw=check()
     title=page.locator('.written-result').inner_text()
+    if code in ('192820','161890'):
+        assert '생산을 맡기는 브랜드 수' in raw and '1.05 × 1 × 1 × 1' in raw
+        assert '고객사에 납품할 수량' not in raw
+    if code=='012330':assert '모델 수' in raw and '모델 하나' in raw
+    if code=='000120':assert '배송 횟수' in raw and '운반하는 짐의 양' not in raw
     print(code,title,flush=True)
     page.locator('[data-op=save]').tap()
     page.reload()
@@ -64,6 +72,10 @@ def run(browser,code,folder):
     if '조화평균' in raw:
         assert '조화평균' in compact(txt)
         assert '12개월' in compact(txt)
+    if code in ('000040','272450'):assert '손실도커져요' in compact(txt)
+    if code in ('192820','161890'):
+        assert '생산을맡기는브랜드수' in compact(txt)
+        assert '1.05×1×1×1' in compact(txt)
     if '조금 늘어요' in raw:assert '조금늘어요' in compact(txt)
     if page.locator('[data-op=move]').count():
         page.locator('[data-op=move]').first.tap()

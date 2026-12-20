@@ -8,6 +8,16 @@ def row(name):
     return ['123456','20260310002810',name,'예시','제품',1,2,'품목','','']
 
 class Evidence(unittest.TestCase):
+    def test_sale_model_requires_a_consistent_business(self):
+        match=mod['sale_model']
+        intro='당사는철강제품을생산해판매합니다.'
+        self.assertEqual(match('24',intro,[row('열연 강판')]),('supply','금속 소재'))
+        self.assertIsNone(match('24',intro,[row('경영자문')]))
+        self.assertIsNone(match('24',intro+'수주잔고',[row('열연')]))
+        self.assertIsNone(match('261',intro,[row('열연')]))
+        self.assertEqual(match('58','당사는사용자당월요금으로서비스를제공합니다.',[]),('seat','업무용 프로그램'))
+        self.assertIsNone(match('58','당사는기업용프로그램을판매합니다.',[]))
+
     def test_fuel_cell(self):
         self.assertEqual(mod['classify'](row('건물용 연료전지'),'28')[1][1],'연료전지')
         self.assertNotEqual(mod['classify'](row('EV용 배터리'),'28')[1][1],'연료전지')

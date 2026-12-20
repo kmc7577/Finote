@@ -17,7 +17,7 @@ function context(){
 }
 function audit(){
  const B=FinoteBusiness,V=FinoteBusinessView,seen=new Set(),pairs=new Set(),ledger=[];
- const result={companies:0,methods:{},paths:{},groups:{},questions:0,checks:0,joint:0,alternates:0,holds:0,noSales:0,errors:[],zero:0,below:0,target:0,above:0};
+ const result={companies:0,methods:{},paths:{},groups:{},patterns:{},simultaneous:0,questions:0,checks:0,joint:0,alternates:0,holds:0,noSales:0,errors:[],zero:0,below:0,target:0,above:0};
  const add=(o,k)=>o[k]=(o[k]||0)+1;
  const same=(a,b)=>a===b||Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<Math.max(1e-8,Math.abs(a)*1e-10);
  for(const row of pubCompanies()){
@@ -27,7 +27,7 @@ function audit(){
   const ctx=B.prepare(c),{plan,kind}=ctx,qs=plan.questions;
   const answers=Object.fromEntries(qs.map(q=>[q.id,0]));
   const before=B.compute(ctx,answers);
-  const item={code,name:c.name,method:kind,base:before.value,
+  const item={code,pattern:plan.group[0]?.pattern||null,name:c.name,method:kind,base:before.value,
    receipt:row.dart.rcept,topics:plan.group.map(g=>g.name),candidate:qs.length,models:plan.group.map(g=>g.kind),exposed:[],effects:{},effective:0,reflected:0,hold:plan.hold};
   assert(Object.keys(answers).length===qs.length,'duplicate question');
   assert(same(before.sales,ctx.h.row[1])&&same(before.op,ctx.h.row[2]),'initial amounts');
@@ -42,10 +42,26 @@ function audit(){
   if(!kind)result.holds++;
   if(!plan.group.length)result.noSales++;
   add(result.groups,item.models.join('+')||'hold');
+  if(item.pattern){
+   add(result.patterns,item.pattern);
+   const g=plan.group[0],previous=B.prepare(c,true);
+   const retired=Object.fromEntries(previous.plan.questions.filter(q=>!(q.id in answers)).map(q=>[q.id,2]));
+   const ignored=B.compute(ctx,retired);
+   assert(same(ignored.sales,before.sales)&&same(ignored.value,before.value),'retired total still applied');
+   assert(plan.group.length===1&&new Set(g.ids.map(id=>B.record(id)[0])).size===g.ids.length,'factor collision');
+   const factors=[2,-1,1,-2].slice(0,g.ids.length);
+   const response=Object.fromEntries(g.ids.map((id,i)=>['0-'+id,factors[i]]));
+   const both=B.compute(ctx,response);
+   const ratio=factors.length===4 ? .987525 : 1.09725;
+   assert(same(both.sales,before.sales+before.steps[0].amount*(ratio-1)),'combined drivers');
+   const written=JSON.stringify(V.report(ctx,response));
+   assert(written.includes(g.formula)&&written.includes(g.assumption),'scope or formula missing');
+   result.simultaneous++;
+  }
   for(const [i,q] of qs.entries()){
-   state.business[c.id]={at:i,answers};
+   state.business[c.id]={at:i,answers,revision:2};
    const screen=V.view(c);
-   assert(screen.includes('id="biz-ask"')&&screen.includes(esc(q.hint))&&(screen.match(/data-op="choose"/g)||[]).length===7,'screen '+q.id);
+   assert(screen.includes('id="biz-ask"')&&screen.includes(esc(q.hint))&&screen.includes(esc(q.topic))&&screen.includes(ctx.h.target.slice(0,4))&&(screen.match(/data-op="choose"/g)||[]).length===7,'screen '+q.id);
    item.exposed.push(q.id);
    result.questions++;
    const effects=[];
@@ -133,7 +149,21 @@ function appendix({result,ledger}){
   const reason=gate||(id==='V1'||id==='V2'?'12개월 배수 및 양수 지표':freq[id]?'사업 범위 일치':'연결 근거 추가 검토');
   out.push('|'+[id,label||'복수 사업 구성',reason,freq[id]||0].join('|')+'|');
  }
- out.push('','추가 적용한 입력은 한 번에 사는 개수(units), 기업의 납품량과 납품 가격(shipments, contractPrice), 광고주당 지출(adSpend), 이용 횟수(usage), 전체 판매 건수와 가격(volume, fee)이다. 모두 대상 사업 안에서만 한 번 반영한다.','',
+ const B=vm.runInContext('FinoteBusiness',context());
+ out.push('','### 사업 방식별 공통 질문 조합','',
+  '기업명을 규칙에 넣지 않는다. 먼저 매출을 설명할 사업 방식을 하나 고른다. 한 사업의 총량은 아래 구성 요소와 함께 묻지 않는다. 여러 사업을 나눠 물을 때는 종전의 짧은 질문을 유지한다. V1·V2는 적용할 수 있는 한 가지 방식만 마지막에 더한다.','',
+  '|공통 조합|질문 순서|매출을 바꾸는 항목|적용 기업|5~10개 연결|','|---|---|---|---:|---:|');
+ for(const [k,[title,ids,formula]] of Object.entries(B.patterns)){
+  const rows=ledger.filter(r=>r.pattern===k);
+  out.push('|'+[title,ids.join(' → '),formula,rows.length,rows.filter(r=>r.effective>=5&&r.effective<=10).length].join('|')+'|');
+ }
+ out.push('','### 추가 문항과 판단 단서','',
+  '화면은 기업·사업 이름과 비교 기간을 붙여 어떻게 달라질지 묻는다. 아래 노출은 전체 기본 경로를 자동으로 실행한 횟수다. 0회는 자료 조건이 맞는 경로가 없어 실제 기업 연결을 검증하지 못한 문안이다.','',
+  '|ID|판단 대상|사용자가 볼 단서|노출|','|---|---|---|---:|');
+ for(const [id,[,label,hint]] of Object.entries(B.drivers)){
+  out.push('|'+[id,label,hint,freq[id]||0].join('|')+'|');
+ }
+ out.push('','기존 양식 외에 앞서 추가한 입력은 한 번에 사는 개수(units), 기업의 납품량과 납품 가격(shipments, contractPrice), 광고주당 지출(adSpend), 이용 횟수(usage), 전체 판매 건수와 가격(volume, fee)이다. 모두 대상 사업 안에서만 한 번 반영한다.','',
   '## 부록 2. 기업별 기본 경로 검산','',
   '코드 순으로 전체 '+result.companies+'개사를 포함했다. 0은 계산을 실행했으나 한 주 가치까지 확인한 입력이 없다는 뜻이다. 대표성·이해도는 별도 검토가 필요하다. 아래 수치는 실제 사용자 통과 판정에 쓰지 않는다.','',
   '- 노출은 자동으로 렌더링한 문항 수다. 연결은 다른 답을 고정하고 해당 답 하나만 바꿨을 때 한 주 가치가 달라지고 보고서에 반영되는 문항 수다. 분석 경로의 모든 답을 명시적으로 유지로 선택해 반영 수와 연결 수가 같다.',
