@@ -1,5 +1,6 @@
 """Offline. Read collector v4.6 outputs. Never publish a filing body or a candidate cell."""
 from pathlib import Path
+import zipfile
 import argparse, csv, hashlib, json, re
 from collections import Counter, defaultdict
 
@@ -299,6 +300,213 @@ def sale_model(ksic,summary,items):
             matches.add((model_kind(kind,text),label))
     return matches.pop() if len(matches)==1 else None
 
+def share_count(xml):
+    # Use only the DART total column (all classes) in the dated share table.
+    tables=re.findall(r'<TABLE-GROUP\b[^>]*ACLASS="TOT_STK"[^>]*>(.*?)</TABLE-GROUP>',xml,re.S)
+    if len(tables)!=1:return None
+    body=tables[0]
+    dates=re.findall(r'AUNIT="BASE_DT"\s+AUNITVALUE="(\d{8})"',body)
+    if len(dates)!=1 or not re.search(r'AUNIT="STOCKPERCENT"\s+AUNITVALUE="1"',body):return None
+    counts=[]
+    for col in ('SUM_ISU_STK3','SUM_TRS_STK','SUM_FLT_STK'):
+        cell=re.findall(r'ACODE="'+col+r'"[^>]*>\s*([^<]*?)\s*</TE>',body)
+        if len(cell)!=1:return None
+        if col=='SUM_TRS_STK' and cell[0]=='-':counts.append(0)
+        elif re.fullmatch(r'(?:\d{1,3}(?:,\d{3})+|\d+)',cell[0]):counts.append(int(cell[0].replace(',','')))
+        else:return None
+    issued,treasury,total=counts
+    if issued-treasury!=total or total<=0 or issued>2**53-1:return None
+    d=dates[0]
+    return [d[:4]+'-'+d[4:6]+'-'+d[6:],*counts]
+
+def filing_shares(path,receipt):
+    with zipfile.ZipFile(path) as z:
+        members=[n for n in z.namelist() if Path(n).name==receipt+'.xml']
+        if len(members)!=1:return None
+        xml=z.read(members[0])
+    start=xml.find(b'ACLASS="TOT_STK"')
+    if start<0 or xml.count(b'ACLASS="TOT_STK"')!=1:return None
+    return share_count(xml[xml.rfind(b'<TABLE-GROUP',0,start):xml.find(b'</TABLE-GROUP>',start)+14].decode('utf-8','replace'))
+
+# A second pass for table layouts where the collector missed the product cell.
+# Match a literal product in two separate sections. Never insert filing prose.
+FAMILIES=[
+    (('303','22','25','26','28','29'),'자동차부품|자동차용부품|자동차전장|차량용부품|자동차시트|자동차램프|자동차용고무|차체부품|제동장치|조향장치|자동차내장|차량용전자','parts','자동차 부품'),
+    (('303',),'시트|차체|전장부품|변속기|완성차|엔진부품|차량용','parts','자동차 부품'),
+    (('26','27','28','29','46'),'반도체장비|반도체제조장비|반도체검사장비|반도체공정장비|반도체테스트장비|증착장비|디스플레이장비|디스플레이제조장비|반도체생산장비','equipment','반도체·화면 생산 장비'),
+    (('26','28','46'),'전자부품|인쇄회로|PCB|커넥터|회로기판|카메라모듈|전자소자|콘덴서|디스플레이부품|전자모듈|MLCC|센서|수정진동자','parts','전자 부품'),
+    (('26','27','29','46'),'시스템반도체|반도체소자|반도체칩|반도체부품|집적회로|반도체설계|팹리스|메모리반도체|프로브카드|테스트소켓','parts','반도체 관련 부품'),
+    (('26','27','28','46'),'통신장비|네트워크장비|중계기|라우터|안테나|광통신장비|기지국장비','supply','통신 장비'),
+    (('26','27','46'),'영상감시|영상보안|보안카메라|CCTV','supply','영상 보안 장비'),
+    (('28','46'),'전선|케이블|전력기기|배전반|변압기|차단기|전력선','supply','전력 관련 제품'),
+    (('20','22','24','28','46'),'전해액|음극재|양극재|이차전지소재|배터리소재|분리막','supply','배터리 소재'),
+    (('20','22','46'),'화학제품|화학소재|석유화학|합성수지|합성고무|폴리우레탄|폴리에틸렌|폴리프로필렌|계면활성제|접착제|도료|염료|가소제|정밀화학|화학원료','supply','화학 소재'),
+    (('20','22','17','46'),'골판지|포장재|포장용기|연포장|종이상자|포장용필름','supply','포장재'),
+    (('13','20','46'),'원단|폴리에스터|면사|화학섬유|합성섬유|직물','supply','섬유 소재'),
+    (('24','46'),'철강|강판|강관|강재|알루미늄|스테인리스|스테인레스|특수강|비철금속|철근|열연|냉연|형강|동합금|철선|선재','supply','금속 소재'),
+    (('23','46'),'레미콘|시멘트|건축자재|단열재|석고보드|콘크리트','supply','건축 자재'),
+    (('25','29','46'),'베어링|기어박스|감속기|유압부품|유압기기|밸브|볼트|너트|공작기계부품','supply','기계 부품'),
+    (('29','46'),'공작기계|산업용로봇|사출성형기|검사장비|측정장비|자동화장비|가공장비|검사기기|포장기계|생산장비|농기계','equipment','생산·검사 장비'),
+    (('27',),'의료기기|의료장비|의료용기기|의료기구|치과용|의료소모품|임플란트|진단키트|체외진단|수술기구','supply','의료 제품'),
+    (('211',),'원료의약품|의약품원료','supply','의약품 원료'),
+    (('10','20','46'),'화장품원료|화장품소재','supply','화장품 원료'),
+    (('10','11','46'),'탄산음료|과즙음료|가공식품|유제품|우유|유가공품|냉동식품|과자|라면|제과|육가공|주류','repeat','식품·음료'),
+    (('20423','46','47'),'화장품|스킨케어|기초화장|색조화장','repeat','화장품'),
+    (('14','46','47'),'의류|의복|아웃도어|패션의류','repeat','의류'),
+    (('47',),'백화점|할인점|편의점|대형마트','store','매장 판매'),
+    (('49','50','52'),'화물운송|화물자동차|컨테이너운송|택배','freight','화물 운송'),
+    (('58',),'모바일게임|온라인게임|PC게임|게임서비스','game','게임'),
+    (('71',),'광고대행|광고기획|광고제작|온라인광고','ads','광고 서비스'),
+    (('55',),'호텔|객실','hotel','호텔 객실'),
+    (('58','62','63','66'),'전자결제|결제대행|전자지급결제대행|결제서비스','payment','전자결제 대행'),
+    (('58','62','63','46'),'라이선스|라이센스|사용권판매','license','업무용 프로그램 사용권'),
+    (('21','46'),'전문의약품|완제의약품|처방의약품|치료제|의약품','prescription','의약품'),
+]
+
+def cross_section(ksic,sections):
+    intro,product,sales=[re.sub(r'\s+','',sections.get(k,''))[:size] for k,size in [('개요',850),('제품',1200),('매출',1400)]]
+    if not intro or not product:return None
+    if re.search('지주회사|지주사업|종합무역|사업다각화|계열회사를|각사업의주요제품|[2-9]개의?사업부문|부동산임대|방산|방위산업|플랜트|선박용|기술이전|기술수출|장기공사|진행률|공사진행|수주잔고|수주산업',intro+product[:400]):return None
+    if re.search('공사계약|진행기준|진행률|장기수주|수주잔고.{0,18}[0-9],[0-9]',sales):return None
+    if not re.search('판매|제조|납품|생산|공급|서비스|운영|유통|제공|매출',intro):return None
+    if not re.search('제품|품목|서비스|상품|매출액|사업내용',product):return None
+    if re.search(r'메디컬에스테틱|부문으로구분|사업부문과|패키징\(PKG|에너지저장장치사업부문|게임즈|시공사업|연결대상종속회사>|신약개발|수입,저장|콘텐츠부문|부동산개발',intro):return None
+    matches={}
+    for prefixes,terms,kind,label in FAMILIES:
+        if not ksic.startswith(prefixes):continue
+        for term in terms.split('|'):
+            i,j=intro.lower().find(term.lower()),product.lower().find(term.lower())
+            if min(i,j)<0 or i>430 or j>680:continue
+            if re.search('종속기업|종속회사|계열사|타사의|사업중단|사업을중단|사업을종료|사업을매각|계획중|진출예정|원재료',intro[max(0,i-22):i+15]):continue
+            if re.search('의약품|원료의약품',term) and re.search('원료의약품|동물약품|위탁개발|임상단계',intro+product[:400]) and kind=='prescription':continue
+            if kind=='prescription' and not re.search('전문의약품|의약품.{0,10}(제조|생산|판매)|완제의약품',intro+product[:400]):continue
+            if kind=='license' and re.search('독점공급계약|라이선스계약을통해',intro):continue
+            if kind=='repeat' and re.search('(%|임대수익|도매업)',intro[:i]):continue
+            if term=='자동차전장' and '전자부품' not in intro and not ksic.startswith('303'):continue
+            if not re.search('제조|납품|판매|생산|공급|제공|서비스|유통|취급|영위|사업|주요제품|개발|운영',intro[max(0,i-65):i+65]):continue
+            if kind=='repeat' and re.search('원료|소재|원단|첨가물|용기제조',intro[:400]):continue
+            if kind=='prescription' and (not re.search('병원|의원|약국|의료기관',sales) or re.search('바이오신약|원료의약품|동물용|임상시험수탁|수탁생산|진단시약',intro[:500])):continue
+            if kind=='payment' and not re.search('가맹점|결제수수료|거래수수료',intro+product+sales):continue
+            if kind=='license' and not re.search('소프트웨어|보안솔루션|기업용|업무용',intro+product):continue
+            if kind=='license' and re.search('콘텐츠|음원|캐릭터|게임|기술료',intro+product):continue
+            if re.search(r'업계의현황|산업의특성|메디컬|사업부문과|%|[0-9]\.[0-9]제조부문',intro[:i]):continue
+            if term=='화학제품' and re.search('비료|LPG',intro):continue
+            if term=='반도체칩' and re.search('소모성부품|패키징|후공정',intro):continue
+            if term=='PCB' and re.search('패키징|후공정|검사장비|테스트장비',intro+product):continue
+            actual=model_kind(kind,intro)
+            matches.setdefault((actual,label),(term,i+1,j+1))
+    if len(matches)!=1:return None
+    pair,pos=next(iter(matches.items()))
+    return [*pair,*pos]
+
+
+# Supply-channel confirmations allow different product terms in the two
+# sections. A shared industry code without a product and buyer is insufficient.
+DELIVERIES=[
+    ('303','자동차|차체|차량용|완성차|엔진부품|전장부품|시트','자동차 부품'),
+    ('26','전자부품|전자소자|회로기판|PCB|반도체소자|모듈|커넥터|콘덴서|카메라부품|전자기기부품|전자재료|디스플레이부품|고주파부품|발광다이오드','전자 제품용 부품'),
+    ('26','통신장비|중계기|기지국장비|광통신|통신기기|광모듈|안테나|무선장비','통신용 제품'),
+    ('28','조명|램프|전구|조명기구','조명 제품'),
+    ('28','전력기기|배전반|전동기|변압기|차단기|모터|전선|케이블|전력변환|전원공급|전기기기','전기 제품'),
+    ('28','배터리|이차전지|2차전지|축전지','전지 관련 제품'),
+    ('27','의료기기|의료기구|진단기기|의료장비|임플란트|치과용|의료용|수술기구','의료 제품'),
+    ('29','공작기계|검사장비|반도체장비|반도체제조장비|검사기|자동화장비|디스플레이장비|공정장비|산업용로봇|가공기|검사설비|측정장비|테스트장비|증착장비','생산·검사 장비'),
+    ('29','베어링|공구|기계부품|밸브|펌프|유압기기|유압부품|금형|절삭|감속기|로봇부품|가공부품','기계용 제품'),
+    ('25','볼트|너트|금형|단조|주조|강관|금속가공|가공부품|철강제품|금속제품|알루미늄|스프링','금속 가공품'),
+    ('24','철강|냉연|강판|강관|선재|형강|특수강|철근|비철|알루미늄|스테인|합금|동박|압연|주철|주물|아연|단조|금속','금속 소재'),
+    ('23','유리|레미콘|시멘트|콘크리트|단열재|건자재|건축자재|건축용','건축 자재'),
+    ('22','고무|수지|플라스틱|합성수지|필름|사출|폴리|비닐','고무·플라스틱 제품'),
+    ('20','화학제품|화학소재|석유화학|합성수지|첨가제|화학원료|케미칼|정밀화학|화학품|염료|도료|접착제|안료|수지|폴리우레탄|폴리에틸렌|산업용가스','화학 소재'),
+    ('17','골판지|원지|제지|용지|포장재|종이상자|백판지','종이 제품'),
+    ('13','섬유|직물|원단|면사|폴리에스터','섬유 소재'),
+    ('16','합판|목재|마루판|마루재','목재 제품'),
+    ('10','배합사료|가축사료|축산사료|사료제조','사료')
+]
+
+def delivery(ksic,sections):
+    a,p,s=[re.sub(r'\s+','',sections.get(k,''))[:n] for k,n in [('개요',560),('제품',680),('매출',2400)]]
+    buyer=re.search('고객사|납품|제조업체|기업고객|거래처|산업체|주문생산|B2B',s)
+    if re.search('업종변경|주업종인|부문으로구분|금속가공품|비료사업|사업부문과|스마트폰폼팩터',a):return None
+    if not buyer or not re.search('제조|생산|판매|납품|공급',a) or not re.search('제품|품목|상품',p):return None
+    if re.search('지주회사|부동산|업계의현황|산업의특성|방산|플랜트|조선|선박|방위산업|발전설비|발전사업|공사계약|건설사업|수주잔고|장기수주|진행률|진행기준|다각화|사업부문으로구분|계열회사|종합무역|반도체패키징|후공정|공정서비스|화장품|바이오|의약품',a+p+s[:500]):return None
+    hits=[]
+    for prefix,regex,label in DELIVERIES:
+        if not ksic.startswith(prefix):continue
+        left,right=re.search(regex,a),re.search(regex,p)
+        if not left or not right:continue
+        if re.search('원재료|원자재|용도|종속기업|종속회사|계열사|타사의',a[max(0,left.start()-16):left.start()]):continue
+        hits.append(['equipment' if label=='생산·검사 장비' else 'supply',label,left[0],left.start()+1,right.start()+1,right[0],buyer[0],buyer.start()+1])
+    return hits[0] if len(hits)==1 else None
+
+def specialist(ksic,sections):
+    a,p,s=[re.sub(r'\s+','',sections.get(k,''))[:n] for k,n in [('개요',600),('제품',1200),('매출',1400)]]
+    if re.search('지주회사|부동산|기술이전|임상시험|수주잔고|진행률|라이선스취득|독점공급계약|오픈소스라이선스|게임서비스',a+p+s):return None
+    if ksic.startswith('26'):
+        left=re.search('후공정|패키징|반도체테스트',a)
+        right=re.search('패키징|반도체테스트|후공정|패키지테스트',p)
+        if left and right and re.search('용역|임가공|수탁|위탁|외주|가공료|OSAT|서비스',a+p+s) and not re.search('검사장비|테스트장비|장비제조|소켓|프로브카드|장비개발|패키징소재|장비판매',a+p):
+            return ['processing','반도체 포장·검사',left[0],left.start()+1,right.start()+1,right[0]]
+    if ksic.startswith(('582','62','63')):
+        left=re.search('소프트웨어|프로그램|솔루션',a)
+        for section,text in [('제품',p),('매출',s)]:
+            right=re.search('라이선스|라이센스',text)
+            if not left or not right:continue
+            context=text[max(0,right.start()-48):right.end()+48]
+            if re.search('비교기업|경쟁사|반해당사|기술료|라이선스계약을통해|협력업체|자회사|종속회사|오픈소스',context):continue
+            if re.search('판매|공급|고객사|구매|구입|당사의라이|개별계약|매출액',context) and re.search('기업|고객사|기관|회사|업무',a+p):
+                return ['license','업무용 프로그램 사용권',left[0],left.start()+1,right.start()+1,right[0],None,None,section]
+    return None
+
+def disclosed_products(ksic,sections):
+    # Only non-overlapping categories. Keep the unclassified balance unchanged.
+    if ksic.startswith('301'):
+        text=re.sub(r'\s+','',sections.get('매출',''))
+        pos=text.find('제품승용내수')
+        if pos<0 or text.count('제품승용내수')!=1:return None
+        header=text[max(0,pos-140):pos]
+        if not re.search(r'별도기준.*단위:백만원.*(?:2025년|25\.1\.1)',header):return None
+        region=text[pos:pos+800]
+        triple=r'(\d{1,3}(?:,\d{3})+)(?:\d{1,3}(?:,\d{3})+){2}'
+        # Adjacent numbers have no separator. Use the domestic + export
+        # identity and the fixed three-year grouping before trusting a total.
+        def extract(label):
+            m=re.search(label+'내수'+triple+'수출'+triple+'합계'+triple,region)
+            if not m:return None
+            home,abroad,amount=[int(x.replace(',','')) for x in m.groups()]
+            return amount if home+abroad==amount else None
+        amounts=[extract(x) for x in ('제품승용','RV','합계')]
+        if all(amounts) and sum(amounts[:2])<amounts[2]:return ['car',*amounts]
+    if ksic.startswith('21'):
+        text=re.sub(r'\s+','',sections.get('제품',''))[:850]
+        if '단위:백만원,%' not in text or '일반의약품' not in text:return None
+        total=re.search(r'합계-?([\d,]+?)100\.00',text)
+        if not total:return None
+        amount=int(total[1].replace(',',''))
+        products=[]
+        for name in ('활명수','판콜','후시딘','잇치'):
+            m=re.search(name+r'류[^0-9%]{1,65}?(\d{1,3},\d{3})(\d{1,2}\.\d{2})%',text)
+            if not m:continue
+            value=int(m[1].replace(',',''))
+            if amount>0 and abs(100*value/amount-float(m[2]))<=.01:products.append([name,value])
+        if len(products)>=2 and sum(x[1] for x in products)<=amount:
+            return ['otc',amount,*sorted(products,key=lambda x:-x[1])[:2]]
+    return None
+
+def factory_input(ksic,sections):
+    # A device used to test a chip does not ship inside that chip.
+    if not ksic.startswith(('26','27','29','46')):return None
+    text=re.sub(r'\s+','',sections.get('제품',''))[:550]
+    if re.search('리드프레임|반도체제품리드|의약품',text[:160]):return None
+    for label,terms in [
+        ('반도체 검사 부품','프로브카드|ProbeCard|검사용소켓|검사소켓|테스트소켓|TestSocket|Burn-inSocket|반도체검사장비부품|반도체검사장비와검사부품'),
+        ('반도체 생산용 소모품','소모성부품|공정용소모품|공정에소요되는소모품'),
+        ('생산·검사 장비','디스플레이검사장치|반도체검사장치를제조')]:
+        if label=='반도체 생산용 소모품' and '반도체' not in text:continue
+        for term in terms.split('|'):
+            i=text.lower().find(term.lower())
+            if i>=0:return [label,term,i+1]
+    return None
+
 def build(source,review,parsed,output,ledger,cache=None,recheck=None,original=None):
     catalog={x[0]:x for x in map(json.loads,source.read_text().splitlines())}
     assert len(catalog)==2446
@@ -327,10 +535,27 @@ def build(source,review,parsed,output,ledger,cache=None,recheck=None,original=No
         raise ValueError('incomplete corpus')
     if not (cache and original and recheck):raise ValueError('all source directories required')
     verify_files(catalog,sample,review,cache,recheck,original)
+    products={}
+    factory={}
+    corroborated={}
+    shares={}
     intros={}
     context={}
     for code,(_,_,_,receipt,*_) in catalog.items():
+        total=filing_shares((original if code in sample else cache)/(receipt+'.zip'),receipt)
+        if total:shares[code]=[receipt,*total]
         payload=json.loads(((recheck if code in sample else parsed)/(receipt+'.json')).read_text())
+        ksic=catalog[code][2]
+        sections=payload['sections']
+        part=factory_input(ksic,sections)
+        if part:factory[code]=[receipt,*part]
+        split=disclosed_products(ksic,sections)
+        if split:products[code]=[receipt,*split]
+        pair=specialist(ksic,sections) or cross_section(ksic,sections) or delivery(ksic,sections)
+        if pair and pair[0]=='license' and re.search('반도체|폰트|지식재산|용어설명표|가상자산',sections.get('개요','')[:1400]):
+            pair=None
+        if pair and not any(x[3].startswith('연결') and x[7] for x in segments[code]):
+            corroborated[code]=[receipt,*pair]
         context[code]=re.sub(r'\s+','',payload['sections'].get('개요',''))[:600]
         intros[code]=context[code][:360]
     index={}
@@ -399,6 +624,14 @@ def build(source,review,parsed,output,ledger,cache=None,recheck=None,original=No
             signals[code]=[receipt,*pair]
     with output.open('a') as js:
         js.write('const FinoteBusinessSignals={\n'+',\n'.join(json.dumps(k)+':'+json.dumps(v,ensure_ascii=False) for k,v in sorted(signals.items()))+'\n};\n')
+    with output.open('a') as js:
+        js.write('const FinoteShareTotals={\n'+',\n'.join(json.dumps(k)+':'+json.dumps(v) for k,v in sorted(shares.items()))+'\n};\n')
+    with output.open('a') as js:
+        js.write('const FinoteProductChecks={\n'+',\n'.join(json.dumps(k)+':'+json.dumps(v,ensure_ascii=False) for k,v in sorted(corroborated.items()))+'\n};\n')
+    with output.open('a') as js:
+        js.write('const FinoteProductAmounts='+json.dumps(products,ensure_ascii=False,sort_keys=True)+';\n')
+        js.write('const FinoteFactoryInputs='+json.dumps(factory,ensure_ascii=False,sort_keys=True)+';\n')
+    print('share tables',len(shares))
     print(json.dumps(counts,ensure_ascii=False))
 if __name__=='__main__':
     p=argparse.ArgumentParser()

@@ -43,7 +43,9 @@ test('Samsung memory quote applies only to memory, volume and price interact',()
 });
 test('Hyundai changes only vehicles. A PBR answer cannot rewrite prior-year profit',()=>{
  const ctx=B.select(get('005380'),'PBR'),base=B.compute(ctx,{}),v=B.compute(ctx,{'0-A-01':2,'0-A-03':-1,V2:-1});
- close(v.sales,1862544.72+1456318.18*.045);
+ close(v.sales,1862544.72+1456318.18*20546829/78766791*.045);
+ const legacy=B.prepare(firms.get('005380'),false,2);
+ close(B.compute(legacy,{'0-A-01':2,'0-A-03':-1}).sales,1862544.72+1456318.18*.045);
  close(v.x.book.additions,94459.87+v.x.parentNI);
  close(base.x.book.additions,94459.87+base.x.parentNI);
  close(v.value,v.x.book.bps*1.345218101729114*.9);
@@ -159,4 +161,71 @@ test('a multi-business route stays compact and avoids both baskets and their com
   assert.ok(plan.group.length>1&&plan.questions.length<=10);
   assert.ok(plan.group.every(g=>!g.pattern));
  }
+});
+test('same-date treasury reconciliation repairs a missing denominator, older drafts remain unchanged',()=>{
+ const c=firms.get('000040'),ctx=get(c.code),prev=B.prepare(c,false,2);
+ assert.equal(prev.kind,null);
+ assert.equal(ctx.kind,'PBR');
+ assert.equal(ctx.p.base.units,86375184-11608);
+ assert.equal(ctx.p.base.book.asOf,ctx.h.end);
+ close(ctx.p.base.book.bps,ctx.p.base.book.parent/86363576);
+ assert.match(JSON.stringify(V.report(ctx,{})),/유통 86,363,576주/);
+ const row=vm.runInContext("FinoteShareTotals['000040']",context);
+ for(const [i,bad] of [[0,'20250101000000'],[1,'2024-12-31'],[3,0]]){
+  const saved=row[i];
+  try{row[i]=bad;assert.equal(get(c.code).kind,null);}finally{row[i]=saved;}
+ }
+});
+test('cross-section matches reuse drivers without changing a revision 2 answer',()=>{
+ for(const [code,key] of Object.entries({'053800':'license','199480':'license','000520':'prescription',
+  '200470':'processing','234340':'payment','030000':'ads','282330':'store','001210':'supply'})){
+  const ctx=get(code),plan=ctx.plan;
+  assert.equal(plan.group[0].pattern,key);
+  assert.ok(plan.notes.some(n=>n.includes('자째')));
+  assert.equal(plan.questions.filter(q=>q.variable!=='valuation').length,B.patterns[key][1].length);
+ }
+ for(const code of ['001130','035720','066570'])assert.equal(get(code).plan.group[0].kind,'general');
+ for(const code of ['394280','419120'])assert.notEqual(get(code).plan.group[0].pattern,'license');
+ const c=firms.get('000520'),state=vm.runInContext('state',context);
+ try{
+  state.business[c.id]={at:0,answers:{'0-volume':1},revision:2};
+  assert.match(V.view(c),/전체 수량이나 이용 건수/);
+  assert.equal(B.compute(get(c.code),{'0-volume':1}).sales,get(c.code).h.row[1]);
+  state.business[c.id]={at:0,answers:{},revision:3};
+  assert.match(V.view(c),/병원이나 약국 수/);
+ }finally{delete state.business[c.id];}
+});
+test('industry comparisons use the correct market and never substitute for bank or holding-company peers',()=>{
+ const c=get('030000');
+ assert.equal(c.refs.PER.sector,'일반서비스');
+ assert.match(JSON.stringify(V.report(c,{})),/산업분류 코드/);
+ for(const code of ['323410','003550'])assert.equal(get(code).refs.PBR,null);
+ for(const code of ['003540','039490'])assert.equal(get(code).refs.PBR.sector,'증권');
+ for(const ksic of ['651','652']){
+  const ref=vm.runInContext(`industryMultipleFor({ksic:'${ksic}',market:'KOSPI'},'PBR')`,context);
+  assert.equal(ref.sector,'보험');
+ }
+});
+test('item pairs apply to distinct, reconciled revenue slices with no extra total',()=>{
+ for(const code of ['005380','000270','000020']){
+  const ctx=get(code),g=ctx.plan.group;
+  assert.equal(g.length,2);
+  assert.equal(ctx.plan.questions.length,5);
+  assert.ok(g[0].weight+g[1].weight<1);
+  const base=B.compute(ctx,{}),a=B.compute(ctx,{['0-'+g[0].ids[0]]:2,['1-'+g[1].ids[1]]:-1});
+  const amt=code==='000020'?[826.17,578.58]:code==='005380'?
+   [20546829,40474018].map(n=>n/78766791*1456318.18):[8289084,42830165].map(n=>n/65148676*1089825.53);
+  close(a.sales,base.sales+amt[0]*.1-amt[1]*.05);
+  assert.match(JSON.stringify(V.report(ctx,{})),code==='000020'?/다른 약과 의료기기/:/해외 공장/);
+ }
+});
+test('factory sockets are delivered to a plant, never counted per finished device',()=>{
+ for(const code of ['080580','098120','101160','252990']){
+  const g=get(code).plan.group[0];
+  assert.equal(g.pattern,'supply');
+  assert.ok(!g.ids.includes('B-11'));
+  assert.match(JSON.stringify(V.report(get(code),{})),/공장에서 쓰는 제품/);
+  assert.equal(B.prepare(firms.get(code),false,2).plan.group[0].pattern,'parts');
+ }
+ assert.equal(get('024850').plan.group[0].pattern,'parts');
 });

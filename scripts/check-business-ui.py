@@ -5,7 +5,8 @@ from playwright.sync_api import sync_playwright
 from subprocess import check_output
 CASES=['005930','005380','004370','323410','329180','330590','000040','000050','000220','035420','000020','093380','091810','192820','090430',
        '000120','004170','012330','036570','101490','140860','161890','272450',
-       '010470','133750','347740','000100']
+       '010470','133750','347740','000100','053800','000520','200470','234340','030000','001210','282330','000270',
+       '080580','098120','101160','252990','058470','219130','272110','321260','424980','425420']
 def run(browser,code,folder):
     errors=[]
     page=browser.new_page(viewport={'width':390,'height':844},has_touch=True)
@@ -49,6 +50,10 @@ def run(browser,code,folder):
         assert '고객사에 납품할 수량' not in raw
     if code=='012330':assert '모델 수' in raw and '모델 하나' in raw
     if code=='000120':assert '배송 횟수' in raw and '운반하는 짐의 양' not in raw
+    checks={'080580':'공장에서 쓰는 제품','005380':'별도 매출','000270':'별도 매출','000020':'판콜 57,858백만 원','000040':'주식의 총수 현황','030000':'일반서비스','053800':'사용권 가격',
+            '000520':'취급처 수','200470':'개당 가공료','234340':'가게 수',
+            '001210':'조명 제품','282330':'장바구니당 개수'}
+    if code in checks:assert checks[code] in raw,(code,checks[code])
     print(code,title,flush=True)
     page.locator('[data-op=save]').tap()
     page.reload()
@@ -69,6 +74,7 @@ def run(browser,code,folder):
     compact=lambda s:re.sub(r'\s+','',s)
     assert compact(title) in compact(txt),(code,txt[:130])
     assert '원문' in txt
+    if code in checks:assert compact(checks[code]) in compact(txt),(code,checks[code])
     if '조화평균' in raw:
         assert '조화평균' in compact(txt)
         assert '12개월' in compact(txt)

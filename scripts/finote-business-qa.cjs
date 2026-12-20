@@ -33,6 +33,7 @@ function audit(){
   assert(same(before.sales,ctx.h.row[1])&&same(before.op,ctx.h.row[2]),'initial amounts');
   const projection={...ctx.p,model:before.x,r:before.scenario};
   const matrix=FinoteReview.assess(c,projection);
+  item.methods=matrix.map(m=>[m.id,m.state,m.value,m.reason]);
   for(const m of matrix){
    pairs.add(code+'/'+m.id);add(result.methods,m.state);
    const v=valuationPreview(c,m.id,projection);
@@ -59,7 +60,7 @@ function audit(){
    result.simultaneous++;
   }
   for(const [i,q] of qs.entries()){
-   state.business[c.id]={at:i,answers,revision:2};
+   state.business[c.id]={at:i,answers,revision:3};
    const screen=V.view(c);
    assert(screen.includes('id="biz-ask"')&&screen.includes(esc(q.hint))&&screen.includes(esc(q.topic))&&screen.includes(ctx.h.target.slice(0,4))&&(screen.match(/data-op="choose"/g)||[]).length===7,'screen '+q.id);
    item.exposed.push(q.id);
@@ -123,6 +124,8 @@ function audit(){
    assert(same(other.sales,before.sales)&&same(other.x.ni,before.x.ni),'method replaced earnings');
    assert(same(other.value,other.metrics[alt.kind]*ctx.refs[alt.kind].multiple*(alt.kind==='PER'?1.1:.9)),'method factor');
   }
+  item.reason=kind?null:V.report(ctx,answers).sections[3].rows.at(-1);
+  if(!kind)assert(!!item.reason,'no hold reason');
   const n=item.effective;
   if(!n)result.zero++;
   result[n<5?'below':n<=10?'target':'above']++;
@@ -177,14 +180,14 @@ function appendix({result,ledger}){
    const x=item.effects[k][3];
    return k+' '+(x==null||item.base==null?'–':Math.round(x-item.base).toLocaleString('ko-KR'));
   });
-  out.push('|'+[item.code,item.name,item.models.includes('general')?'기본 문안':item.topics.join('·')||'보류',item.method||'–',item.exposed.length,item.effective,effects.join(' / ')||'–',item.block].map(escape).join('|')+'|');
+  out.push('|'+[item.code,item.name,item.models.includes('general')?'기본 문안':item.topics.join('·')||'보류',item.method||'–',item.exposed.length,item.effective,effects.join(' / ')||'–',item.block+(item.reason?' · '+item.reason:'')].map(escape).join('|')+'|');
  }
  fs.writeFileSync(file,out.join('\n')+'\n');
 }
 module.exports=context;
 if(require.main===module){
  const data=vm.runInContext('('+String(audit)+')()',context());
- if(process.argv.includes("--appendix"))appendix(data);
+ if(process.argv.includes("--appendix")&&!data.result.errors.length)appendix(data);
  if(process.argv[2]&&!process.argv[2].startsWith("--"))fs.writeFileSync(process.argv[2],JSON.stringify(data));
  console.log(JSON.stringify(data.result,null,2));
  if(data.result.errors.length)process.exitCode=1;

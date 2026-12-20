@@ -5,7 +5,7 @@ const FinoteBusinessView=(()=>{
  // answer IDs and cursor. Never reinterpret a total as one of its factors.
  const context=c=>{
   const draft=state.business?.[c.id];
-  return B.select(B.prepare(c,!!draft&&draft.revision!==2),draft?.method);
+  return B.select(B.prepare(c,!!draft&&![2,3].includes(draft.revision),draft?.revision),draft?.method);
  };
  const particle=s=>(s.charCodeAt(s.length-1)-44032)%28?'은':'는';
  const dates=h=>h.kind==='ttm'?'최근 1년':h.row[0]+'년';
@@ -29,8 +29,17 @@ const FinoteBusinessView=(()=>{
  function why(ctx,x){
   if(ctx.plan.hold&&!ctx.kind)return ctx.plan.hold;
   if(ctx.c.code==='323410')return '은행에 맞는 업종 배수가 없어 대출과 이익의 변화까지만 비교해요.';
-  if(!ctx.kind&&!(x.metrics.PER>0)&&!(x.metrics.PBR>0))return '한 주 이익과 순자산을 계산할 양수 실적과 주식 수를 확인해야 해요.';
-  if(!ctx.kind)return !ctx.refs.PER&&!ctx.refs.PBR?'대응 업종에 최근 12개월의 양수 배수가 모두 있어야 해요.':'같은 기간의 양수인 주당이익 또는 주당순자산과 대응 업종 배수가 함께 필요해요.';
+  if(!ctx.kind){
+   if(!ctx.refs.PER&&!ctx.refs.PBR)return '대응 업종에서 최근 12개월 모두 양수인 이익 배수나 순자산 배수가 필요해요.';
+   const b=ctx.p.base;
+   if(!b.dateKnown)return '연결할 공시의 결산일과 실적 기간이 맞는지 먼저 확인해야 해요.';
+   if(!Number.isFinite(x.x.ni))return '기준 실적만으로 순이익을 추정하기 어려워요. 영업 외 손익과 세금이 얼마나 이어질지 확인해야 해요.';
+   if(!Number.isFinite(x.x.parentNI))return '순이익 중 이 회사 주주에게 돌아갈 몫을 확인해야 해요.';
+   if(!b.units&&!b.book&&!Number.isFinite(x.metrics.PER))return '같은 결산일의 유통 주식 수나 이익을 나눌 평균 주식 수가 필요해요.';
+   if(!b.book&&!(x.metrics.PER>0&&ctx.refs.PER))return '이익 기준으로 계산할 수 없어 같은 기간의 주주 몫 순자산과 주식 수를 확인해야 해요.';
+   if(!(x.metrics.PER>0)&&!(x.metrics.PBR>0))return '기준 가정에서 한 주당 이익과 순자산 중 양수로 확인된 값이 없어 비교를 보류해요.';
+   return '같은 기준에서 양수인 주당이익 또는 주당순자산과 그 지표에 맞는 업종 배수가 필요해요.';
+  }
   if(!Number.isFinite(x.value))return '이 가정에서는 '+(ctx.kind==='PER'?'주당이익':'주당순자산')+'이 양수이고 배수가 유효해야 계산할 수 있어요.';
   return '';
  }
@@ -48,6 +57,11 @@ const FinoteBusinessView=(()=>{
    ['가격은 할인과 환율을 포함한 원화 기준이에요. 매출 변화에 따라 원가와 판매관리비의 매출 대비 비율을 유지해요.'+
     (x.margin===null?' 영업이익률은 미확인입니다.':' 기준 영업이익률 '+pct(x.margin)+'.')];
   if(lossNote(ctx,x))assumption.push(lossNote(ctx,x));
+  if(plan.group.length===2&&plan.group.every(g=>g.kind==='car')){
+   const key=plan.questions[0].id;
+   const delta=B.compute(ctx,{[key]:1}).sales-h.row[1];
+   assumption.push('다른 답이 그대로일 때 승용차 대수가 5% 늘면 매출이 '+cash(delta)+' 늘어요. 연결 실적에서 승용차 비중이 추정의 절반이면 증가액도 '+cash(delta/2)+'으로 줄어요.');
+  }
   if(x.margin!==null&&x.priceChange!==0)assumption.push((x.steps.some(s=>s.market)?'메모리 시세 변화는 같은 양을 만드는 비용이 같다고 봐요. ':'')+'가격 변화에 전부 기존 이익률을 쓰면 '+cash(x.sales*x.margin)+', 같은 양의 비용을 고정하면 '+cash(x.sales*x.margin+x.priceChange*(1-x.margin))+'의 영업이익이에요.');
   if(plan.hold&&plan.group.length===0){
    assumption.length=0;
@@ -67,7 +81,8 @@ const FinoteBusinessView=(()=>{
    }
    if(!per&&book)valuation.push(x.x.bookRule,x.x.payoutRule,ctx.p.base.shareNote||'기말 주식 수 유지',
     '증자·자사주 등은 별도로 예상하기 어려워 제외한 비교예요. 실제 자본 거래가 있으면 달라져요.','목표 연도 전에는 기준 이익을 유지해요. 기초 '+cash(book.actualBps*book.endingShares/1e8)+' + 누적 이익 '+cash(book.additions)+' − 배당 '+cash(book.dividends)+'을 '+num(book.endingShares,0)+'주로 나눠요.');
-   valuation.push('과거 업종 배수를 미래 실적에 적용한 비교예요. 월별 배수 역수의 평균을 다시 뒤집어 극단적인 달의 영향을 줄여요.',
+   valuation.push('통계 업종은 회사의 산업분류 코드로 Finote가 연결한 비교 대상이에요. 거래소가 이 회사를 포함한 업종과 다를 수 있어요.',
+    '과거 업종 배수를 미래 실적에 적용한 비교예요. 월별 배수 역수의 평균을 다시 뒤집어 극단적인 달의 영향을 줄여요.',
     '가치 눈금은 업종 평균의 0.8~1.2배예요. 2025년 11월~2026년 10월 업종별 평균 이탈 폭의 중앙값(순자산 기준 13%, 이익 기준 26%)을 참고한 비교 범위예요.',
     x.ref.market+' '+x.ref.sector+' '+x.ref.periodLabel+' '+kind+' '+num(x.ref.multiple,6)+'배 × '+num(x.scale)+' = '+num(x.multiple,6)+'배',
     (per?'예상 주당이익':'예상 주당순자산')+' '+num(x.metrics[kind],4)+'원 × '+num(x.multiple,6)+'배 → '+won(x.value),
@@ -109,7 +124,7 @@ const FinoteBusinessView=(()=>{
    body=(val&&ctx.methods.length>1?'<div class="biz-method">'+ctx.methods.map(k=>btn('method',ctx.methods.indexOf(k),k==='PBR'?'가진 재산 기준':'이익 기준',ctx.kind===k?'primary':'soft',ctx.kind===k)).join(' ')+'</div>':'')+'<div class="biz-track"><span style="width:'+100*(i+1)/qs.length+'%"></span></div>'+
      '<p class="q-step">'+(i+1)+' / '+qs.length+' · '+esc(q.topic)+'</p>'+
      '<h2 id="biz-ask">'+esc(prompt)+'</h2>'+
-     '<p>'+esc(q.hint)+'</p><p class="caption">'+(val?'업종의 12개월 평균 '+ctx.kind+' '+num(x.ref.multiple)+'배에 한 번 곱해요.':'Finote 눈금 · 목표 연도까지 한 번만 적용해요.')+'</p>'+
+     '<p>'+esc(q.hint)+'</p><p class="caption">'+(val?x.ref.sector+' 업종의 12개월 평균 '+ctx.kind+' '+num(x.ref.multiple)+'배에 한 번 곱해요.':'Finote 눈금 · 목표 연도까지 한 번만 적용해요.')+'</p>'+
      '<div class="biz-options" role="group" aria-labelledby="biz-ask">'+names(q).map((t,j)=>btn('choose',j,t+(scale[j]?'  '+scale[j]:''),a[q.id]===B.directions[j]?'primary':'soft',a[q.id]===B.directions[j])).join('')+'</div>'+
      (i?btn('move',i-1,'이전 질문'):'');
   }else{
@@ -120,6 +135,8 @@ const FinoteBusinessView=(()=>{
   const reason=q?.variable==='valuation'?(ctx.kind==='PBR'?'보유 자산을 바탕으로 한 주의 가치를 비교해요.':'회사가 한 주당 벌 수 있는 돈으로 비교해요.'):'';
   const first=ctx.plan.group[0];
   const intro=first?.pattern?first.name+' · '+first.modelLabel+'. '+first.assumption:
+   first?.kind==='car'&&ctx.plan.group.length===2?'승용차와 레저용 차의 판매 대수와 가격을 따로 볼게요. 본사 매출에서 차종별 비중을 추정했어요.':
+   first?.kind==='otc'?'약국에서 찾는 두 제품을 따로 볼게요. 회사가 받는 가격은 그대로 두어요.':
    c.code==='323410'?'돈을 빌려주고 이자를 받아요. 금리는 유지해요.':
    first?.kind==='general'?'확인된 대표 상품이 없어, 회사 전체가 판 양과 가격으로 나눠 볼게요.':
    first?.kind==='game'?'게임 이용자 수와 이용자 한 명이 쓰는 돈에 따라 매출이 바뀌어요.':
@@ -143,7 +160,7 @@ const FinoteBusinessView=(()=>{
   const ctx=context(c),qs=ctx.plan.questions,old=state.business,d=old?.[c.id]||{at:0,answers:{}};
   if(op==='save')return saveVisualization(c,report(ctx,d.answers),'text');
   if(op==='legacy'){legacyAnalysis=true;render();return;}
-  const next={at:j,answers:{...d.answers},method:ctx.kind,revision:old?.[c.id]&&d.revision!==2?1:2};
+  const next={at:j,answers:{...d.answers},method:ctx.kind,revision:old?.[c.id]?(d.revision||1):3};
   if(op==='method'){
    next.method=ctx.methods[j];next.at=qs.length-1;
    if(next.method!==ctx.kind){delete next.answers.V1;delete next.answers.V2;}

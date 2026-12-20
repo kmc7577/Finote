@@ -4,6 +4,7 @@
 const FinoteBusiness=(()=>{
  const T=FinoteTemplates;
  const sets={
+  otc:['C-01','P-04'],
   air:['L-01','L-02'],repeat:['C-01','C-03','units','C-02'],goods:['C-01','C-02'],car:['A-01','A-03'],
   parts:['B-01','contractPrice'],equipment:['shipments','contractPrice'],medicine:['P-01'],
   store:['R-01','R-03','R-02'],game:['G-01','G-02'],freight:['F-01','F-02'],
@@ -13,6 +14,11 @@ const FinoteBusiness=(()=>{
  };
  // These are simplifying sales models, never additional claims about a filing.
  const profiles={
+  otc:['약을 사는 사람','구매 한 건','구매자별 연간 구매 횟수','가격과 한 번에 사는 양 유지'],
+  processing:['칩을 만드는 회사','칩 하나','종류별 연간 가공 수량','개당 가공료'],
+  payment:['가맹점','결제 한 건','손님별 결제 횟수','결제액 중 수수료 비율 유지'],
+  license:['기업 고객','사용권 하나','회사별 구매 개수','사용권 하나의 가격'],
+  prescription:['병원과 약국','같은 포장 하나','종류별 연간 판매량','약 한 상자당 가격 유지'],
   course:['수강생','강좌 하나','신청 강좌 수','수강료'],
   seat:['회사 고객','계정 하나','월평균 유료 계정 수','월 요금'],
   air:['탑승객','표 한 장','판매한 항공권 수','같은 노선과 좌석의 요금'],
@@ -82,12 +88,18 @@ const FinoteBusiness=(()=>{
  const names=['많이 줄어요','조금 줄어요','유지해요','조금 늘어요','많이 늘어요','잘 모르겠어요','건너뛰기'];
  const finite=Number.isFinite;
  const sector=c=>c.ksic||pubCompanies().find(x=>x.code===c.code)?.ksic||'';
- function design(c,h,classic){
+ function design(c,h,classic,current){
   const code=c.code,ks=sector(c),group=[],notes=[],links=[];
   const receipt=pubCompanies().find(x=>x.code===code)?.dart.rcept;
   const evidence=FinoteBusinessEvidence[code]?.[0]===receipt?FinoteBusinessEvidence[code]:null;
   const signal=!classic&&FinoteBusinessSignals[code]?.[0]===receipt?FinoteBusinessSignals[code]:null;
   const detail=FinoteBusinessParts[code];
+  const check=current&&FinoteProductChecks[code];
+  // Keep verified segment boundaries and all earlier product matches except
+  // when the same product has a more specific, documented way of selling it.
+  const checked=check&&check[0]===receipt&&!signal&&!detail&&(!evidence||
+   (evidence[1]==='medicine'&&check[1]==='prescription'&&evidence[2]==='의약품')||
+   (evidence[1]==='services'&&check[1]==='license'&&['소프트웨어','기업용 정보 서비스'].includes(evidence[2])))?check:null;
   const relevant=detail&&detail[0]===receipt&&h.scope==='CFS'&&h.kind==='annual'&&h.row[0]===2025&&
    Math.abs(detail[2]-h.row[1])<=.02?detail[3].filter(x=>x[2]>=.05).sort((a,b)=>b[2]-a[2]):[];
   const add=(name,kind,weight=1)=>{
@@ -97,7 +109,20 @@ const FinoteBusiness=(()=>{
   const rev=FinoteRevenueComposition.match(c);
   const share=(key)=>rev?.rows.find(x=>x.name===key)?.ratio/100;
   let hold=null;
-  if(code==='005930'){
+  const split=current&&FinoteProductAmounts[code];
+  const paired=split&&split[0]===receipt&&h.scope==='CFS'&&h.kind==='annual'&&h.row[0]===2025;
+  const carWeight=code==='005380'?share('자동차'):code==='000270'?108982553/114140919:null;
+  if(paired&&split[1]==='car'&&carWeight>0){
+   const [,,sedan,rv,total]=split;
+   add('세단 같은 일반 승용차','car',carWeight*sedan/total);
+   add('SUV·미니밴 같은 레저용 차','car',carWeight*rv/total);
+   notes.push('사업보고서 II장 별도 매출의 승용 '+sedan.toLocaleString('ko-KR')+'백만 원과 RV '+rv.toLocaleString('ko-KR')+'백만 원을 각각 별도 합계 '+total.toLocaleString('ko-KR')+'백만 원으로 나눴어요.',
+    '이 비중을 연결 '+(code==='000270'?'재화 판매':'차량 부문')+'에 적용한 추정이에요. 해외 공장의 차종 구성이 다르면 실제 영향도 달라져요. 나머지 매출은 유지해요.');
+  }else if(paired&&split[1]==='otc'&&Math.abs(split[2]/100-h.row[1])<=.01){
+   for(const [name,value] of split.slice(3))add(name+' 제품','otc',value/100/h.row[1]);
+   notes.push('사업보고서 II장 주요 제품 표에서 따로 확인한 '+split.slice(3).map(([name,v])=>name+' '+v.toLocaleString('ko-KR')+'백만 원').join(', ')+'에만 적용해요. 다른 약과 의료기기 매출은 유지해요.',
+    '구매자 수와 한 사람의 연간 구매 횟수를 곱해요. 한 번에 사는 양과 회사가 받는 가격은 유지해요. 약국의 판매 가격은 회사가 받는 가격과 다를 수 있어요.');
+  }else if(code==='005930'){
    add('갤럭시 같은 스마트폰','goods',share('스마트폰 등'));
    add('컴퓨터에 들어가는 삼성 메모리','chip',share('메모리'));
    add('TV·모니터','goods',share('TV·모니터 등'));
@@ -166,6 +191,11 @@ const FinoteBusiness=(()=>{
   }else if(relevant.length){
    for(const [name,kind,weight] of relevant.slice(0,2))add(name,kind,weight);
    notes.push('연결 공시 '+detail[1]+'에서 부문 합계와 손익계산서가 일치해요. 표시한 사업만 조정하고 나머지는 그대로 두었어요.');
+  }else if(checked){
+   const [,kind,label,word,i,j,other,buyer,at,section]=checked;
+   add(label,kind);
+   notes.push('사업보고서 II장 사업의 개요에서 ‘'+word+'’('+i+'자째), '+(section==='매출'?'매출':'주요 제품')+'에서 ‘'+(other||word)+'’('+j+'자째)를 확인했어요.'+
+    (buyer?' 매출 설명의 ‘'+buyer+'’('+at+'자째)도 확인했어요.':'')+' 위치는 공백을 뺀 기준이에요. 대표 품목과 판매 방식은 이 단서로 추정했어요.');
   }else if(signal){
    const [,kind,name]=signal;
    add(name,kind);
@@ -181,6 +211,13 @@ const FinoteBusiness=(()=>{
    add('이 회사의 상품·서비스','general');
    notes.push('대표 품목을 확인하지 못해 회사 전체 판매 건수와 한 건당 평균 금액으로 단순화했어요. 제품 구성은 유지해요.');
   }
+  const factory=current&&FinoteFactoryInputs[code];
+  if(factory&&factory[0]===receipt&&group.length===1&&group[0].weight===1&&patternFor(group[0])==='parts'){
+   const [,label,word,pos]=factory;
+   group.length=0;
+   add(label,label==='생산·검사 장비'?'equipment':'supply');
+   notes.push('주요 제품의 ‘'+word+'’(공백 없이 '+pos+'자째)를 확인했어요. 완제품에 들어가는 부품과 달리 공장에서 쓰는 제품이어서 완제품 판매 대수에 곱하지 않아요.');
+  }
   if(group.some(g=>g.kind==='supply'))notes.push('기업에 공급한다고 보고 소비자의 구매 횟수는 별도로 반영하지 않아요.');
   if(rev&&['005930','005380','035420','000660'].includes(code))links.push({text:rev.label,url:rev.url});
   if(receipt)links.push({text:'2025년 사업보고서 · 제품 및 재무제표',url:FinoteLatest.link(receipt)});
@@ -193,13 +230,33 @@ const FinoteBusiness=(()=>{
   if(group.some(g=>!g.ids))throw Error('등록되지 않은 사업 유형 '+code);
   const questions=group.flatMap((g,i)=>g.ids.map(id=>{
    const [variable,label,hint]=record(id);
+   if(g.kind==='car'&&group.length===2&&id==='A-01')return {id:i+'-'+id,variable,hint:'같은 크기의 차를 살 때 이 회사의 이 차종을 고를지 생각해 보세요.',topic:g.name,label};
    return {id:i+'-'+id,variable,hint,topic:g.name,label};
   }));
   return {group,questions,notes,links,hold};
  }
- function prepare(c,classic=false){
+ // Recover a missing denominator only from the same annual filing and date.
+ function restoreShares(c,h,b){
+  if(b.units||b.book||!h.dateKnown||!b.automatic)return;
+  const f=FinoteCorporateFacts.onHorizon(c,h),row=FinoteShareTotals[c.code];
+  if(!f||!row||row[0]!==f.receipt||row[1]!==h.end)return;
+  const [,,issued,own,total]=row;
+  if(![issued,own,total].every(Number.isSafeInteger)||total<=0||own<0||issued-own!==total)return;
+  const equity=finite(f.parentEquity)?f.parentEquity:f.scope==='OFS'?f.equity:
+    finite(f.equity)&&finite(f.nci)?f.equity-f.nci:null;
+  if(finite(equity))b.book={type:'proxy',total,parent:equity,asOf:h.end,bps:equity/total,
+   source:f.scope==='OFS'?'별도 자본':'연결 지배주주 자본',url:f.url};
+  b.units=total;b.commonFraction=1;
+  b.shareNote=h.end+' 사업보고서 주식의 총수 현황에서 발행 '+issued.toLocaleString('ko-KR')+'주 − 자기주식 '+own.toLocaleString('ko-KR')+'주 = 유통 '+total.toLocaleString('ko-KR')+'주예요. 종류별 한 주의 몫이 같고 이 수가 유지된다고 봐요.';
+  if(!b.weightedCommon&&!(b.sameEpsWindow&&b.parentNI>0&&b.actualEPS>0)){
+   b.equivalentEPS=true;
+   b.epsShareNote=b.shareNote+' 기간 평균도 기말과 같다고 놓은 추정이에요.';
+  }
+ }
+ function prepare(c,classic=false,revision=3){
   const d=FinoteQuestions.empty(c),h=d.horizon;
-  const plan=design(c,h,classic);
+  const current=!classic&&revision===3;
+  const plan=design(c,h,classic,current);
   let p;
   if(c.id==='ss'){
    const b=SamsungSimple.baseline(c,FinoteLatestData.companies.ss);
@@ -211,7 +268,8 @@ const FinoteBusiness=(()=>{
   if(c.code==='323410'){
    Object.assign(p.base,{pretax:6400.33,tax:1597.53,parentRatio:1});
   }
-  const refs={PER:industryMultipleFor(c,'PER'),PBR:industryMultipleFor(c,'PBR')};
+  if(current)restoreShares(c,h,p.base);
+  const refs=!current&&['일반서비스','증권','보험'].includes(krxSector(c)?.name)?{PER:null,PBR:null}:{PER:industryMultipleFor(c,'PER'),PBR:industryMultipleFor(c,'PBR')};
   const ctx={c,h,p,plan,refs};
   const initial=compute(ctx,{});
   const valid=kind=>refs[kind]&&initial.metrics[kind]>0&&Number.isFinite(initial.metrics[kind]);
