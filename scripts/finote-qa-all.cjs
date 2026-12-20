@@ -99,7 +99,10 @@ const work=()=>{
     const v=valuationPreview(c,id,b.p);
     const text=FinoteReview.impact(c,id,v.data,v.result).join(' ');
     check(text.includes(nf(a.byId[id].value,0))&&text.includes(nf(b.byId[id].value,0)),'wrong comparison '+id,c);
-    if(id==='per')check(text.includes('53,300원')&&text.includes('351,632원'),'PER change',c);
+    if(id==='per'){
+     const ref=industryMultipleFor(c,'PER');
+     check(ref.months===12&&text.includes(nf(b.p.model.eps*ref.multiple,0)+'원'),'12-month PER change',c);
+    }
     if(id==='ddm')check(text.includes('고정'),'fixed dividend comparison',c);
    }
    const v=valuationPreview(c,'per',b.p),changed={...v.data,multiple:10};

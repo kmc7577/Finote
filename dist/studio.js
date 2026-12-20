@@ -104,13 +104,13 @@ function kosisValueCard(c,s){
  const market=kosisValue(c,s);
  if(!market)return '';
  return `<p class="vhelp" id="kosis-value"><b>KOSIS 업종 PER 참고 · ${nf(market.won)}원</b><br>
-  예상 EPS ${fv(market.metric)}원 × ${fv(market.multiple,4)}배 · ${esc(market.market)} ${esc(market.sector)} · ${prdText(market.period)}
+  예상 EPS ${fv(market.metric)}원 × ${fv(market.multiple,4)}배 · ${esc(market.market)} ${esc(market.sector)} · ${market.periodLabel}
   <a href="${esc(market.url)}" target="_blank" rel="noopener noreferrer">KOSIS 원표</a><br>
   ${esc(market.source)}. 시장 참고 자료를 적용한 추정치로 실제 주가는 아니에요.</p>`;
 }
 function valuationNote(c,s,v){
  const ref=getRef(s),yr=c.rows.at(-1)[0]+1,market=kosisValue(c,s);
- return [`${yr}년 가정 · ${fastInfo(c,s,v)}`,`예상 EPS ${fv(v.projected)}원 × ${ratio(s.pe)}${s.example?' (예시)':''} = ${nf(v.p)}원`,ref?`${ref.name} ${ratio(ref.pe)} 적용 시 ${nf(v.refPrice)}원 (${ref.date}${ref.key==='own'?`, 직접 설정 ${ref.values.join(' / ')}배`:', NYU Stern 선행 PER'})`:'',market?`KOSIS ${market.market} ${market.sector} ${prdText(market.period)} · 예상 EPS ${fv(market.metric)}원 × ${fv(market.multiple,4)}배 = ${nf(market.won)}원 · ${market.url}`:'',v.delta!=null?`가정 주가가 비교 주가 ${fv(s.quote)}원보다 ${gapShort(v.delta)}`:''].filter(Boolean).join('\n');
+ return [`${yr}년 가정 · ${fastInfo(c,s,v)}`,`예상 EPS ${fv(v.projected)}원 × ${ratio(s.pe)}${s.example?' (예시)':''} = ${nf(v.p)}원`,ref?`${ref.name} ${ratio(ref.pe)} 적용 시 ${nf(v.refPrice)}원 (${ref.date}${ref.key==='own'?`, 직접 설정 ${ref.values.join(' / ')}배`:', NYU Stern 선행 PER'})`:'',market?`KOSIS ${market.market} ${market.sector} ${market.periodLabel} · 예상 EPS ${fv(market.metric)}원 × ${fv(market.multiple,4)}배 = ${nf(market.won)}원 · ${market.url}`:'',v.delta!=null?`가정 주가가 비교 주가 ${fv(s.quote)}원보다 ${gapShort(v.delta)}`:''].filter(Boolean).join('\n');
 }
 function updateModel(){
  const c=active(),s=assumption(c),yr=c.rows.at(-1)[0]+1,v=projection(c,s),ref=getRef(s),el=$('#modelresult'),grid=$('#gridcard');

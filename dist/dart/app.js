@@ -105,7 +105,7 @@
   const p=el('p');const strong=el('strong',title+': ');
   p.append(strong,document.createTextNode(n?num(n.metric)+'원 × '+num(n.multiple,4)+'배 = '+num(n.won,0)+'원':reason));panel.append(p);
   if(n){
-   const p=el('p',n.source+' · '+n.market+' '+n.sector+' · '+n.period.slice(0,4)+'년 '+Number(n.period.slice(4))+'월'+(n.extracted?' · 추출 '+n.extracted:'')+' · ','caption');
+   const p=el('p',n.source+' · '+n.market+' '+n.sector+' · '+n.periodLabel+(n.extracted?' · 추출 '+n.extracted:'')+' · ','caption');
    p.append(refLink('통계표 원문',n.url));panel.append(p);
   }
  }

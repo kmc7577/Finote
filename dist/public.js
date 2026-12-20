@@ -83,7 +83,7 @@ function pubInfo(kind){
  if(kind==='sector'){sectorPopup(typeof active==='function'?active():null);return}
  if(kind==='market'){
   const a=PUB.ecos?.market?.kospiPer?.annual||[];
-  popup('시장 PER 참고값',`<p>한국은행 ECOS 주식시장 통계(901Y014)의 KOSPI 주가이익비율이에요. 시장 전체 수준을 보는 값이라 개별 기업에 그대로 적용하는 배수가 아니에요. 적용 PER은 언제나 ‘내 가정’이에요.</p>
+  popup('시장 PER 참고값',`<p>한국은행 ECOS 주식시장 통계(901Y014)의 KOSPI 주가이익비율이에요. 시장 전체 수준을 보는 값이라 개별 기업에 그대로 적용하는 배수가 아니에요. 최근 12개월 값이 모두 양수일 때만 각 배수의 역수를 평균한 뒤 다시 뒤집어요. 과거 업종 실적 기준을 예상 실적에 쓰는 비교 가정이에요.</p>
   <div class="scrolltable"><table><thead><tr><th>연도</th>${a.map(r=>`<th>${r[0]}</th>`).join('')}</tr></thead><tbody><tr><th>연말 PER</th>${a.map(r=>`<td>${nf(r[1],2)}배</td>`).join('')}</tr></tbody></table></div>
   <p class="caption">월별 값이 크게 바뀌면 계산 기준이 바뀌었는지 ECOS 통계표 주석을 확인해 주세요. 추출 ${esc(PUB.ecos?.extracted||'')}</p>${kosisBlock()}`,true);
   return;
@@ -132,25 +132,32 @@ function krxSector(c){
  const months=[...new Set(rows.map(r=>r[0]))].sort(),val=(m,kind)=>rows.find(r=>r[0]===m&&r[2]===kind)?.[4];
  return {name:hit[1],ksic:k,market:kosdaq?'코스닥':'코스피',id:t.id,months,val};
 }
+// Static KOSIS snapshot. Cache only immutable results for this market and sector.
+const industryReferences=new Map();
 function industryMultipleFor(c,method){
  const sector=krxSector(c);
  if(!sector||typeof FinoteMultiples==='undefined')return null;
- return FinoteMultiples.industry(PUB.kosis,sector.market==='코스닥'?'KOSDAQ':'KOSPI',sector.name,method);
+ const key=[sector.market,sector.name,method].join('/');
+ if(!industryReferences.has(key)){
+  const ref=FinoteMultiples.industry(PUB.kosis,sector.market==='코스닥'?'KOSDAQ':'KOSPI',sector.name,method);
+  industryReferences.set(key,ref?Object.freeze(ref):null);
+ }
+ return industryReferences.get(key);
 }
 // 거래소가 0이나 빈 값으로 내는 업종 PER은 적자 등으로 산출되지 않은 값이라 0배로 보이지 않게 한다.
 const krxPer=v=>Number.isFinite(v)&&v>0?`${nf(v,2)}배`:'산출 안 됨';
 function sectorLine(c){
  const x=krxSector(c);
  if(!x)return '';
- const m=x.months.at(-1),pers=x.months.slice(-12).map(k=>x.val(k,'주가이익비율')).filter(v=>Number.isFinite(v)&&v>0);
- const pbr=x.val(m,'주가순자산비율'),dy=x.val(m,'배당수익률');
- return `<div class="mref sub"><span class="src mkt">업종 시장</span><span>${x.market} ${esc(x.name)} ${prdText(m)} PER <b>${krxPer(x.val(m,'주가이익비율'))}</b>${Number.isFinite(pbr)?` · PBR ${nf(pbr,2)}배`:''}${Number.isFinite(dy)?` · 배당수익률 ${nf(dy,2)}%`:''}${pers.length>1?` · 최근 ${pers.length}개월 PER ${nf(Math.min(...pers),2)}~${nf(Math.max(...pers),2)}배`:''}</span><button aria-label="업종 시장 배수 설명" class="infolink" data-action="pubinfo" data-value="sector">${icon('info',16)}</button></div>`;
+ const a=industryMultipleFor(c,'PER'),b=industryMultipleFor(c,'PBR');
+ const period=a?.periodLabel||b?.periodLabel||'최근 12개월 양수 자료 부족';
+ return `<div class="mref sub"><span class="src mkt">업종 시장</span><span>${x.market} ${esc(x.name)} · ${period} · PER ${krxPer(a?.multiple)} · PBR ${krxPer(b?.multiple)}</span><button aria-label="업종 시장 배수 설명" class="infolink" data-action="pubinfo" data-value="sector">${icon('info',16)}</button></div>`;
 }
 function sectorPopup(c){
  const x=krxSector(c);
  if(!x){popup('업종 시장 배수','<p>이 기업의 업종에 대응하는 한국거래소 산업별 투자지표가 없어요.</p>',true);return}
  const cell=v=>Number.isFinite(v)?nf(v,2):'–';
- popup(`${x.market} ${x.name} 시장 배수`,`<p>한국거래소가 ${x.market} 상장 종목을 산업별로 묶어 계산한 배수예요. 시장 가격이 반영된 값이라 업종 재무 비율(한국은행)과 다르고, 회사에 그대로 적용하는 배수가 아니에요. 적용 PER은 언제나 ‘내 가정’이에요.</p>
+ popup(`${x.market} ${x.name} 시장 배수`,`<p>한국거래소가 ${x.market} 상장 종목을 산업별로 묶어 계산한 배수예요. 시장 가격이 반영된 값이라 업종 재무 비율(한국은행)과 다르고, 회사에 그대로 적용하는 배수가 아니에요. 최근 12개월 값이 모두 양수일 때만 각 배수의 역수를 평균한 뒤 다시 뒤집어요. 과거 업종 실적 기준을 예상 실적에 쓰는 비교 가정이에요.</p>
  <div class="scrolltable"><table><thead><tr><th>월</th><th>PER</th><th>PBR</th><th>배당률</th></tr></thead><tbody>${x.months.slice().reverse().map(m=>`<tr><th>${prdText(m)}</th><td>${krxPer(x.val(m,'주가이익비율'))}</td><td>${cell(x.val(m,'주가순자산비율'))}배</td><td>${cell(x.val(m,'배당수익률'))}%</td></tr>`).join('')}</tbody></table></div>
  <p class="caption">PER ‘산출 안 됨’은 거래소 값이 0이거나 비어 있는 달이에요(업종 순이익 적자 등). 업종 대응: ${esc(c.name)}의 산업분류 ${esc(x.ksic)} → ${esc(x.name)} (Finote가 정한 대응이라 거래소의 종목별 업종과 다를 수 있어요). <a href="https://kosis.kr/statHtml/statHtml.do?orgId=343&amp;tblId=${encodeURIComponent(x.id)}" target="_blank" rel="noopener noreferrer">KOSIS ${esc(x.id)} 원표</a> · 작성기관 한국거래소 · 추출 ${esc(PUB.kosis?.extracted||'')}</p>`,true);
 }
@@ -249,7 +256,7 @@ function forecastReferences(c){
  const sector=krxSector(c), market=m.find(Boolean);
  const small=x=>Number.isFinite(x)?nf(x,Math.abs(x)<.1&&x!==0?2:1)+'%':'미제공';
  const link=(url,t)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`;
- const kosis=market?`<p><b>KOSIS 업종 지수</b> · ${esc(market.market)} ${esc(market.sector)} · ${m.map((r,i)=>r?(i?'PBR ':'PER ')+nf(r.multiple,4)+'배 ('+prdText(r.period)+')':(i?'PBR':'PER')+' 미제공').join(' · ')} · ${link(market.url,'원표')}</p>`:
+ const kosis=market?`<p><b>KOSIS 업종 지수</b> · ${esc(market.market)} ${esc(market.sector)} · ${m.map((r,i)=>r?(i?'PBR ':'PER ')+nf(r.multiple,4)+'배 ('+r.periodLabel+')':(i?'PBR':'PER')+' 미제공').join(' · ')} · ${link(market.url,'원표')}</p>`:
   `<p><b>KOSIS</b> · ${sector?'같은 업종에서 현재 쓸 수 있는 양수 배수를 찾지 못했어요.':'해당 상장시장과 업종이 맞는 지수를 확인하지 못했어요.'}</p>`;
  const ecos=f?`<p><b>한국은행 ECOS</b> · ${year}년 ${esc(record.name||industryName(code))} · 업종 매출 변화 ${small(f.sales)} · 영업이익률 ${small(f.opm)} · ${link('https://ecos.bok.or.kr/','원표')}</p>`:'<p><b>한국은행 ECOS</b> · 비교할 수 있는 같은 업종 자료를 확인하지 못했어요.</p>';
  return `<aside class="forecast-refs" aria-label="공공 통계 참고"><h2>업종과 비교할 때 보는 자료</h2>${kosis}${ecos}<p>회사 실적·원가율을 대신하는 값이 아니에요. 자동 적용하지 않은 비교 자료예요.</p></aside>`;

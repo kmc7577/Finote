@@ -32,7 +32,7 @@ const FinoteBookValue=(()=>{
     !['KOSPI','KOSDAQ'].includes(ref.market)||typeof ref.sector!=='string'||!ref.sector.trim()||
     !/^\d{4}(0[1-9]|1[0-2])$/.test(ref.period??'')||
     !/^https:\/\/kosis\.kr\/statHtml\/statHtml\.do\?orgId=343&tblId=DT_343_\d{4}_S\d{4}$/.test(ref.url??''))return null;
-  const month=period||ref.period.slice(0,4)+'년 '+Number(ref.period.slice(4))+'월';
+  const month=ref.periodLabel||period||ref.period.slice(0,4)+'년 '+Number(ref.period.slice(4))+'월';
   return {value:ref.multiple, label:ref.market+' '+ref.sector+' · '+month, month, url:ref.url, kind};
  }
  const band=(base=1)=>[.8,1,1.2].map(factor=>({factor,multiple:base*factor}));
