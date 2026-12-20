@@ -11,7 +11,7 @@ COLUMNS = [
 BLOCK = re.compile(r"<(TITLE|TABLE|P)(?=[\s>])[^>]*>(.*?)</\1>", re.S | re.I)
 ROW = re.compile(r"<TR\b[^>]*>(.*?)</TR>", re.S | re.I)
 CELL = re.compile(r"<T[HED]\b[^>]*>(.*?)</T[HED]>", re.S | re.I)
-PERIOD = re.compile(r"사업연도(20\d\d)년0?1월0?1일부터\1년12월31일까지")
+PERIOD = re.compile(r"사업연도(20\d\d)(?:년0?1월0?1일부터\1년12월31일|\.01\.01부터\1\.12\.31)까지")
 UNIT = re.compile(r"당기\(단위[:：](백만원|천원|억원|원)\)$")
 
 
@@ -181,12 +181,41 @@ def note_values(rows, raw_rows, unit, context, content, industry):
     return baseline, [] if financial else additional(rows, spans, unit)
 
 
-def extract_business(xml, industry, name):
+def statement_amount(rows, title, context, year, number):
+    """Only the first, current annual column. Keep separate and consolidated apart."""
+    caption = re.search(r"손익계산서제(\d+)기" + year + r"\.01\.01부터" + year + r"\.12\.31까지", context)
+    unit = re.search(r"\(단위[:：](백만원|천원|억원|원)\)$", context)
+    if not caption or not unit or len(rows) < 2 or len(rows[0]) < 2:
+        return
+    head, row = rows[:2]
+    if head[0] or head[1] != f"제{caption[1]}기" or len(row) != len(head):
+        return
+    if not re.fullmatch(r"(?:매출|매출액|수익\(매출액\)|영업수익|고객과의계약에서생기는수익)(?:\(주[0-9,]+\))?", row[0]):
+        return
+    value = amount(row[1])
+    if value is not None:
+        return [year, "연결" if "연결" in title else "별도·개별", head[1], title,
+                f"표 {number}", row[0], value, unit[1]]
+
+
+def cover_period(xml):
+    # Some amendments contain large correction tables before the report cover.
+    cover = plain(xml[:500000])
+    period = PERIOD.search(cover)
+    if not period and len(xml) > 500000:
+        cover = plain(xml[:1000000])
+        period = PERIOD.search(cover)
+    if period:
+        terms = re.findall(r"제(\d+)기", cover[:period.start()])
+        return period[1], terms[-1] if terms else None
+
+
+def extract_business(xml, industry, name, statements=None):
     """Use the report cover for the period, not the filing date of amendments."""
-    period = PERIOD.search(plain(xml[:500000]))
+    period = cover_period(xml)
     if not period:
         return []
-    year = period[1]
+    year = period[0]
     chapter = title = context = ""
     parent = False
     table = paragraph = 0
@@ -207,7 +236,9 @@ def extract_business(xml, industry, name):
         notes = chapter == "III" and ("연결재무제표주석" in title or title.endswith("(연결)"))
         air = chapter == "II" and industry.startswith("51")
         mobile = chapter == "IV" and industry.startswith("61")
-        if not (notes or air or mobile) or re.search("분기|반기", title):
+        statement = (statements is not None and chapter == "III"
+                     and re.fullmatch(r"[24]-\d+\.(?:연결)?(?:포괄)?손익계산서", title))
+        if not (notes or air or mobile or statement) or re.search("분기|반기", title):
             continue
         location = f"표 {table}" if kind == "TABLE" else f"문단 {paragraph}"
         prefix = [year, chapter + " " + title, location]
@@ -222,6 +253,12 @@ def extract_business(xml, industry, name):
         if mobile and kind == "P":
             found.extend(telecom(content, year))
         if kind == "TABLE":
+            if statement and "단위" in context:
+                raw = ROW.findall(body)
+                fact = statement_amount([[plain(c) for c in CELL.findall(r)] for r in raw[:2]],
+                                        title, context, year, table)
+                if fact:
+                    statements.append(fact)
             unit = UNIT.search(context)
             if air or (notes and unit and not re.search("분기|반기", context + content[:100])):
                 raw_rows = ROW.findall(body)
@@ -233,7 +270,7 @@ def extract_business(xml, industry, name):
                     if extra:
                         options.append([prefix + row for row in extra])
         result.extend(prefix + row for row in found)
-        context = (context + content)[-115:]
+        context = (context + content)[-300 if statement else -115:]
     # Prefer a single direct breakdown to pre-elimination figures. Never
     # stack several axes or replace a previously reconciled v4.3 series.
     if not any(r[7] for r in result):
