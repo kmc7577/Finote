@@ -37,6 +37,9 @@ with sync_playwright() as pw:
     assert '218,787원' in page.locator('.naru-result').inner_text()
     widths(page, 'report')
     form = page.locator('.naru-feedback')
+    assert form.locator('h3').all_text_contents() == ['초코파이·포카칩 같은 과자', '한 주 가치']
+    assert form.locator('input').first.get_attribute('aria-label') == '1. 사는 사람 수 · 초코파이·포카칩 같은 과자'
+    assert form.locator('input').last.bounding_box()['y'] - form.bounding_box()['y'] < 600
     form.locator('input').first.check()
     form.locator('select').select_option('word')
     form.locator('[type=submit]').click()

@@ -151,10 +151,11 @@ const FinoteBusinessView=(()=>{
     '<div class="biz-metrics"><div>예상 '+(c.code==='323410'?'영업수익':'매출')+'<b>'+cash(x.sales)+'</b></div><div>예상 영업이익<b>'+cash(x.op)+'</b></div></div>'+
     '<p>'+esc(why(ctx,x))+'</p><div class="biz-options">'+btn('save',0,'리포트 저장','primary')+
     (qs.length?btn('move',0,'처음부터 다시 답하기'):'')+'</div>'+
-    '<details class="naru-help" open><summary>내 답 수정하기'+(ctx.methods.length>1?' · 마지막 질문에서 평가법 변경 가능':'')+'</summary>'+
+    '<details class="naru-help" open><summary>내 답 수정하기</summary>'+
+    (ctx.methods.length>1?'<p class="caption">마지막 질문에서 평가법도 바꿀 수 있어요.</p>':'')+
     qs.map((z,j)=>btn('edit',j,(j+1)+'. '+z.topic+' · '+z.label+' — '+answer(z,a[z.id]))).join('')+'</details>'+
     '<div id="business-report"></div>'+
-    (typeof NaruFeedback!=='undefined'?NaruFeedback.form(c,qs.map(z=>({id:z.id,label:z.topic+' · '+wording(z,ctx)}))):'');
+    (typeof NaruFeedback!=='undefined'?NaruFeedback.form(c,qs):'');
   }
   const status=ctx.plan.hold||'';
   const reason=q?.variable==='valuation'?(ctx.kind==='PBR'?'보유 자산을 바탕으로 한 주의 가치를 비교해요.':'회사가 한 주당 벌 수 있는 돈으로 비교해요.'):'';

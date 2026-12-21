@@ -126,8 +126,11 @@ footer .footlinks{flex-wrap:wrap}
 @media(max-width:365px){header .brand small,header .actions .workspace-saved span{display:none}.naru-grid{gap:8px}.naru-firm{padding:12px}}
 @media print{.naru-help,.naru-feedback,.naru-entry{display:none}}
 .naru-feedback{background:#f8f7fc;padding:clamp(12px,3vw,24px);margin-top:32px;border-radius:16px}
+.naru-feedback h3{font-size:.94rem;color:var(--deep);margin:14px 0 6px}
+.naru-feedback .feedback-actions{display:flex;flex-wrap:wrap;gap:8px}
+.naru-feedback .feedback-actions button{flex:1 1 auto;margin:0;padding:10px 12px}
 .naru-feedback fieldset{border:0;padding:0;margin:0;min-width:0}
-.naru-feedback legend{font-size:1.17rem;font-weight:700;margin-bottom:12px}
+.naru-feedback legend{font-size:1.17rem;font-weight:700;margin-bottom:0}
 .naru-feedback label:not([hidden]){display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer;margin:8px 0;border-radius:12px;background:#fff;padding:10px 12px}
 .naru-feedback label:has(select){flex-wrap:wrap}
 .naru-feedback select{min-width:0;width:100%;min-height:44px;background:white;border:1px solid #827b99;border-radius:8px}
