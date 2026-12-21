@@ -52,6 +52,7 @@ const FinoteBusiness=(()=>{
   general:['고객','판매 한 건','전체 판매 건수','건당 받는 금액']
  };
  const extra={
+  'M-03':['volume','컴퓨터 한 대에 들어가는 메모리 용량','비슷한 가격의 노트북을 고를 때 보는 램(RAM) 용량을 떠올려 보세요.'],
   shipments:['volume','고객사에 납품할 수량','고객사가 제품을 더 만들거나 재고를 줄일 때 주문량이 어떻게 될지 떠올려 보세요.'],
   contractPrice:['price','같은 제품을 납품하고 받는 가격','비슷한 제품을 파는 다른 회사와의 가격 경쟁을 생각해 보세요.'],
   units:['units','한 번에 사는 개수','같은 크기의 상품을 하나씩 살지, 여러 개씩 살지 떠올려 보세요. 구매 횟수는 그대로예요.'],
@@ -98,7 +99,7 @@ const FinoteBusiness=(()=>{
  const names=['많이 줄어요','조금 줄어요','유지해요','조금 늘어요','많이 늘어요','잘 모르겠어요','건너뛰기'];
  const finite=Number.isFinite;
  const sector=c=>c.ksic||pubCompanies().find(x=>x.code===c.code)?.ksic||'';
- function design(c,h,classic,current,fresh){
+ function design(c,h,classic,current,fresh,capacity){
   const code=c.code,ks=sector(c),group=[],notes=[],links=[];
   const receipt=pubCompanies().find(x=>x.code===code)?.dart.rcept;
   const evidence=FinoteBusinessEvidence[code]?.[0]===receipt?FinoteBusinessEvidence[code]:null;
@@ -134,9 +135,14 @@ const FinoteBusiness=(()=>{
    notes.push('사업보고서 II장 주요 제품 표에서 따로 확인한 '+split.slice(3).map(([name,v])=>name+' '+v.toLocaleString('ko-KR')+'백만 원').join(', ')+'에만 적용해요. 다른 약과 의료기기 매출은 유지해요.',
     '구매자 수와 한 사람의 연간 구매 횟수를 곱해요. 한 번에 사는 양과 회사가 받는 가격은 유지해요. 약국의 판매 가격은 회사가 받는 가격과 다를 수 있어요.');
   }else if(code==='005930'){
-   add('갤럭시 같은 스마트폰','goods',share('스마트폰 등'));
+   add(capacity?'삼성 갤럭시 스마트폰':'갤럭시 같은 스마트폰','goods',share('스마트폰 등'));
    add('컴퓨터에 들어가는 삼성 메모리','chip',share('메모리'));
-   add('TV·모니터','goods',share('TV·모니터 등'));
+   if(capacity){
+    // Only one volume driver. Never apply a previous device-count answer as capacity.
+    Object.assign(group[1],{ids:['M-03','M-02'],frequency:'기기 대수와 삼성의 판매 비중 유지'});
+    notes.push('컴퓨터 한 대에 들어가는 메모리 용량을 메모리 사업 전체의 판매량을 가늠하는 예로 썼어요. 기기 대수와 삼성의 판매 비중은 고정하고, AI 서비스 이용량은 따로 더하지 않았어요. 서버와 휴대폰의 용량 변화가 다르면 실제 결과도 달라져요.');
+   }
+   add(capacity?'삼성 TV·모니터':'TV·모니터','goods',share('TV·모니터 등'));
    notes.push('2026년 1~9월 제품별 연결 매출 비중을 최근 4분기에 적용했어요. 메모리 가격은 메모리만, 스마트폰은 스마트폰 등 제품군만 바꿔요.');
   }else if(code==='005380'){
    add('현대차 신차','car',share('자동차'));notes.push('차량 매출에만 적용해요. 금융·기타 매출과 차종별 구성은 유지해요.');
@@ -287,10 +293,11 @@ const FinoteBusiness=(()=>{
    b.epsShareNote=b.shareNote+' 기간 평균도 기말과 같다고 놓은 추정이에요.';
   }
  }
- function prepare(c,classic=false,revision=4){
+ function prepare(c,classic=false,revision=!classic&&c.code==='005930'?5:4){
   const d=FinoteQuestions.empty(c),h=d.horizon;
-  const fresh=!classic&&revision===4,current=fresh||(!classic&&revision===3);
-  const plan=design(c,h,classic,current,fresh);
+  const capacity=!classic&&revision===5&&c.code==='005930';
+  const fresh=capacity||(!classic&&revision===4),current=fresh||(!classic&&revision===3);
+  const plan=design(c,h,classic,current,fresh,capacity);
   let p;
   if(c.id==='ss'){
    const b=SamsungSimple.baseline(c,FinoteLatestData.companies.ss);
@@ -307,13 +314,52 @@ const FinoteBusiness=(()=>{
    p.base={...p.base,annualDifference:true};
   }
   const refs=!current&&['일반서비스','증권','보험'].includes(krxSector(c)?.name)?{PER:null,PBR:null}:{PER:industryMultipleFor(c,'PER'),PBR:industryMultipleFor(c,'PBR')};
-  const ctx={c,h,p,plan,refs};
+  const ctx={c,h,p,plan,refs,revision};
   const initial=compute(ctx,{});
   const valid=kind=>refs[kind]&&initial.metrics[kind]>0&&Number.isFinite(initial.metrics[kind]);
   const preferBook=c.code==='329180'||c.id==='ss'||traits(c).cyc||p.base.financial||!(h.row[2]>0);
   ctx.methods=plan.hold&&c.code!=='329180'?[]:(preferBook?['PBR','PER']:['PER','PBR']).filter(valid);
   return select(ctx,ctx.methods[0]||null);
  }
+ // Copy belongs to a company and a decision. The answer scale and formulas stay shared.
+ const samsungCopy={
+  '0-C-01':{
+   subject:'새 갤럭시 스마트폰을 사는 사람 수',
+   hint:'주변에서 휴대폰을 바꿀 때 갤럭시를 고르는 사람과 쓰던 폰을 더 오래 쓰는 사람을 떠올려 보세요.'
+  },
+  '0-C-02':{
+   label:'갤럭시 한 대의 할인 후 가격',subject:'갤럭시 스마트폰 한 대를 살 때 실제로 내는 돈',
+   hint:'비슷한 성능과 저장 용량의 갤럭시를 비교해 보세요. 출시 가격이 같아도 할인 폭에 따라 달라져요.'
+  },
+  '1-M-03':{
+   scene:'AI로 사진을 편집할 때 내 컴퓨터가 직접 처리하면 내 컴퓨터의 메모리를, 인터넷으로 맡기면 서버의 메모리를 써요. 삼성전자는 양쪽에 메모리를 팔아요.',
+   subject:'새 컴퓨터 한 대에 들어가는 메모리 용량',
+   scope:'기기 수와 삼성의 점유율은 고정하고, 이 답을 삼성 메모리 전체 판매량에 적용해요.'
+  },
+  '1-M-02':{
+   subject:'컴퓨터 회사가 같은 용량의 삼성 메모리를 사는 가격',
+   hint:'같은 용량이라도 주문이 몰리면 값이 오를 수 있고, 재고가 쌓이면 내릴 수 있어요.',
+   scope:'건너뛰면 가격을 유지해요. 가격을 바꿔도 같은 양을 만드는 비용은 고정해요.'
+  },
+  '2-C-01':{
+   subject:'삼성 TV나 모니터를 새로 사는 사람 수',
+   hint:'이사할 때 TV를 바꾸거나 책상에 모니터를 놓을 때, 삼성 제품을 고를지 지금 쓰던 화면을 계속 쓸지 떠올려 보세요.'
+  },
+  '2-C-02':{
+   label:'TV·모니터 한 대의 할인 후 가격',subject:'삼성 TV나 모니터 한 대를 살 때 실제로 내는 돈',
+   hint:'화면 크기와 화질이 비슷한 제품끼리 비교해요. 행사 때 받는 할인도 생각해 보세요.'
+  },
+  V2:{
+   comparison:'삼성전자가 자산 100원으로 이익을 내는 힘은 같은 업종의 다른 회사와 비교해 어떨까요?',
+   hint:'예를 들어 비슷한 공장을 갖고 있어도 주문량에 따라 공장을 돌리는 날수가 달라져요.',
+   scope:'건너뛰면 업종 평균을 써요. 한 단계마다 업종 평균을 쓴 한 주 가치의 10%만큼 달라져요.'
+  },
+  V1:{
+   comparison:'같은 업종의 다른 회사들에 비해 삼성전자는 얼마나 꾸준히 이익을 낼 수 있을까요?',
+   hint:'메모리 값이 오르내릴 때 갤럭시와 TV 판매가 전체 이익에 어떤 영향을 줄지 떠올려 보세요.',
+   scope:'건너뛰면 업종 평균을 써요. 한 단계마다 업종 평균을 쓴 한 주 가치의 10%만큼 달라져요.'
+  }
+ };
  function select(ctx,method){
   const kind=ctx.methods.includes(method)?method:ctx.methods[0]||null;
   const questions=ctx.plan.questions.filter(q=>q.variable!=='valuation');
@@ -321,6 +367,9 @@ const FinoteBusiness=(()=>{
    const id=kind==='PER'?'V1':'V2';
    const [variable,label,hint]=T[id];
    questions.push({id,variable,hint,label,topic:ctx.c.name});
+  }
+  if(ctx.c.code==='005930'&&ctx.revision===5){
+   return {...ctx,kind,plan:{...ctx.plan,questions:questions.map(q=>({...q,...samsungCopy[q.id]}))}};
   }
   return {...ctx,kind,plan:{...ctx.plan,questions}};
  }

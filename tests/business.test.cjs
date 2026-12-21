@@ -30,7 +30,7 @@ test('Nongshim split before discounts, single compounding, no spill to snacks',(
  assert.ok(JSON.stringify(V.report(ctx,{V1:'skip'})).includes('답하지 않음'));
 });
 test('Samsung memory quote applies only to memory, volume and price interact',()=>{
- const ctx=get('005930'),old=B.compute(ctx,{}),x=B.compute(ctx,{'1-M-01':2,'1-M-02':-1});
+ const ctx=B.prepare(firms.get('005930'),false,4),old=B.compute(ctx,{}),x=B.compute(ctx,{'1-M-01':2,'1-M-02':-1});
  const amount=5944634.94*336314110/500626123;
  close(x.sales,5944634.94+.045*amount);
  close(x.op,2742393.51+amount*(.1*2742393.51/5944634.94-.055));
@@ -311,4 +311,43 @@ test('v4 keeps existing segment boundaries and factory-use exceptions',()=>{
   assert.ok(ctx.plan.notes.some(n=>n.includes('공장에서 쓰는 제품')));
   assert.ok(ctx.plan.notes.every(n=>!n.includes('거래소 목록')));
  }
+});
+
+test('Samsung pilot identifies each product without the step heading and keeps existing analyses intact',()=>{
+ const c=firms.get('005930'),drafts=context.state||vm.runInContext('state',context);
+ const original=drafts.business;
+ try{
+  drafts.business={};
+  const ctx=V.context(c);
+  assert.equal(ctx.revision,5);
+  const products=[/갤럭시.*사람 수/,/갤럭시.*내는 돈/,/한 대.*메모리 용량/,/같은 용량의 삼성 메모리.*가격/,/삼성 TV.*사람 수/,/삼성 TV.*내는 돈/,/삼성전자.*이익/];
+  assert.equal(ctx.plan.questions.length,products.length);
+  for(const [at,product] of products.entries()){
+   drafts.business[c.id]={revision:5,at,answers:{}};
+   const screen=V.view(c),heading=screen.match(/id="biz-ask">([^<]+)/)[1];
+   assert.match(heading,product);
+   assert.ok(heading.includes(ctx.h.target.slice(0,4)));
+   if(at<6)assert.match(heading,/최근 1년/);
+   if(at===2)assert.match(screen,/AI로 사진.*서버.*삼성전자.*삼성 메모리 전체 판매량/);
+  }
+  const answers={'1-M-01':-2,'1-M-03':2,'1-M-02':-1};
+  const amount=5944634.94*336314110/500626123;
+  const x=B.compute(ctx,answers);
+  close(x.sales,5944634.94+.045*amount);
+  close(x.op,2742393.51+amount*(.1*2742393.51/5944634.94-.055));
+  assert.equal(Math.round(x.value),437334);
+  assert.equal(Math.round(B.compute(ctx,{'1-M-03':1}).value),442589);
+  const written=JSON.stringify(V.report(ctx,answers));
+  assert.match(written,/기기 대수와 삼성의 판매 비중.*컴퓨터 한 대에 들어가는 메모리 용량/);
+  assert.doesNotMatch(written,/기기마다 쓰는 양 유지|기기의 생산 대수/);
+  const alternate=B.select(ctx,'PER');
+  assert.match(alternate.plan.questions.at(-1).comparison,/삼성전자.*꾸준히/);
+  close(B.compute(alternate,answers).sales,x.sales);
+  drafts.business[c.id]={revision:4,at:2,answers};
+  const old=V.context(c);
+  assert.match(V.view(c),/기기의 생산 대수/);
+  close(B.compute(old,answers).sales,5944634.94+(.9*.95-1)*amount);
+  assert.doesNotMatch(JSON.stringify(V.report(old,answers)),/AI로 사진|한 대에 들어가는 메모리 용량/);
+  assert.equal(get('000660').revision,4);
+ }finally{drafts.business=original;}
 });
