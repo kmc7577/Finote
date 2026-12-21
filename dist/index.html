@@ -5,28 +5,29 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Finote">
-<title>Finote · 기업분석 노트</title>
+<meta name="apple-mobile-web-app-title" content="나루">
+<title>나루 · 내 생각으로 그려보는 한 주의 가치</title>
 <meta name="description" content="기업의 매출과 영업이익 변화를 한눈에 확인하고, 경쟁사 비교와 밸류에이션 가정을 분석 노트에 정리하세요.">
-<link rel="icon" href="mark.svg">
+<link rel="icon" href="naru.svg">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="studio.css">
 <link rel="stylesheet" href="preview.css">
 <link rel="stylesheet" href="feedback.css">
 <link rel="stylesheet" href="questions.css">
-<link rel="stylesheet" href="guided-value.css?v=23"><link rel="stylesheet" href="business.css">
+<link rel="stylesheet" href="guided-value.css?v=30"><link rel="stylesheet" href="business.css">
+<link rel="stylesheet" href="naru.css">
 </head>
 <body>
 <header><div class="shell head">
-<button class="brand" data-action="home" aria-label="Finote 홈"><img src="mark.svg" alt="" width="34" height="36">Finote</button>
+<button class="brand" data-action="home" aria-label="나루 홈"><img src="naru.svg" alt="" width="34" height="36">나루<small>BETA</small></button>
 <nav class="primary-switch" aria-label="주 메뉴"></nav>
 <div class="actions">
 <button data-action="search" class="search" aria-label="기업명, 종목코드 검색" aria-keyshortcuts="Meta+K Control+K"><span data-icon="search"></span><span>기업명, 종목코드 검색</span><kbd>⌘ K</kbd></button>
-<button class="btn workspace-saved" data-action="page" data-value="5">저장한 분석</button>
+<button class="btn workspace-saved" data-action="page" data-value="5"><span data-icon="doc"></span>저장한 분석</button>
 
 </div></div></header>
 <main class="shell" id="main"></main>
-<footer class="shell"><span>Finote &nbsp;·&nbsp; 이 브라우저에만 저장됩니다.</span><span class="footlinks"><details class="more-tools"><summary>다른 도구</summary><div><button class="link" data-action="page" data-value="1">기업 비교</button><button class="link" data-action="page" data-value="2">기존 밸류에이션</button><button class="link" data-action="page" data-value="3">분석 노트</button><button class="link" data-action="page" data-value="4">기업 리포트</button></div></details><button class="link" data-action="lessonList">평가법 배우기</button><button class="link" data-action="intro" data-value="0"><span data-icon="info"></span>앱 소개</button><button class="link" data-action="pubsources">공공 자료</button><button class="link" data-action="backup"><span data-icon="db"></span>백업 및 복원</button></span></footer>
+<footer class="shell"><span>나루 &nbsp;·&nbsp; 이 브라우저에만 저장됩니다.</span><span class="footlinks"><details class="more-tools"><summary>다른 도구</summary><div><button class="link" data-action="page" data-value="1">기업 비교</button><button class="link" data-action="page" data-value="2">기존 밸류에이션</button><button class="link" data-action="page" data-value="3">분석 노트</button><button class="link" data-action="page" data-value="4">기업 리포트</button></div></details><button class="link" data-action="lessonList">평가법 배우기</button><button class="link" data-action="about"><span data-icon="info"></span>앱 소개</button><button class="link" data-action="pubsources">공공 자료</button><button class="link" data-action="backup"><span data-icon="db"></span>백업 및 복원</button></span></footer>
 <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="shared/engine.js"></script>
@@ -75,5 +76,8 @@
 <script src="data/product-families.js"></script>
 <script src="business-model.js"></script>
 <script src="business-view.js"></script>
-<script src="app.js?v=29"></script><script src="feedback.js"></script>
+<script src="data/naru-beta.js"></script>
+<script src="naru.js"></script>
+<script src="naru-feedback.js"></script>
+<script src="app.js?v=30"></script><script src="feedback.js"></script>
 </body></html>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 90">
+ <view id="phone" viewBox="0 0 100 90"/><view id="pie" viewBox="100 0 100 90"/><view id="car" viewBox="200 0 100 90"/><view id="web" viewBox="300 0 100 90"/>
+ <g fill="#EAE5FF"><circle cx="50" cy="45" r="39"/><circle cx="150" cy="45" r="39"/><circle cx="250" cy="45" r="39"/><circle cx="350" cy="45" r="39"/></g>
+ <g transform="rotate(-15 47 46)">
+ <rect x="21" y="14" width="34" height="58" rx="6" fill="#9A82FF"/>
+ <g fill="#351D8C" stroke="#DED4FF" stroke-width="1.5"><circle cx="28" cy="21" r="4"/><circle cx="28" cy="31" r="4"/><circle cx="28" cy="41" r="4"/></g></g>
+ <g transform="rotate(12 59 43)"><rect x="43" y="9" width="36" height="65" rx="6" fill="#FFF" stroke="#3D259A" stroke-width="3"/>
+ <path fill="#C1B3FF" d="M46 51Q54 31 76 27v39q0 5-4 5H50q-4 0-4-4Z"/><path fill="#643EF5" d="M46 57Q62 64 76 38v29q0 4-4 4H50q-4 0-4-4Z"/>
+ <circle cx="61" cy="14" r="1.6" fill="#291B52"/></g>
+ <g transform="rotate(12 150 46)"><rect x="124" y="14" width="55" height="52" rx="6" fill="#7854F5"/><path d="M126 20h52m-52 40h52" stroke="#B49FFF" stroke-width="4" stroke-dasharray="2 2"/><path d="M150 30q-7-10-12-1t12 18q18-10 12-18-5-9-12 1" fill="white"/></g>
+ <path fill="#402590" d="M107 52h58v12c0 21-58 21-58 0Z"/><path fill="#FFF" d="M107 55q27 21 58 0v7q-28 20-58 0Z"/><ellipse fill="#8669EF" cx="136" cy="52" rx="29" ry="13"/><path stroke="#BEAEFF" stroke-width="3" stroke-linecap="round" d="M118 51q6-6 21-5"/>
+ <path fill="#603BDF" d="M209 49l10-2 15-19q3-4 10-4h24q6 0 9 5l11 17q6 2 6 9v9h-87q-4-1-3-7t5-8"/>
+ <path fill="#F9F7FF" d="M227 46l12-15h11v15m5 0V31h13l11 15"/><path d="M204 57h89v7h-89z" fill="#997BFA"/>
+ <g stroke="#31216B" stroke-width="6" fill="#DACFFF"><circle cx="223" cy="64" r="8"/><circle cx="274" cy="64" r="8"/></g><path d="M206 52h10" stroke="white" stroke-width="4"/>
+ <g transform="rotate(-9 350 45)"><rect x="316" y="19" width="68" height="51" rx="7" fill="white" stroke="#6743EF" stroke-width="3"/><path fill="#6743EF" d="M316 25q0-6 6-6h56q6 0 6 6v6h-68Z"/><path d="M321 25h13" stroke="white" stroke-width="3" stroke-dasharray="3 2"/>
+ <rect x="324" y="40" width="48" height="16" rx="6" fill="#E4DEFF"/><path d="M330 51v-6l6 6v-6" fill="none" stroke="#643EF5" stroke-width="3"/>
+ <circle cx="368" cy="49" r="12" stroke="#432491" stroke-width="5" fill="#B7A6FF" fill-opacity=".7"/><path d="M377 59l11 13" stroke-linecap="round" stroke="#432491" stroke-width="7"/></g>
+</svg>

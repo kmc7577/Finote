@@ -39,7 +39,17 @@ def run(browser,code,folder):
             assert page.evaluate('state.business[active().id].answers[Object.keys(state.business[active().id].answers)[0]]')==1
         while options().count():step(2)
     check()
-    if code in ('000040','272450'):assert '손실도 커져요' in check()
+    if not page.evaluate('Naru.count(active())'):
+        assert '간단분석 준비 중' in check() and not options().count()
+        page.reload()
+        assert '간단분석 준비 중' in check() and not options().count()
+        page.locator('main [data-value="0"]').tap()
+        assert page.locator('#chart').count() and '간단분석 준비 중' in check()
+        assert not errors,errors
+        print(code,'준비 중',flush=True)
+        page.close()
+        return
+    assert options().count()==7 and not page.locator('.biz-metrics,.naru-result').count()
     if code=='005930':
         step(0)
         page.locator('[data-op=move]').first.tap()
@@ -79,7 +89,7 @@ def run(browser,code,folder):
     txt=check_output(['pdftotext',str(pdf),'-']).decode()
     compact=lambda s:re.sub(r'\s+','',s)
     assert compact(title) in compact(txt),(code,txt[:130])
-    assert '원문' in txt
+    assert '원문' in txt and '나루' in txt and '반영후' in compact(txt)
     if code in checks:assert compact(checks[code]) in compact(txt),(code,checks[code])
     if '조화평균' in raw:
         assert '조화평균' in compact(txt)
@@ -89,6 +99,13 @@ def run(browser,code,folder):
         assert '생산을맡기는브랜드수' in compact(txt)
         assert '1.05×1×1×1' in compact(txt)
     if '조금 늘어요' in raw:assert '조금늘어요' in compact(txt)
+    assert page.locator('.naru-feedback input').count()==page.evaluate('Naru.count(active())+1')
+    page.locator('.naru-feedback input').first.tap()
+    page.locator('.naru-feedback [type=submit]').tap()
+    assert '외부로 보내지 않았어요' in page.locator('.naru-feedback [role=status]').inner_text()
+    page.locator('[data-op=edit]').first.tap()
+    step(2)
+    assert page.locator('.written-result').inner_text()!=title
     if page.locator('[data-op=move]').count():
         page.locator('[data-op=move]').first.tap()
         step(5)
@@ -98,13 +115,13 @@ def run(browser,code,folder):
         go()
         assert page.locator('.written-result').inner_text()==title
     if code=='005930':
-        page.locator('[data-op=move]').last.tap()
+        page.locator('[data-op=edit]').last.tap()
         page.locator('[data-op=method]').last.tap()
         step(3)
         assert '간단분석 · PER' in check()
         assert '업종 배수 × 1.1' in check()
         assert page.evaluate('state.business.ss.answers.V2===undefined')
-        page.locator('[data-op=move]').last.tap()
+        page.locator('[data-op=edit]').last.tap()
         page.locator('[data-op=method]').first.tap()
         step(2)
         assert page.locator('.written-result').inner_text()==title
@@ -115,5 +132,5 @@ def run(browser,code,folder):
     page.close()
 with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
     browser=pw.chromium.launch(executable_path=sys.argv[2] if len(sys.argv)>2 else None)
-    for code in CASES:run(browser,code,Path(tmp))
+    for code in (sys.argv[3:] or CASES):run(browser,code,Path(tmp))
     browser.close()

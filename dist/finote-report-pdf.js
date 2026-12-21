@@ -60,7 +60,7 @@ const FinoteReportPdf=(()=>{
    }
    return out;
   };
- const navy='.083 .135 .224',quiet='.31 .37 .49',accent='.078 .255 .65',edge='.80 .85 .93',wash='.934 .95 .99';
+ const navy='.12 .105 .16',quiet='.33 .31 .40',accent='.32 .16 .81',edge='.87 .85 .94',wash='.962 .95 1';
   let cur=null,pages=[],y=0,group=null;
   function add(str){cur.ops.push(str);}
   const text=(x,t,s,z=10.5,c=navy,bold=false,header=false)=>{
@@ -82,7 +82,7 @@ const FinoteReportPdf=(()=>{
   function page(id,continued=false){
    group=id;const [part,title]=modes[id];cur={ops:[],links:[],part};pages.push(cur);
    fill(L,36,[[0,0],[15,0],[12,4],[5,4],[5,7],[10,7],[8,10],[5,10],[5,14],[0,14]],accent);
-   text(L+21,48,'Finote  /  기업 리서치',11,navy,true);right(R,48,part,9.2,accent,true);ruleLine(L,61,R);
+   text(L+21,48,'나루  /  기업 리서치',11,navy,true);right(R,48,part,9.2,accent,true);ruleLine(L,61,R);
    y=95;
    if(continued){
     for(const s of lines(model.company+'  /  '+title+' · 계속',16,WIDTH,true)){text(L,y,s,16,navy,true,true);y+=21;}
@@ -193,7 +193,7 @@ const FinoteReportPdf=(()=>{
   for(const s of all.filter(s=>s?.title&&!recognized.has(s.title)))section(s.title,s.rows,{bullet:true});
   const total=pages.length;
   for(const [i,p] of pages.entries()){
-   cur=p;ruleLine(L,800,R);text(L,819,'Finote  /  기업 리서치',8,quiet,true);
+   cur=p;ruleLine(L,800,R);text(L,819,'나루  /  기업 리서치',8,quiet,true);
    right(R-41,819,'가정 기반 계산 · 투자 권유 아님',8,quiet);
    right(R,819,String(i+1).padStart(2,'0')+' / '+String(total).padStart(2,'0'),8,navy,true);
   }
