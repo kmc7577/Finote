@@ -50,6 +50,14 @@ const FinoteProjection=(()=>{
    netDefault=predictedOp+(actual.net-actual.op);
    out.netRule='공시에서 영업이익과 순이익의 차이(이자·세금·영업 외 손익 등)가 같은 금액이라고 놓았어요. 각 항목을 따로 추정하지 않았어요.';
    out.config.netDifference=actual.net-actual.op;
+  }else if(x.holdExceptionalBridge===true && x.targetOnly===true && actual.annualDifference===true &&
+           actual.automatic===true && !actual.financial && is(predictedOp) && is(actual.op) &&
+           is(actual.net) && is(actual.pretax) && is(actual.tax) && zeroNear(actual.pretax-actual.tax,actual.net)){
+   // Opt in only for a separately reviewed expense bridge with a large historical tax credit.
+   engine='actual-bridge';
+   out.config.netDifference=actual.net-actual.op;
+   netDefault=predictedOp+out.config.netDifference;
+   out.netRule='영업 외 손익과 세금 효과를 기준 금액에 고정해요. 과거의 큰 세금 혜택이 반복되지 않으면 순이익이 더 낮아질 수 있어요.';
   }else if(is(netRef)&&f(netRef,-35,65)){
    engine='net-margin';
    netDefault=forecastSales*netRef/100;
