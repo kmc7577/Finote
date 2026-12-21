@@ -60,11 +60,10 @@ export default function AnswerDemo() {
           가상 과자 회사 · 질문 1
         </legend>
         <p className="text-xl font-semibold leading-snug text-ink sm:text-2xl">
-          2년 뒤에는 이 회사 과자를 사 먹는 사람이 지금보다 많아질까요?
+          2년 뒤에는 이 회사 과자를 사 먹는 사람이 최근 1년보다 많아질까요?
         </p>
         <p className="mt-2 text-[0.95rem] leading-relaxed text-muted">
-          비교 기준은 최근 1년이에요. 편의점에서 본 것, 주변에서 들은 것처럼
-          떠오르는 대로 골라 보세요.
+          편의점에서 본 것, 주변에서 들은 것처럼 떠오르는 대로 골라 보세요.
         </p>
 
         <div className="mt-5 grid grid-cols-2 gap-2">
@@ -95,7 +94,7 @@ export default function AnswerDemo() {
 
         <p className="mt-5 rounded-xl border border-dashed border-line px-4 py-3 text-sm leading-relaxed text-muted">
           답을 바꿔도 그대로 두는 것: 최근 1년 매출 100억 원, 순이익률 10%,
-          주식 100만 주, 같은 업종 배수 15배
+          주식 100만 주, 같은 업종 평균 배수 15배
         </p>
       </fieldset>
 
@@ -139,7 +138,7 @@ export default function AnswerDemo() {
                 note={
                   picked.change === 0
                     ? "그대로 두기로 고른 답이에요"
-                    : `‘${picked.label}’를 앱 눈금으로 옮긴 값`
+                    : "‘조금’은 5%, ‘많이’는 10%로 계산해요"
                 }
               />
               <Row
@@ -154,7 +153,7 @@ export default function AnswerDemo() {
               <Row
                 term="한 주의 가치"
                 desc={`${won(now.eps)} × 15배`}
-                note="같은 업종 평균 배수(가상)"
+                note="같은 업종 회사들의 평균 배수예요(가상)"
               />
             </dl>
           </>
@@ -171,7 +170,7 @@ export default function AnswerDemo() {
           </div>
         )}
 
-        <p className="mt-auto pt-5 text-xs leading-relaxed text-muted">
+        <p className="mt-auto pt-5 text-sm leading-relaxed text-muted">
           가상 회사의 예시 숫자예요. 한 주의 가치는 가정에 따른 계산값이며,
           실제 주가가 이렇게 움직인다는 뜻이 아니에요.
         </p>
@@ -195,7 +194,7 @@ function Row({
       <dd className="min-w-0 font-medium text-ink">
         {desc}
         {note && (
-          <span className="mt-0.5 block text-xs font-normal text-muted">
+          <span className="mt-0.5 block text-sm font-normal text-muted">
             {note}
           </span>
         )}

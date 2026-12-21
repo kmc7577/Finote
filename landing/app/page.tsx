@@ -13,7 +13,6 @@ export default function Home() {
       <Header />
       <main id="main">
         <Hero />
-        <Demo />
         <Features />
         <Steps />
         <Principles />
@@ -92,11 +91,26 @@ function SectionHead({
   id,
   title,
   lead,
+  align = "center",
 }: {
   id: string;
   title: string;
   lead: string;
+  align?: "center" | "split";
 }) {
+  if (align === "split") {
+    return (
+      <div className="grid gap-4 md:grid-cols-[1fr_1.15fr] md:items-end md:gap-12">
+        <h2
+          id={id}
+          className="text-[1.75rem] font-bold leading-tight tracking-[-0.03em] text-ink sm:text-4xl"
+        >
+          {title}
+        </h2>
+        <p className="text-[1.05rem] leading-relaxed text-muted">{lead}</p>
+      </div>
+    );
+  }
   return (
     <div className="mx-auto max-w-2xl text-center">
       <h2
@@ -161,7 +175,7 @@ function Hero() {
       className="relative isolate overflow-hidden bg-gradient-to-b from-mist via-lilac/70 to-paper"
     >
       <div className="hero-grid pointer-events-none absolute inset-0 -z-10" />
-      <div className="mx-auto max-w-4xl px-5 pb-20 pt-20 text-center sm:px-8 sm:pb-24 sm:pt-28">
+      <div className="mx-auto max-w-4xl px-5 pt-20 text-center sm:px-8 sm:pt-28">
         <h1
           id="hero-title"
           className="text-[2.35rem] font-bold leading-[1.18] tracking-[-0.045em] text-ink sm:text-6xl sm:leading-[1.12]"
@@ -176,34 +190,21 @@ function Hero() {
         </p>
         <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <PrimaryLink href={links.simple}>간단분석 시작하기</PrimaryLink>
-          <SecondaryLink href="#demo">예시로 먼저 보기</SecondaryLink>
+          <SecondaryLink href={links.app}>기업 실적부터 보기</SecondaryLink>
         </div>
         <p className="mt-6 text-sm text-muted">
           가입 없이 바로 쓸 수 있고, 분석 기록은 내 브라우저에만 저장돼요.
         </p>
       </div>
-    </section>
-  );
-}
-
-/* ───────────── 예시 ───────────── */
-
-function Demo() {
-  return (
-    <section
-      aria-labelledby="demo-title"
-      className="scroll-mt-20 px-5 pb-24 sm:px-8"
-      id="demo"
-    >
-      <div className="mx-auto max-w-6xl">
-        <SectionHead
-          id="demo-title"
-          title="답 하나를 바꾸면 무엇이 달라질까요"
-          lead="아래 답을 하나씩 눌러 보세요. 다른 조건은 그대로 두고, 고른 답이 매출에서 한 주의 가치까지 어떻게 이어지는지 바로 보여 줘요."
-        />
-        <div className="mt-12">
-          <AnswerDemo />
-        </div>
+      <div
+        id="demo"
+        className="mx-auto mt-14 max-w-6xl scroll-mt-20 px-5 pb-24 sm:mt-16 sm:px-8"
+      >
+        <p className="mb-5 text-center text-[1rem] font-medium text-ink-soft">
+          가상 회사로 직접 눌러 보세요. 답 하나가 한 주의 가치까지 어떻게
+          이어지는지 바로 보여 줘요.
+        </p>
+        <AnswerDemo />
       </div>
     </section>
   );
@@ -220,6 +221,7 @@ function Features() {
       <div className="mx-auto max-w-6xl">
         <SectionHead
           id="features-title"
+          align="split"
           title="어려운 말 대신, 내가 아는 것으로"
           lead="매출과 이익은 알지만 기업가치평가는 낯선 분을 위해 만들었어요. 질문은 쉽게, 계산은 한 번씩만."
         />
@@ -230,7 +232,7 @@ function Features() {
             body="공시 용어나 지역·부문 구분 대신, 그 회사 하면 떠오르는 제품과 서비스로 물어요. 답은 회사 전체 매출에 한 번 적용해요."
           >
             <div className="rounded-xl border border-line bg-paper p-4">
-              <p className="text-xs font-medium text-muted">예: 오리온</p>
+              <p className="text-sm font-medium text-muted">예: 오리온</p>
               <p className="mt-1.5 text-[0.95rem] font-semibold leading-snug text-ink">
                 2년 뒤에는 초코파이·포카칩 같은 오리온 과자를 사 먹는 사람이
                 지금보다 많아질까요?
@@ -239,7 +241,7 @@ function Features() {
                 {["조금 줄어요", "비슷해요", "조금 늘어요"].map((t, i) => (
                   <span
                     key={t}
-                    className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
+                    className={`rounded-lg border px-2.5 py-1 text-sm font-medium ${
                       i === 2
                         ? "border-blue bg-blue text-white"
                         : "border-line text-ink-soft"
@@ -270,7 +272,7 @@ function Features() {
                 </span>
               </div>
               <div className="mt-3 border-t border-line pt-3">
-                <p className="text-xs text-muted">이 사업의 매출</p>
+                <p className="text-sm text-muted">이 사업의 매출</p>
                 <p className="mt-0.5 font-semibold text-ink">
                   1.10 × 0.95 − 1 = +4.5%
                 </p>
@@ -285,7 +287,7 @@ function Features() {
             <dl className="rounded-xl border border-line bg-paper p-4 text-sm">
               {[
                 ["내가 고른 방향", "조금 늘어요"],
-                ["앱이 정한 숫자", "+5%, 앱의 교육용 눈금"],
+                ["앱이 정한 숫자", "+5% (‘조금’은 5%로 계산)"],
                 ["실적 출처", "OpenDART 정기보고서"],
               ].map(([k, v], i) => (
                 <div
@@ -357,19 +359,17 @@ function Steps() {
       <div className="mx-auto max-w-6xl">
         <SectionHead
           id="how-title"
+          align="split"
           title="네 단계면 끝나요"
           lead="숫자를 직접 입력하지 않아도 돼요. 방향을 고르면 계산은 나루가 해요."
         />
-        <ol className="mt-14 grid gap-px overflow-hidden rounded-3xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="mt-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
           {STEPS.map((s, i) => (
-            <li key={s.title} className="bg-paper p-6 sm:p-7">
-              <span
-                aria-hidden="true"
-                className="inline-flex size-9 items-center justify-center rounded-full bg-blue-tint text-[0.95rem] font-bold text-blue"
-              >
-                {i + 1}
+            <li key={s.title} className="border-t-2 border-blue/25 pt-5">
+              <span className="text-[0.95rem] font-bold text-blue">
+                {i + 1}단계
               </span>
-              <h3 className="mt-4 text-lg font-bold tracking-[-0.02em] text-ink">
+              <h3 className="mt-2 text-lg font-bold tracking-[-0.02em] text-ink">
                 {s.title}
               </h3>
               <p className="mt-2 leading-relaxed text-muted">{s.body}</p>
@@ -397,8 +397,8 @@ const PRINCIPLES = [
     body: "판매량이 늘 거라는 생각과 비용이 줄 거라는 생각을 모두 매출 증가로 처리하지 않아요. 각각 맞는 자리에 한 번씩만 넣어요.",
   },
   {
-    title: "기록은 내 브라우저에만 있어요",
-    body: "가입이 없고, 분석 기록은 지금 쓰는 브라우저에 저장돼요. 백업 파일로 직접 보관할 수 있어요.",
+    title: "출처와 기준일을 밝혀요",
+    body: "공시에서 가져온 숫자에는 어디서 가져왔는지, 언제 기준인지 함께 적어요.",
   },
 ];
 
