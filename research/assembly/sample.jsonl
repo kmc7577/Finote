@@ -1,0 +1,300 @@
+{"code":"005930","name":"삼성전자","receipt":"20260310002820","groups":[{"mode":"phone","word":"Galaxy","product":"갤럭시 스마트폰","section":"연구","pos":1416,"hits":0},{"mode":"memory","word":"메모리","product":"삼성 메모리","section":"제품","pos":507,"hits":0},{"mode":"screen","word":"TV","product":"삼성 TV나 모니터","section":"제품","pos":11,"hits":1}],"counts":[5,4,2]}
+{"code":"000660","name":"SK하이닉스","receipt":"20260317000635","groups":[{"mode":"chip","word":"D램","product":"SK하이닉스 D램","section":"연구","pos":2716,"hits":0},{"mode":"chip","word":"낸드","product":"SK하이닉스 낸드 메모리","section":"연구","pos":935,"hits":0}],"counts":[1,3,2]}
+{"code":"005380","name":"현대자동차","receipt":"20260318001394","groups":[{"mode":"car","word":"세단","product":"현대차 세단","section":"기타","pos":12449,"hits":0},{"mode":"suv","word":"SUV","product":"현대차 SUV","section":"매출","pos":1350,"hits":0}],"counts":[10,5,2]}
+{"code":"000270","name":"기아","receipt":"20260312001224","groups":[{"mode":"car","word":"세단","product":"기아 세단","section":"기타","pos":2869,"hits":0},{"mode":"suv","word":"SUV","product":"기아 SUV","section":"매출","pos":1657,"hits":0}],"counts":[4,0,2]}
+{"code":"035420","name":"NAVER","receipt":"20260313001021","groups":[{"mode":"ads","word":"검색광고","product":"네이버 검색 광고","section":"매출","pos":564,"hits":0},{"mode":"shop","word":"쇼핑","product":"네이버 쇼핑","section":"제품","pos":387,"hits":0}],"counts":[5,5,2]}
+{"code":"035720","name":"카카오","receipt":"20260318001423","groups":[{"mode":"ads","word":"카카오톡","product":"카카오톡 광고","section":"제품","pos":82,"hits":1}],"counts":[7,10,2]}
+{"code":"323410","name":"카카오뱅크","receipt":"20260318000884","groups":[{"mode":"bank","word":"대출","product":"카카오뱅크 대출","section":"제품","pos":597,"hits":8}],"counts":[58,0,0]}
+{"code":"000020","name":"동화약품","receipt":"20260318001027","groups":[{"mode":"otc","word":"활명수","product":"활명수","section":"제품","pos":48,"hits":2},{"mode":"otc","word":"판콜","product":"판콜","section":"제품","pos":105,"hits":2}],"counts":[18,4,2]}
+{"code":"000100","name":"유한양행","receipt":"20260312001236","groups":[{"mode":"otc","word":"안티푸라민","product":"안티푸라민","section":"제품","pos":62,"hits":1}],"counts":[23,0,2]}
+{"code":"003550","name":"LG","receipt":"20260318001025","groups":[{"mode":"hold","word":"지주회사","product":"LG 계열사","section":"제품","pos":52,"hits":0}],"counts":[51,0,1]}
+{"code":"330590","name":"롯데리츠","receipt":"20260310002810","groups":[{"mode":"rent","word":"임대","product":"롯데리츠 임대 건물","section":"제품","pos":95,"hits":0}],"counts":[16,0,0]}
+{"code":"395400","name":"SK리츠","receipt":"20260311004347","groups":[{"mode":"rent","word":"임대","product":"SK리츠 임대 건물","section":"제품","pos":1002,"hits":0}],"counts":[4,0,0]}
+{"code":"003540","name":"대신증권","receipt":"20260319000718","groups":[{"mode":"broker","word":"위탁매매","product":"대신증권 주식 거래","section":"개요","pos":276,"hits":0}],"counts":[10,5,0]}
+{"code":"000720","name":"현대건설","receipt":"20260318001395","groups":[{"mode":"order","word":"건축","product":"현대건설 건축 사업","section":"제품","pos":148,"hits":0}],"counts":[4,1,2]}
+{"code":"207940","name":"삼성바이오로직스","receipt":"20260515001658","groups":[{"mode":"outs","word":"바이오의약품","product":"삼성바이오로직스의 의약품 생산","section":"개요","pos":15,"hits":0}],"counts":[2,2,2]}
+{"code":"068270","name":"셀트리온","receipt":"20260316001415","groups":[{"mode":"drug","word":"램시마","product":"셀트리온 램시마","section":"개요","pos":87,"hits":0}],"counts":[5,6,2]}
+{"code":"006400","name":"삼성SDI","receipt":"20260310002954","groups":[{"mode":"battery","word":"배터리","product":"삼성SDI 배터리","section":"제품","pos":159,"hits":0}],"counts":[4,1,2]}
+{"code":"051910","name":"LG화학","receipt":"20260313001195","groups":[{"mode":"material","word":"석유화학","product":"LG화학 석유화학 제품","section":"제품","pos":50,"hits":0}],"counts":[18,10,2]}
+{"code":"005490","name":"POSCO홀딩스","receipt":"20260311004517","groups":[{"mode":"hold","word":"철강","product":"포스코 철강","section":"제품","pos":63,"hits":0}],"counts":[8,4,2]}
+{"code":"015760","name":"한국전력공사","receipt":"20260317000686","groups":[{"mode":"power","word":"전기","product":"한국전력의 전기","section":"제품","pos":6,"hits":3}],"counts":[7,1,2]}
+{"code":"030200","name":"케이티","receipt":"20260323001553","groups":[{"mode":"line","word":"이동통신","product":"KT 휴대폰","section":"기타","pos":3490,"hits":0}],"counts":[5,14,2]}
+{"code":"017670","name":"SK텔레콤","receipt":"20260318000532","groups":[{"mode":"line","word":"이동통신","product":"SK텔레콤 휴대폰","section":"개요","pos":168,"hits":0},{"mode":"wired","word":"인터넷","product":"SK브로드밴드 인터넷","section":"제품","pos":212,"hits":2}],"counts":[4,5,2]}
+{"code":"032640","name":"LG유플러스","receipt":"20260313000442","groups":[{"mode":"line","word":"모바일","product":"LG유플러스 휴대폰","section":"제품","pos":506,"hits":0}],"counts":[2,5,2]}
+{"code":"329180","name":"HD현대중공업","receipt":"20260320000859","groups":[{"mode":"order","word":"선박","product":"HD현대중공업 선박 사업","section":"제품","pos":57,"hits":5}],"counts":[23,6,2]}
+{"code":"012450","name":"한화에어로스페이스","receipt":"20260316001112","groups":[{"mode":"order","word":"방산","product":"한화에어로스페이스 방산 장비","section":"제품","pos":176,"hits":0}],"counts":[14,1,2]}
+{"code":"003490","name":"대한항공","receipt":"20260318001125","groups":[{"mode":"air","word":"여객","product":"대한항공","section":"제품","pos":56,"hits":0}],"counts":[6,11,2]}
+{"code":"011200","name":"HMM","receipt":"20260318001444","groups":[{"mode":"freight","word":"컨테이너","product":"HMM 컨테이너","section":"제품","pos":29,"hits":1},{"mode":"freight","word":"벌크","product":"HMM 벌크선","section":"제품","pos":56,"hits":1}],"counts":[4,6,2]}
+{"code":"000120","name":"CJ대한통운","receipt":"20260316001417","groups":[{"mode":"parcel","word":"택배","product":"CJ대한통운 택배","section":"제품","pos":75,"hits":1}],"counts":[4,5,2]}
+{"code":"139480","name":"이마트","receipt":"20260318001024","groups":[{"mode":"store","word":"할인점","product":"이마트","section":"매출","pos":5291,"hits":0}],"counts":[20,7,2]}
+{"code":"004170","name":"신세계","receipt":"20260316001039","groups":[{"mode":"store","word":"백화점","product":"신세계백화점","section":"제품","pos":18,"hits":0}],"counts":[6,0,2]}
+{"code":"008770","name":"호텔신라","receipt":"20260311004398","groups":[{"mode":"store","word":"면세","product":"신라면세점","section":"제품","pos":492,"hits":0}],"counts":[2,4,2]}
+{"code":"271560","name":"오리온","receipt":"20260318001320","groups":[{"mode":"food","word":"초코파이","product":"오리온 초코파이","section":"제품","pos":83,"hits":1}],"counts":[8,0,2]}
+{"code":"004370","name":"농심","receipt":"20260311003892","groups":[{"mode":"food","word":"신라면","product":"농심 신라면","section":"제품","pos":58,"hits":2},{"mode":"food","word":"스낵","product":"농심 스낵","section":"제품","pos":78,"hits":3}],"counts":[17,3,2]}
+{"code":"000080","name":"하이트진로","receipt":"20260318000752","groups":[{"mode":"food","word":"소주","product":"하이트진로 소주","section":"제품","pos":64,"hits":2},{"mode":"food","word":"맥주","product":"하이트진로 맥주","section":"제품","pos":41,"hits":2}],"counts":[8,4,2]}
+{"code":"090430","name":"아모레퍼시픽","receipt":"20260318000785","groups":[{"mode":"beauty","word":"설화수","product":"설화수 화장품","section":"제품","pos":58,"hits":0}],"counts":[5,4,2]}
+{"code":"036570","name":"NC","receipt":"20260318001448","groups":[{"mode":"game","word":"리니지","product":"리니지","section":"제품","pos":51,"hits":3}],"counts":[6,0,2]}
+{"code":"259960","name":"크래프톤","receipt":"20260515002689","groups":[{"mode":"mobile","word":"배틀그라운드","product":"배틀그라운드 모바일 게임","section":"제품","pos":67,"hits":3},{"mode":"pc","word":"배틀그라운드","product":"배틀그라운드 PC 게임","section":"제품","pos":67,"hits":3}],"counts":[4,0,2]}
+{"code":"352820","name":"하이브","receipt":"20260320000802","groups":[{"mode":"concert","word":"공연","product":"하이브 소속 가수","section":"제품","pos":110,"hits":0}],"counts":[6,10,2]}
+{"code":"035900","name":"JYP Ent.","receipt":"20260318001519","groups":[{"mode":"concert","word":"공연","product":"JYP Ent. 소속 가수","section":"제품","pos":642,"hits":1}],"counts":[9,3,2]}
+{"code":"035760","name":"CJ ENM","receipt":"20260318001469","groups":[{"mode":"media","word":"티빙","product":"티빙","section":"제품","pos":945,"hits":0}],"counts":[1,5,2]}
+{"code":"263750","name":"펄어비스","receipt":"20260319001336","groups":[{"mode":"game","word":"검은사막","product":"검은사막","section":"제품","pos":360,"hits":3}],"counts":[5,2,2]}
+{"code":"247540","name":"에코프로비엠","receipt":"20260318001622","groups":[{"mode":"material","word":"양극재","product":"에코프로비엠 양극재","section":"제품","pos":58,"hits":1}],"counts":[1,0,2]}
+{"code":"058470","name":"리노공업","receipt":"20260318000182","groups":[{"mode":"part","word":"검사","product":"리노공업 반도체 검사 부품","section":"개요","pos":13,"hits":0}],"counts":[4,0,1]}
+{"code":"042700","name":"한미반도체","receipt":"20260312001230","groups":[{"mode":"equip","word":"반도체","product":"한미반도체의 칩 생산 장비","section":"제품","pos":40,"hits":1}],"counts":[2,2,2]}
+{"code":"034020","name":"두산에너빌리티","receipt":"20260320001246","groups":[{"mode":"order","word":"발전설비","product":"두산에너빌리티 발전설비 사업","section":"제품","pos":90,"hits":0}],"counts":[17,6,2]}
+{"code":"028260","name":"삼성물산","receipt":"20260312000856","groups":[{"mode":"order","word":"건축","product":"삼성물산 건축 사업","section":"개요","pos":11,"hits":1}],"counts":[20,10,2]}
+{"code":"006360","name":"GS건설","receipt":"20260701000624","groups":[{"mode":"order","word":"주택","product":"GS건설 주택","section":"제품","pos":50,"hits":0}],"counts":[2,14,2]}
+{"code":"039490","name":"키움증권","receipt":"20261215000482","groups":[{"mode":"broker","word":"위탁매매","product":"키움증권 주식 거래","section":"제품","pos":2556,"hits":0}],"counts":[23,7,2]}
+{"code":"089590","name":"제주항공","receipt":"20260318001439","groups":[{"mode":"air","word":"여객","product":"제주항공","section":"제품","pos":67,"hits":0}],"counts":[5,5,2]}
+{"code":"214150","name":"클래시스","receipt":"20260323001541","groups":[{"mode":"equip","word":"의료기기","product":"클래시스 의료기기","section":"제품","pos":14,"hits":0}],"counts":[13,3,2]}
+{"code":"000990","name":"DB하이텍","receipt":"20260601001661","groups":[{"mode":"outs","word":"파운드리","product":"DB하이텍의 반도체 생산","section":"개요","pos":259,"hits":0}],"counts":[4,4,2]}
+{"code":"001680","name":"대상","receipt":"20260327000936","groups":[{"mode":"food","word":"청정원","product":"청정원 식품","section":"제품","pos":42,"hits":0}],"counts":[38,2,2]}
+{"code":"002350","name":"넥센타이어","receipt":"20260318001435","groups":[{"mode":"tyre","word":"타이어","product":"넥센타이어 제품","section":"제품","pos":43,"hits":2}],"counts":[7,6,2]}
+{"code":"003230","name":"삼양식품","receipt":"20260318001082","groups":[{"mode":"food","word":"불닭","product":"삼양식품 불닭볶음면","section":"제품","pos":477,"hits":2}],"counts":[19,0,2]}
+{"code":"003670","name":"포스코퓨처엠","receipt":"20260312000826","groups":[{"mode":"material","word":"양극재","product":"포스코퓨처엠 양극재","section":"제품","pos":210,"hits":1}],"counts":[5,6,2]}
+{"code":"005180","name":"빙그레","receipt":"20260318001526","groups":[{"mode":"food","word":"바나나맛우유","product":"빙그레 바나나맛우유","section":"제품","pos":58,"hits":1}],"counts":[8,1,2]}
+{"code":"006800","name":"미래에셋증권","receipt":"20260515002972","groups":[{"mode":"broker","word":"위탁매매","product":"미래에셋증권 주식 거래","section":"제품","pos":1974,"hits":0}],"counts":[3,2,2]}
+{"code":"009150","name":"삼성전기","receipt":"20260310003071","groups":[{"mode":"part","word":"카메라모듈","product":"삼성전기 카메라모듈","section":"제품","pos":203,"hits":1}],"counts":[3,3,2]}
+{"code":"011780","name":"금호석유화학","receipt":"20260318001268","groups":[{"mode":"material","word":"합성고무","product":"금호석유화학 합성고무","section":"제품","pos":37,"hits":1}],"counts":[30,5,2]}
+{"code":"012330","name":"현대모비스","receipt":"20260309001878","groups":[{"mode":"auto","word":"모듈","product":"현대모비스 자동차 모듈","section":"제품","pos":19,"hits":3}],"counts":[5,7,2]}
+{"code":"014680","name":"한솔케미칼","receipt":"20260318001424","groups":[{"mode":"material","word":"과산화수소","product":"한솔케미칼 과산화수소","section":"개요","pos":113,"hits":0}],"counts":[14,1,2]}
+{"code":"023530","name":"롯데쇼핑","receipt":"20260312001405","groups":[{"mode":"store","word":"백화점","product":"롯데백화점","section":"제품","pos":10,"hits":0}],"counts":[6,0,2]}
+{"code":"041510","name":"에스엠","receipt":"20260317000781","groups":[{"mode":"concert","word":"공연","product":"SM 소속 가수","section":"제품","pos":98,"hits":0}],"counts":[5,3,2]}
+{"code":"047040","name":"대우건설","receipt":"20260318001029","groups":[{"mode":"order","word":"건축","product":"대우건설 건축 사업","section":"제품","pos":112,"hits":1}],"counts":[3,1,2]}
+{"code":"051900","name":"LG생활건강","receipt":"20260316000985","groups":[{"mode":"beauty","word":"화장품","product":"LG생활건강 화장품","section":"제품","pos":69,"hits":2}],"counts":[24,1,2]}
+{"code":"069960","name":"현대백화점","receipt":"20260318001314","groups":[{"mode":"store","word":"백화점","product":"현대백화점","section":"제품","pos":108,"hits":0}],"counts":[8,1,2]}
+{"code":"128940","name":"한미약품","receipt":"20260320001130","groups":[{"mode":"drug","word":"의약품","product":"한미약품 의약품","section":"제품","pos":140,"hits":2}],"counts":[21,4,2]}
+{"code":"185750","name":"종근당","receipt":"20260318001376","groups":[{"mode":"drug","word":"의약품","product":"종근당 의약품","section":"제품","pos":43,"hits":0}],"counts":[60,1,2]}
+{"code":"192820","name":"코스맥스","receipt":"20260318000694","groups":[{"mode":"outs","word":"화장품","product":"코스맥스의 화장품 생산","section":"제품","pos":15,"hits":1}],"counts":[4,2,2]}
+{"code":"251270","name":"넷마블","receipt":"20260318001170","groups":[{"mode":"game","word":"게임","product":"넷마블 게임","section":"제품","pos":105,"hits":3}],"counts":[3,0,0]}
+{"code":"253450","name":"스튜디오드래곤","receipt":"20260318001699","groups":[{"mode":"studio","word":"드라마","product":"스튜디오드래곤 드라마","section":"제품","pos":9,"hits":3}],"counts":[3,0,2]}
+{"code":"272450","name":"진에어","receipt":"20260318000946","groups":[{"mode":"air","word":"여객","product":"진에어","section":"제품","pos":78,"hits":1}],"counts":[2,0,1]}
+{"code":"293490","name":"카카오게임즈","receipt":"20260318001659","groups":[{"mode":"game","word":"게임","product":"카카오게임즈 게임","section":"제품","pos":53,"hits":0}],"counts":[3,1,2]}
+{"code":"375500","name":"DL이앤씨","receipt":"20260814003447","groups":[{"mode":"order","word":"건축","product":"DL이앤씨 건축 사업","section":"매출","pos":1110,"hits":0}],"counts":[5,1,2]}
+{"code":"024060","name":"흥구석유","receipt":"20260327000708","groups":[{"mode":"material","word":"석유","product":"흥구석유 연료","section":"개요","pos":15,"hits":2}],"counts":[3,0,1]}
+{"code":"342870","name":"오아","receipt":"20260319000957","groups":[{"mode":"goods","word":"생활가전","product":"오아 생활가전","section":"제품","pos":67,"hits":0}],"counts":[7,0,2]}
+{"code":"023160","name":"태광","receipt":"20260320000407","groups":[{"mode":"material","word":"관이음쇠","product":"태광 관이음쇠","section":"제품","pos":73,"hits":1}],"counts":[6,0,0]}
+{"code":"078520","name":"에이블씨엔씨","receipt":"20260320000406","groups":[{"mode":"beauty","word":"미샤","product":"미샤 화장품","section":"제품","pos":55,"hits":0}],"counts":[5,0,2]}
+{"code":"148150","name":"세경하이테크","receipt":"20260323001499","groups":[{"mode":"part","word":"필름","product":"세경하이테크 필름","section":"제품","pos":72,"hits":3}],"counts":[5,0,2]}
+{"code":"051390","name":"YW","receipt":"20260316001669","groups":[{"mode":"lease","word":"렌탈","product":"YW 장비","section":"개요","pos":2,"hits":0}],"counts":[1,0,2]}
+{"code":"028050","name":"삼성E&A","receipt":"20260311003927","groups":[{"mode":"order","word":"플랜트","product":"삼성E&A 플랜트 사업","section":"개요","pos":1,"hits":0}],"counts":[3,4,2]}
+{"code":"026890","name":"스틱인베스트먼트","receipt":"20260319000750","groups":[{"mode":"fund","word":"사모투자","product":"스틱인베스트먼트 펀드","section":"제품","pos":14,"hits":0}],"counts":[3,0,0]}
+{"code":"089010","name":"켐트로닉스","receipt":"20260318000934","groups":[{"mode":"material","word":"반도체 소재","product":"켐트로닉스 반도체 소재","section":"제품","pos":59,"hits":1}],"counts":[4,4,2]}
+{"code":"461030","name":"아이엠비디엑스","receipt":"20260320000681","groups":[{"mode":"test","word":"액체생검","product":"아이엠비디엑스 액체생검 검사","section":"제품","pos":40,"hits":0}],"counts":[4,0,1]}
+{"code":"080220","name":"제주반도체","receipt":"20260323001029","groups":[{"mode":"part","word":"메모리","product":"제주반도체 모바일 메모리","section":"제품","pos":10,"hits":0}],"counts":[15,1,2]}
+{"code":"001290","name":"상상인증권","receipt":"20260630000637","groups":[{"mode":"broker","word":"위탁매매","product":"상상인증권 주식 거래","section":"제품","pos":266,"hits":0}],"counts":[8,0,0]}
+{"code":"411080","name":"샌즈랩","receipt":"20260313000886","groups":[{"mode":"soft","word":"보안","product":"샌즈랩 보안 프로그램","section":"제품","pos":449,"hits":0}],"counts":[3,0,2]}
+{"code":"048870","name":"시너지이노베이션","receipt":"20260319001269","groups":[{"mode":"material","word":"배지","product":"시너지이노베이션 배지 제품","section":"제품","pos":49,"hits":1}],"counts":[15,0,2]}
+{"code":"011320","name":"유니크","receipt":"20260320001049","groups":[{"mode":"auto","word":"자동차","product":"유니크 자동차 부품","section":"제품","pos":77,"hits":0}],"counts":[4,0,2]}
+{"code":"032850","name":"비트컴퓨터","receipt":"20260318000396","groups":[{"mode":"soft","word":"의료","product":"비트컴퓨터 의료 프로그램","section":"제품","pos":59,"hits":2}],"counts":[11,0,2]}
+{"code":"031820","name":"아이티센씨티에스","receipt":"20260323001544","groups":[{"mode":"it","word":"시스템","product":"아이티센씨티에스 전산 시스템","section":"제품","pos":767,"hits":2}],"counts":[4,1,2]}
+{"code":"239610","name":"에이치엘사이언스","receipt":"20260316001343","groups":[{"mode":"food","word":"건강기능식품","product":"에이치엘사이언스 건강기능식품","section":"제품","pos":36,"hits":0}],"counts":[5,0,2]}
+{"code":"056730","name":"CNT85","receipt":"20260318001655","groups":[{"mode":"equip","word":"필터프레스","product":"CNT85 필터프레스","section":"제품","pos":111,"hits":1}],"counts":[4,4,1]}
+{"code":"039830","name":"오로라","receipt":"20260320000852","groups":[{"mode":"goods","word":"완구","product":"오로라 완구","section":"제품","pos":19,"hits":2}],"counts":[7,5,2]}
+{"code":"070590","name":"인티큐브","receipt":"20260227005846","groups":[{"mode":"it","word":"컨택센터","product":"인티큐브 고객센터 시스템","section":"제품","pos":9,"hits":2}],"counts":[4,0,2]}
+{"code":"083470","name":"이엠앤아이","receipt":"20260323000723","groups":[{"mode":"material","word":"OLED","product":"이엠앤아이 OLED 소재","section":"제품","pos":31,"hits":2}],"counts":[3,2,2]}
+{"code":"028300","name":"HLB","receipt":"20260323001673","groups":[{"mode":"order","word":"선박","product":"HLB 선박 사업","section":"제품","pos":173,"hits":0}],"counts":[8,6,2]}
+{"code":"005720","name":"넥센","receipt":"20260318000932","groups":[{"mode":"tyre","word":"타이어","product":"넥센 타이어","section":"제품","pos":48,"hits":4}],"counts":[8,1,2]}
+{"code":"161580","name":"필옵틱스","receipt":"20260324000644","groups":[{"mode":"equip","word":"레이저","product":"필옵틱스 레이저 장비","section":"개요","pos":982,"hits":0}],"counts":[11,0,2]}
+{"code":"322000","name":"HD현대에너지솔루션","receipt":"20260313001045","groups":[{"mode":"part","word":"태양광","product":"HD현대에너지솔루션 태양광 모듈","section":"제품","pos":62,"hits":1}],"counts":[7,1,2]}
+{"code":"054620","name":"APS","receipt":"20260320001312","groups":[{"mode":"hold","word":"지주","product":"APS 계열사","section":"제품","pos":48,"hits":0}],"counts":[8,4,2]}
+{"code":"095190","name":"신화프리텍","receipt":"20260316000795","groups":[{"mode":"equip","word":"터널굴착기","product":"신화프리텍 터널굴착기","section":"매출","pos":149,"hits":1}],"counts":[11,0,1]}
+{"code":"389500","name":"에스비비테크","receipt":"20260323000721","groups":[{"mode":"part","word":"감속기","product":"에스비비테크 감속기","section":"제품","pos":46,"hits":1}],"counts":[6,0,1]}
+{"code":"321370","name":"센서뷰","receipt":"20260311004387","groups":[{"mode":"part","word":"케이블","product":"센서뷰 케이블","section":"개요","pos":42,"hits":0}],"counts":[10,3,2]}
+{"code":"085810","name":"알티캐스트","receipt":"20260630001068","groups":[{"mode":"soft","word":"방송","product":"알티캐스트 방송 프로그램 제어 소프트웨어","section":"제품","pos":217,"hits":0}],"counts":[3,0,2]}
+{"code":"357550","name":"석경에이티","receipt":"20260318000416","groups":[{"mode":"material","word":"나노","product":"석경에이티 나노 소재","section":"제품","pos":341,"hits":0}],"counts":[5,0,2]}
+{"code":"102950","name":"아하","receipt":"20260401004906","groups":[{"mode":"goods","word":"전자칠판","product":"아하 전자칠판","section":"제품","pos":122,"hits":3}],"counts":[15,0,2]}
+{"code":"348370","name":"엔켐","receipt":"20260326001049","groups":[{"mode":"material","word":"전해액","product":"엔켐 전해액","section":"제품","pos":23,"hits":0}],"counts":[2,2,2]}
+{"code":"036640","name":"HRS","receipt":"20260318000227","groups":[{"mode":"material","word":"실리콘","product":"HRS 실리콘","section":"제품","pos":39,"hits":4}],"counts":[4,0,0]}
+{"code":"373110","name":"엑셀세라퓨틱스","receipt":"20260515000429","groups":[{"mode":"material","word":"배지","product":"엑셀세라퓨틱스 배지","section":"제품","pos":69,"hits":2}],"counts":[2,0,2]}
+{"code":"002630","name":"오리엔트바이오","receipt":"20250619000265","groups":[{"mode":"material","word":"실험동물","product":"오리엔트바이오 실험동물","section":"제품","pos":145,"hits":1}],"counts":[3,0,0]}
+{"code":"083310","name":"엘오티베큠","receipt":"20260323001326","groups":[{"mode":"equip","word":"진공펌프","product":"엘오티베큠 진공펌프","section":"제품","pos":38,"hits":2}],"counts":[6,4,2]}
+{"code":"000230","name":"일동홀딩스","receipt":"20260318001076","groups":[{"mode":"hold","word":"지주","product":"일동홀딩스 계열사","section":"제품","pos":38,"hits":0}],"counts":[25,2,2]}
+{"code":"051490","name":"나라엠앤디","receipt":"20260319000720","groups":[{"mode":"equip","word":"금형","product":"나라엠앤디 금형","section":"제품","pos":25,"hits":0}],"counts":[1,0,2]}
+{"code":"015710","name":"코콤","receipt":"20260318001121","groups":[{"mode":"goods","word":"비디오폰","product":"코콤 비디오폰","section":"제품","pos":948,"hits":0}],"counts":[12,0,0]}
+{"code":"046970","name":"우리로","receipt":"20260319001068","groups":[{"mode":"part","word":"광분배기","product":"우리로 광분배기","section":"제품","pos":39,"hits":4}],"counts":[16,0,2]}
+{"code":"218410","name":"RFHIC","receipt":"20260331004907","groups":[{"mode":"part","word":"트랜지스터","product":"RFHIC 통신용 트랜지스터","section":"제품","pos":63,"hits":2}],"counts":[7,10,2]}
+{"code":"183490","name":"엔지켐생명과학","receipt":"20260324000019","groups":[{"mode":"material","word":"원료의약품","product":"엔지켐생명과학 원료의약품","section":"제품","pos":45,"hits":0}],"counts":[5,0,2]}
+{"code":"033540","name":"파라텍","receipt":"20260320001022","groups":[{"mode":"equip","word":"소방","product":"파라텍 소방 장비","section":"제품","pos":42,"hits":1}],"counts":[11,0,0]}
+{"code":"034220","name":"LG디스플레이","receipt":"20260311003822","groups":[{"mode":"part","word":"패널","product":"LG디스플레이 패널","section":"제품","pos":31,"hits":1}],"counts":[2,4,2]}
+{"code":"361610","name":"SK아이이테크놀로지","receipt":"20260316001149","groups":[{"mode":"material","word":"분리막","product":"SK아이이테크놀로지 분리막","section":"제품","pos":76,"hits":2}],"counts":[2,0,2]}
+{"code":"006280","name":"녹십자","receipt":"20260318001316","groups":[{"mode":"drug","word":"백신","product":"녹십자 백신","section":"제품","pos":91,"hits":5}],"counts":[13,5,2]}
+{"code":"468530","name":"프로티나","receipt":"20260320001240","groups":[{"mode":"test","word":"단백질","product":"프로티나 단백질 분석","section":"제품","pos":792,"hits":0}],"counts":[12,0,1]}
+{"code":"187420","name":"HLB제넥스","receipt":"20260320001238","groups":[{"mode":"material","word":"효소","product":"HLB제넥스 효소","section":"제품","pos":135,"hits":1}],"counts":[4,0,2]}
+{"code":"008600","name":"윌비스","receipt":"20260702000587","groups":[{"mode":"course","word":"교육","product":"윌비스 강좌","section":"제품","pos":19,"hits":0}],"counts":[6,4,2]}
+{"code":"050960","name":"수산아이앤티","receipt":"20260323001694","groups":[{"mode":"soft","word":"보안","product":"수산아이앤티 보안 프로그램","section":"제품","pos":42,"hits":1}],"counts":[8,0,0]}
+{"code":"462860","name":"더즌","receipt":"20260320000486","groups":[{"mode":"payment","word":"가상계좌","product":"더즌 가상계좌 서비스","section":"제품","pos":74,"hits":1}],"counts":[9,0,2]}
+{"code":"040420","name":"정상제이엘에스","receipt":"20260313000531","groups":[{"mode":"course","word":"영어","product":"정상제이엘에스 영어 강좌","section":"개요","pos":932,"hits":0}],"counts":[3,0,2]}
+{"code":"003100","name":"선광","receipt":"20260529000793","groups":[{"mode":"freight","word":"하역","product":"선광 화물 운송","section":"제품","pos":20,"hits":3}],"counts":[4,2,2]}
+{"code":"213500","name":"한솔제지","receipt":"20260313001328","groups":[{"mode":"material","word":"종이","product":"한솔제지 종이","section":"제품","pos":573,"hits":0}],"counts":[7,2,2]}
+{"code":"075180","name":"새론오토모티브","receipt":"20260331002685","groups":[{"mode":"auto","word":"마찰재","product":"새론오토모티브 브레이크 마찰재","section":"제품","pos":40,"hits":0}],"counts":[4,1,2]}
+{"code":"019210","name":"와이지-원","receipt":"20260318000988","groups":[{"mode":"part","word":"절삭","product":"와이지원 절삭 공구","section":"제품","pos":36,"hits":1}],"counts":[1,0,2]}
+{"code":"181710","name":"NHN","receipt":"20260318001525","groups":[{"mode":"game","word":"게임","product":"NHN 게임","section":"제품","pos":47,"hits":1}],"counts":[3,3,2]}
+{"code":"088910","name":"동우팜투테이블","receipt":"20260319000608","groups":[{"mode":"food","word":"닭고기","product":"동우팜투테이블 닭고기","section":"제품","pos":48,"hits":0}],"counts":[15,5,2]}
+{"code":"019490","name":"엑시큐어하이트론","receipt":"20260323000002","groups":[{"mode":"goods","word":"CCTV","product":"엑시큐어하이트론 CCTV","section":"개요","pos":146,"hits":0}],"counts":[5,0,2]}
+{"code":"420570","name":"제이투케이바이오","receipt":"20260319000464","groups":[{"mode":"material","word":"화장품","product":"제이투케이바이오 화장품 원료","section":"제품","pos":11,"hits":0}],"counts":[5,0,2]}
+{"code":"200780","name":"비씨월드제약","receipt":"20260313001254","groups":[{"mode":"drug","word":"의약품","product":"비씨월드제약 의약품","section":"제품","pos":57,"hits":0}],"counts":[6,0,2]}
+{"code":"377030","name":"비트맥스","receipt":"20260316001419","groups":[{"mode":"soft","word":"AR 개발 플랫폼","product":"비트맥스 AR 개발 프로그램","section":"제품","pos":42,"hits":1}],"counts":[20,0,2]}
+{"code":"079160","name":"CJ CGV","receipt":"20260318001114","groups":[{"mode":"cinema","word":"영화","product":"CGV","section":"개요","pos":123,"hits":0}],"counts":[3,6,2]}
+{"code":"183190","name":"아세아시멘트","receipt":"20260318001310","groups":[{"mode":"material","word":"시멘트","product":"아세아시멘트 시멘트","section":"제품","pos":32,"hits":2}],"counts":[8,4,2]}
+{"code":"258890","name":"미라셀","receipt":"20260731000510","groups":[{"mode":"equip","word":"의료기기","product":"미라셀 의료기기","section":"개요","pos":64,"hits":0}],"counts":[1,0,2]}
+{"code":"032750","name":"삼진","receipt":"20260319001197","groups":[{"mode":"part","word":"리모컨","product":"삼진 리모컨","section":"제품","pos":602,"hits":0}],"counts":[11,0,2]}
+{"code":"065130","name":"탑엔지니어링","receipt":"20260331002196","groups":[{"mode":"equip","word":"디스플레이","product":"탑엔지니어링 디스플레이 장비","section":"개요","pos":448,"hits":0}],"counts":[9,1,2]}
+{"code":"000890","name":"보해양조","receipt":"20260318000704","groups":[{"mode":"food","word":"소주","product":"보해양조 소주","section":"제품","pos":39,"hits":2}],"counts":[11,0,1]}
+{"code":"013720","name":"청보","receipt":"20260312001406","groups":[{"mode":"auto","word":"자동차","product":"청보 자동차 부품","section":"제품","pos":40,"hits":0}],"counts":[21,0,2]}
+{"code":"089030","name":"테크윙","receipt":"20260623000173","groups":[{"mode":"equip","word":"반도체","product":"테크윙 반도체 검사 장비","section":"제품","pos":47,"hits":2}],"counts":[6,0,2]}
+{"code":"084850","name":"아이티엠반도체","receipt":"20260320001343","groups":[{"mode":"part","word":"보호회로","product":"아이티엠반도체 보호회로","section":"제품","pos":258,"hits":0}],"counts":[5,3,2]}
+{"code":"036580","name":"팜스코","receipt":"20260320000233","groups":[{"mode":"material","word":"사료","product":"팜스코 사료","section":"제품","pos":40,"hits":5}],"counts":[11,1,2]}
+{"code":"018000","name":"유니슨","receipt":"20260319001238","groups":[{"mode":"equip","word":"풍력","product":"유니슨 풍력 발전기","section":"제품","pos":52,"hits":1}],"counts":[2,4,2]}
+{"code":"114810","name":"한솔아이원스","receipt":"20260313000415","groups":[{"mode":"part","word":"반도체","product":"한솔아이원스 반도체 부품","section":"제품","pos":106,"hits":0}],"counts":[5,5,2]}
+{"code":"471820","name":"셀로맥스사이언스","receipt":"20260629000325","groups":[{"mode":"food","word":"건강기능식품","product":"셀로맥스사이언스 건강기능식품","section":"제품","pos":1093,"hits":1}],"counts":[4,0,2]}
+{"code":"051380","name":"피씨디렉트","receipt":"20260319000246","groups":[{"mode":"goods","word":"CPU","product":"피씨디렉트 CPU","section":"제품","pos":294,"hits":0}],"counts":[3,0,1]}
+{"code":"031980","name":"피에스케이홀딩스","receipt":"20260320000819","groups":[{"mode":"equip","word":"반도체","product":"피에스케이홀딩스 반도체 장비","section":"제품","pos":4,"hits":2}],"counts":[4,0,2]}
+{"code":"023960","name":"에쓰씨엔지니어링","receipt":"20260318000864","groups":[{"mode":"order","word":"플랜트","product":"에쓰씨엔지니어링 플랜트 사업","section":"제품","pos":55,"hits":1}],"counts":[7,0,2]}
+{"code":"122640","name":"예스티","receipt":"20260317000873","groups":[{"mode":"equip","word":"장비","product":"예스티 장비","section":"제품","pos":22,"hits":0}],"counts":[4,0,2]}
+{"code":"476080","name":"M83","receipt":"20260320000986","groups":[{"mode":"studio","word":"시각","product":"M83 영상 특수효과","section":"제품","pos":228,"hits":0}],"counts":[1,0,0]}
+{"code":"361390","name":"제노코","receipt":"20260318000775","groups":[{"mode":"part","word":"항공전자","product":"제노코 항공전자 장비","section":"제품","pos":428,"hits":2}],"counts":[22,0,1]}
+{"code":"072130","name":"유엔젤","receipt":"20260319000706","groups":[{"mode":"it","word":"통신","product":"유엔젤 통신 시스템","section":"제품","pos":380,"hits":0}],"counts":[5,0,2]}
+{"code":"219550","name":"디와이디","receipt":"20260430001895","groups":[{"mode":"beauty","word":"화장품","product":"디와이디 화장품","section":"제품","pos":29,"hits":1}],"counts":[5,0,2]}
+{"code":"009070","name":"케이씨티시","receipt":"20260319001225","groups":[{"mode":"freight","word":"운송","product":"케이씨티시 화물 운송","section":"제품","pos":21,"hits":3}],"counts":[14,6,2]}
+{"code":"452450","name":"피아이이","receipt":"20260323000950","groups":[{"mode":"equip","word":"검사","product":"피아이이 검사 장비","section":"제품","pos":566,"hits":0}],"counts":[4,0,2]}
+{"code":"023000","name":"삼원강재","receipt":"20260316001210","groups":[{"mode":"auto","word":"스프링","product":"삼원강재 자동차 부품","section":"제품","pos":59,"hits":1}],"counts":[3,0,1]}
+{"code":"321820","name":"아티스트컴퍼니","receipt":"20260319001172","groups":[{"mode":"talent","word":"매니지먼트","product":"아티스트컴퍼니 매니지먼트","section":"제품","pos":67,"hits":1}],"counts":[3,4,2]}
+{"code":"448730","name":"삼성FN리츠","receipt":"20260108000065","groups":[{"mode":"rent","word":"임대","product":"삼성FN리츠 임대 건물","section":"제품","pos":253,"hits":0}],"counts":[3,0,0]}
+{"code":"193250","name":"링크드","receipt":"20260320000272","groups":[{"mode":"part","word":"진동","product":"링크드 진동 모터","section":"제품","pos":43,"hits":1}],"counts":[6,0,0]}
+{"code":"123010","name":"MSDI","receipt":"20260320001397","groups":[{"mode":"outs","word":"이미지센서","product":"MSDI 이미지센서 가공","section":"제품","pos":28,"hits":2}],"counts":[15,0,2]}
+{"code":"026910","name":"광진실업","receipt":"20260313000859","groups":[{"mode":"material","word":"철강","product":"광진실업 철강","section":"개요","pos":84,"hits":0}],"counts":[18,0,2]}
+{"code":"108670","name":"LX하우시스","receipt":"20260316001555","groups":[{"mode":"material","word":"창호","product":"LX하우시스 창호","section":"제품","pos":70,"hits":3}],"counts":[8,2,2]}
+{"code":"413630","name":"씨피시스템","receipt":"20260323000631","groups":[{"mode":"part","word":"케이블","product":"씨피시스템 케이블","section":"제품","pos":53,"hits":3}],"counts":[7,0,2]}
+{"code":"194700","name":"노바렉스","receipt":"20260319000964","groups":[{"mode":"outs","word":"건강기능식품","product":"노바렉스의 건강기능식품 생산","section":"제품","pos":75,"hits":0}],"counts":[3,0,2]}
+{"code":"298050","name":"HS효성첨단소재","receipt":"20260312001146","groups":[{"mode":"material","word":"타이어코드","product":"HS효성첨단소재 타이어코드","section":"제품","pos":187,"hits":2}],"counts":[6,6,2]}
+{"code":"003160","name":"디아이","receipt":"20260312001121","groups":[{"mode":"equip","word":"검사","product":"디아이 검사 장비","section":"제품","pos":41,"hits":3}],"counts":[17,1,2]}
+{"code":"250060","name":"모비스","receipt":"20260312000944","groups":[{"mode":"it","word":"제어","product":"모비스 제어 시스템","section":"개요","pos":343,"hits":0}],"counts":[4,0,0]}
+{"code":"101670","name":"하이드로리튬","receipt":"20260724000378","groups":[{"mode":"material","word":"리튬","product":"하이드로리튬 리튬 소재","section":"제품","pos":4,"hits":1}],"counts":[2,0,2]}
+{"code":"005160","name":"동국산업","receipt":"20260318001458","groups":[{"mode":"material","word":"철강","product":"동국산업 철강","section":"제품","pos":55,"hits":0}],"counts":[10,2,2]}
+{"code":"424980","name":"마이크로투나노","receipt":"20260319000429","groups":[{"mode":"part","word":"프로브카드","product":"마이크로투나노 프로브카드","section":"제품","pos":67,"hits":2}],"counts":[4,0,1]}
+{"code":"323350","name":"다원넥스뷰","receipt":"20260323000537","groups":[{"mode":"equip","word":"레이저","product":"다원넥스뷰 레이저 장비","section":"제품","pos":549,"hits":0}],"counts":[9,0,1]}
+{"code":"094820","name":"일진파워","receipt":"20260630000845","groups":[{"mode":"it","word":"정비","product":"일진파워 발전소 정비","section":"제품","pos":70,"hits":1}],"counts":[5,1,2]}
+{"code":"419540","name":"비스토스","receipt":"20260323001578","groups":[{"mode":"equip","word":"의료기기","product":"비스토스 의료기기","section":"제품","pos":462,"hits":0}],"counts":[3,0,1]}
+{"code":"015890","name":"태경산업","receipt":"20260323001550","groups":[{"mode":"material","word":"합금철","product":"태경산업 합금철","section":"제품","pos":288,"hits":2}],"counts":[19,1,2]}
+{"code":"192410","name":"오늘이엔엠","receipt":"20260319001418","groups":[{"mode":"part","word":"안테나","product":"오늘이엔엠 안테나","section":"제품","pos":84,"hits":5}],"counts":[16,3,2]}
+{"code":"011150","name":"CJ씨푸드","receipt":"20260323001443","groups":[{"mode":"food","word":"어묵","product":"CJ씨푸드 어묵","section":"제품","pos":44,"hits":1}],"counts":[2,0,2]}
+{"code":"010130","name":"고려아연","receipt":"20260813001726","groups":[{"mode":"metal","word":"아연","product":"고려아연의 아연","section":"제품","pos":23,"hits":5}],"counts":[15,6,2]}
+{"code":"115570","name":"스타플렉스","receipt":"20260323001102","groups":[{"mode":"material","word":"광고","product":"스타플렉스 광고용 소재","section":"개요","pos":221,"hits":0}],"counts":[2,0,2]}
+{"code":"050120","name":"ES큐브","receipt":"20260701000629","groups":[{"mode":"outs","word":"텐트","product":"ES큐브의 텐트 생산","section":"제품","pos":1,"hits":1}],"counts":[11,0,2]}
+{"code":"050110","name":"캠시스","receipt":"20260319001326","groups":[{"mode":"part","word":"카메라","product":"캠시스 카메라 모듈","section":"제품","pos":109,"hits":3}],"counts":[5,1,2]}
+{"code":"057680","name":"티사이언티픽","receipt":"20260319000012","groups":[{"mode":"payment","word":"쿠폰","product":"티사이언티픽 모바일 쿠폰","section":"제품","pos":34,"hits":0}],"counts":[3,3,2]}
+{"code":"112040","name":"위메이드","receipt":"20260319000853","groups":[{"mode":"game","word":"미르","product":"위메이드 미르 게임","section":"제품","pos":294,"hits":0}],"counts":[3,0,2]}
+{"code":"453860","name":"에이에스텍","receipt":"20260320000825","groups":[{"mode":"material","word":"자외선","product":"에이에스텍 자외선 차단 원료","section":"제품","pos":49,"hits":1}],"counts":[2,0,1]}
+{"code":"131760","name":"파인텍","receipt":"20260319000647","groups":[{"mode":"part","word":"디스플레이","product":"파인텍 디스플레이 부품","section":"제품","pos":98,"hits":1}],"counts":[6,0,2]}
+{"code":"429270","name":"시지트로닉스","receipt":"20260318000115","groups":[{"mode":"part","word":"반도체","product":"시지트로닉스 반도체","section":"제품","pos":267,"hits":0}],"counts":[3,0,1]}
+{"code":"376290","name":"씨유테크","receipt":"20260323001411","groups":[{"mode":"part","word":"카메라","product":"씨유테크 카메라 부품","section":"제품","pos":96,"hits":3}],"counts":[15,0,2]}
+{"code":"035290","name":"골드앤에스","receipt":"20260323000991","groups":[{"mode":"course","word":"교육","product":"골드앤에스 강좌","section":"제품","pos":39,"hits":0}],"counts":[5,0,0]}
+{"code":"189690","name":"포시에스","receipt":"20250916000173","groups":[{"mode":"soft","word":"전자문서","product":"포시에스 전자문서 프로그램","section":"제품","pos":86,"hits":0}],"counts":[3,0,0]}
+{"code":"025820","name":"이구산업","receipt":"20260316001242","groups":[{"mode":"material","word":"동판","product":"이구산업 동판","section":"매출","pos":677,"hits":0}],"counts":[3,0,0]}
+{"code":"478340","name":"나라스페이스테크놀로지","receipt":"20260319000778","groups":[{"mode":"order","word":"위성","product":"나라스페이스테크놀로지 위성 사업","section":"제품","pos":69,"hits":6}],"counts":[7,4,1]}
+{"code":"004430","name":"송원산업","receipt":"20260602000117","groups":[{"mode":"material","word":"산화방지제","product":"송원산업 산화방지제","section":"기타","pos":5985,"hits":0}],"counts":[2,2,2]}
+{"code":"021650","name":"한국큐빅","receipt":"20260313000831","groups":[{"mode":"auto","word":"자동차","product":"한국큐빅 자동차 부품","section":"제품","pos":36,"hits":1}],"counts":[7,0,2]}
+{"code":"474650","name":"링크솔루션","receipt":"20260319000455","groups":[{"mode":"equip","word":"3D프린터","product":"링크솔루션 3D프린터","section":"제품","pos":4,"hits":1}],"counts":[2,0,1]}
+{"code":"031510","name":"오스템","receipt":"20260319001031","groups":[{"mode":"auto","word":"자동차","product":"오스템 자동차 부품","section":"제품","pos":34,"hits":0}],"counts":[3,0,2]}
+{"code":"039240","name":"경남스틸","receipt":"20260309001568","groups":[{"mode":"material","word":"철강","product":"경남스틸 철강","section":"제품","pos":37,"hits":0}],"counts":[16,0,1]}
+{"code":"001470","name":"삼부토건","receipt":"20260901000001","groups":[{"mode":"order","word":"건축","product":"삼부토건 건축 사업","section":"제품","pos":74,"hits":2}],"counts":[4,4,2]}
+{"code":"206640","name":"바디텍메드","receipt":"20260727000339","groups":[{"mode":"test","word":"진단","product":"바디텍메드 진단 검사","section":"제품","pos":55,"hits":5}],"counts":[7,0,2]}
+{"code":"042370","name":"비츠로테크","receipt":"20260323000806","groups":[{"mode":"hold","word":"지주","product":"비츠로테크 계열사","section":"개요","pos":7,"hits":0}],"counts":[14,0,2]}
+{"code":"099220","name":"SDN","receipt":"20260318001694","groups":[{"mode":"equip","word":"태양광","product":"SDN 태양광 설비","section":"제품","pos":36,"hits":3}],"counts":[18,0,0]}
+{"code":"009470","name":"삼화전기","receipt":"20260319000867","groups":[{"mode":"part","word":"콘덴서","product":"삼화전기 콘덴서","section":"제품","pos":39,"hits":3}],"counts":[5,0,2]}
+{"code":"023440","name":"제이스코홀딩스","receipt":"20260324000008","groups":[{"mode":"material","word":"철강","product":"제이스코홀딩스 철강","section":"개요","pos":30,"hits":0}],"counts":[5,0,2]}
+{"code":"065950","name":"웰크론","receipt":"20260318000842","groups":[{"mode":"goods","word":"침구","product":"웰크론 침구","section":"제품","pos":78,"hits":2}],"counts":[27,0,2]}
+{"code":"475560","name":"더본코리아","receipt":"20260323000930","groups":[{"mode":"franchise","word":"가맹","product":"더본코리아","section":"제품","pos":1288,"hits":0}],"counts":[13,1,2]}
+{"code":"001060","name":"JW중외제약","receipt":"20260318001544","groups":[{"mode":"drug","word":"의약품","product":"JW중외제약 의약품","section":"제품","pos":28,"hits":0}],"counts":[18,0,2]}
+{"code":"038680","name":"에스넷","receipt":"20260317000794","groups":[{"mode":"it","word":"네트워크","product":"에스넷 네트워크 구축","section":"제품","pos":13,"hits":0}],"counts":[3,0,2]}
+{"code":"373170","name":"엠아이큐브솔루션","receipt":"20260320000616","groups":[{"mode":"soft","word":"스마트팩토리","product":"엠아이큐브솔루션 공장 관리 프로그램","section":"제품","pos":373,"hits":0}],"counts":[5,0,1]}
+{"code":"006840","name":"AK홀딩스","receipt":"20260323001489","groups":[{"mode":"hold","word":"지주","product":"AK홀딩스 계열사","section":"개요","pos":7,"hits":0}],"counts":[32,3,2]}
+{"code":"222040","name":"코스맥스엔비티","receipt":"20260330000011","groups":[{"mode":"outs","word":"건강기능식품","product":"코스맥스엔비티의 건강기능식품 생산","section":"제품","pos":14,"hits":0}],"counts":[1,1,2]}
+{"code":"012280","name":"영화금속","receipt":"20260316000700","groups":[{"mode":"auto","word":"자동차","product":"영화금속 자동차 부품","section":"제품","pos":12,"hits":1}],"counts":[1,0,1]}
+{"code":"012860","name":"모베이스전자","receipt":"20260318000473","groups":[{"mode":"auto","word":"스위치","product":"모베이스전자 자동차 부품","section":"제품","pos":2196,"hits":0}],"counts":[3,1,2]}
+{"code":"263770","name":"유에스티","receipt":"20260323000586","groups":[{"mode":"material","word":"스테인리스","product":"유에스티 스테인리스","section":"제품","pos":20,"hits":0}],"counts":[3,0,1]}
+{"code":"039740","name":"한국정보공학","receipt":"20260319000722","groups":[{"mode":"goods","word":"하드웨어","product":"한국정보공학 유통 컴퓨터","section":"제품","pos":6,"hits":0}],"counts":[6,4,2]}
+{"code":"048770","name":"TPC로보틱스","receipt":"20260319000001","groups":[{"mode":"part","word":"공압","product":"TPC로보틱스 공압 부품","section":"제품","pos":77,"hits":0}],"counts":[11,0,2]}
+{"code":"330730","name":"스톤브릿지벤처스","receipt":"20260319000660","groups":[{"mode":"fund","word":"벤처","product":"스톤브릿지벤처스 펀드","section":"제품","pos":10,"hits":0}],"counts":[2,0,1]}
+{"code":"044380","name":"주연테크","receipt":"20260319000699","groups":[{"mode":"goods","word":"PC","product":"주연테크 PC","section":"제품","pos":39,"hits":8}],"counts":[16,0,2]}
+{"code":"092870","name":"엑시콘","receipt":"20260316001681","groups":[{"mode":"equip","word":"반도체","product":"엑시콘 반도체 검사 장비","section":"제품","pos":80,"hits":0}],"counts":[6,0,0]}
+{"code":"094840","name":"슈프리마에이치큐","receipt":"20260319001168","groups":[{"mode":"outs","word":"보안시스템","product":"슈프리마에이치큐의 보안 시스템 생산","section":"제품","pos":89,"hits":2}],"counts":[3,0,2]}
+{"code":"033240","name":"자화전자","receipt":"20260318000870","groups":[{"mode":"part","word":"카메라","product":"자화전자 카메라 부품","section":"개요","pos":70,"hits":0}],"counts":[3,1,2]}
+{"code":"065570","name":"삼영이엔씨","receipt":"20260324000001","groups":[{"mode":"equip","word":"선박","product":"삼영이엔씨 선박 장비","section":"제품","pos":55,"hits":3}],"counts":[32,0,1]}
+{"code":"018620","name":"우진비앤지","receipt":"20260319001070","groups":[{"mode":"drug","word":"동물","product":"우진비앤지 동물용 의약품","section":"제품","pos":61,"hits":0}],"counts":[10,0,2]}
+{"code":"400760","name":"NH올원리츠","receipt":"20260316001128","groups":[{"mode":"rent","word":"임대","product":"NH올원리츠 임대 건물","section":"개요","pos":1559,"hits":0}],"counts":[7,0,0]}
+{"code":"094170","name":"동운아나텍","receipt":"20260319000936","groups":[{"mode":"part","word":"반도체","product":"동운아나텍 반도체","section":"개요","pos":95,"hits":0}],"counts":[11,0,1]}
+{"code":"105330","name":"케이엔더블유","receipt":"20260311003815","groups":[{"mode":"auto","word":"자동차","product":"케이엔더블유 자동차 소재","section":"제품","pos":106,"hits":1}],"counts":[9,0,2]}
+{"code":"337930","name":"젝시믹스","receipt":"20260331004947","groups":[{"mode":"clothes","word":"레깅스","product":"젝시믹스 레깅스","section":"연구","pos":2237,"hits":0}],"counts":[3,0,2]}
+{"code":"294090","name":"이오플로우","receipt":"20260327001731","groups":[{"mode":"equip","word":"인슐린","product":"이오플로우 인슐린 펌프","section":"제품","pos":2,"hits":0}],"counts":[8,0,2]}
+{"code":"403850","name":"더핑크퐁컴퍼니","receipt":"20260323000936","groups":[{"mode":"rights","word":"핑크퐁","product":"핑크퐁 캐릭터","section":"제품","pos":294,"hits":1}],"counts":[11,0,2]}
+{"code":"216400","name":"인바이츠바이오코아","receipt":"20260612000200","groups":[{"mode":"test","word":"시험","product":"인바이츠바이오코아 임상 시험","section":"제품","pos":110,"hits":0}],"counts":[3,0,2]}
+{"code":"311320","name":"지오엘리먼트","receipt":"20260319000153","groups":[{"mode":"part","word":"반도체","product":"지오엘리먼트 반도체 부품","section":"제품","pos":18,"hits":1}],"counts":[2,0,2]}
+{"code":"217330","name":"싸이토젠","receipt":"20260320001280","groups":[{"mode":"test","word":"액체생검","product":"싸이토젠 액체생검 검사","section":"개요","pos":41,"hits":0}],"counts":[19,3,2]}
+{"code":"115530","name":"씨엔플러스","receipt":"20260821000672","groups":[{"mode":"part","word":"커넥터","product":"씨엔플러스 커넥터","section":"제품","pos":14,"hits":0}],"counts":[7,0,2]}
+{"code":"063080","name":"컴투스홀딩스","receipt":"20260320001317","groups":[{"mode":"game","word":"게임","product":"컴투스홀딩스 게임","section":"제품","pos":127,"hits":2}],"counts":[3,2,2]}
+{"code":"011210","name":"현대위아","receipt":"20260317000785","groups":[{"mode":"auto","word":"자동차","product":"현대위아 자동차 부품","section":"개요","pos":4,"hits":0}],"counts":[6,6,2]}
+{"code":"064350","name":"현대로템","receipt":"20260319001275","groups":[{"mode":"order","word":"철도","product":"현대로템 철도 차량","section":"제품","pos":291,"hits":0}],"counts":[5,6,2]}
+{"code":"225570","name":"넥슨게임즈","receipt":"20260319000472","groups":[{"mode":"game","word":"게임","product":"넥슨게임즈 게임","section":"제품","pos":1,"hits":2}],"counts":[6,1,2]}
+{"code":"317870","name":"엔바이오니아","receipt":"20260319001145","groups":[{"mode":"material","word":"필터","product":"엔바이오니아 필터","section":"제품","pos":77,"hits":2}],"counts":[7,0,0]}
+{"code":"338840","name":"와이바이오로직스","receipt":"20260323000887","groups":[{"mode":"license","word":"항체","product":"와이바이오로직스 항체 기술","section":"제품","pos":97,"hits":0}],"counts":[3,0,1]}
+{"code":"072990","name":"에이치시티","receipt":"20260316001261","groups":[{"mode":"test","word":"시험","product":"에이치시티 제품 시험","section":"제품","pos":119,"hits":0}],"counts":[7,8,2]}
+{"code":"307930","name":"컴퍼니케이","receipt":"20260320000973","groups":[{"mode":"fund","word":"벤처","product":"컴퍼니케이 펀드","section":"제품","pos":25,"hits":0}],"counts":[2,0,0]}
+{"code":"163280","name":"에어레인","receipt":"20260318000364","groups":[{"mode":"part","word":"기체분리막","product":"에어레인 기체분리막","section":"제품","pos":4,"hits":0}],"counts":[9,0,1]}
+{"code":"002390","name":"한독","receipt":"20260318000762","groups":[{"mode":"drug","word":"의약품","product":"한독 의약품","section":"제품","pos":35,"hits":1}],"counts":[30,0,2]}
+{"code":"479960","name":"위너스일렉","receipt":"20260323000549","groups":[{"mode":"part","word":"스위치","product":"위너스일렉 스위치","section":"제품","pos":77,"hits":1}],"counts":[9,0,1]}
+{"code":"048470","name":"대동스틸","receipt":"20260318000232","groups":[{"mode":"material","word":"철강","product":"대동스틸 철강","section":"제품","pos":260,"hits":0}],"counts":[8,0,1]}
+{"code":"043220","name":"티에스넥스젠","receipt":"20260407003639","groups":[{"mode":"equip","word":"댐퍼","product":"티에스넥스젠 발전 설비","section":"제품","pos":18,"hits":0}],"counts":[5,0,2]}
+{"code":"063160","name":"종근당바이오","receipt":"20260318001214","groups":[{"mode":"material","word":"원료의약품","product":"종근당바이오 원료의약품","section":"제품","pos":658,"hits":0}],"counts":[1,0,1]}
+{"code":"058820","name":"CMG제약","receipt":"20260319001089","groups":[{"mode":"drug","word":"의약품","product":"CMG제약 의약품","section":"제품","pos":51,"hits":0}],"counts":[17,3,2]}
+{"code":"256840","name":"한국비엔씨","receipt":"20260408003166","groups":[{"mode":"equip","word":"필러","product":"한국비엔씨 필러","section":"제품","pos":52,"hits":2}],"counts":[17,2,2]}
+{"code":"059210","name":"메타바이오메드","receipt":"20260629000364","groups":[{"mode":"material","word":"치과","product":"메타바이오메드 치과 재료","section":"개요","pos":210,"hits":0}],"counts":[17,0,2]}
+{"code":"104480","name":"티케이케미칼","receipt":"20260323001373","groups":[{"mode":"material","word":"수지","product":"티케이케미칼 수지","section":"개요","pos":97,"hits":0}],"counts":[3,0,1]}
+{"code":"045340","name":"토탈소프트","receipt":"20260318001011","groups":[{"mode":"soft","word":"항만","product":"토탈소프트 항만 운영 프로그램","section":"제품","pos":857,"hits":0}],"counts":[10,0,1]}
+{"code":"110790","name":"크리스에프앤씨","receipt":"20260331003421","groups":[{"mode":"clothes","word":"골프","product":"크리스에프앤씨 골프 의류","section":"제품","pos":101,"hits":1}],"counts":[2,3,2]}
+{"code":"006910","name":"보성파워텍","receipt":"20260319000970","groups":[{"mode":"part","word":"전력","product":"보성파워텍 전력 설비","section":"제품","pos":41,"hits":0}],"counts":[11,0,1]}
+{"code":"445180","name":"퓨릿","receipt":"20260312000650","groups":[{"mode":"material","word":"반도체","product":"퓨릿 반도체 소재","section":"제품","pos":13,"hits":9}],"counts":[15,0,1]}
+{"code":"198440","name":"강동씨앤엘","receipt":"20260318001156","groups":[{"mode":"material","word":"시멘트","product":"강동씨앤엘 시멘트","section":"제품","pos":24,"hits":1}],"counts":[5,0,1]}
+{"code":"092200","name":"디아이씨","receipt":"20260320001046","groups":[{"mode":"auto","word":"기어","product":"디아이씨 자동차 부품","section":"설비","pos":538,"hits":0}],"counts":[12,1,0]}
+{"code":"086520","name":"에코프로","receipt":"20260318001612","groups":[{"mode":"hold","word":"양극","product":"에코프로 배터리 소재","section":"제품","pos":455,"hits":6}],"counts":[28,2,2]}
+{"code":"217590","name":"티엠씨","receipt":"20260318000642","groups":[{"mode":"part","word":"케이블","product":"티엠씨 케이블","section":"제품","pos":85,"hits":6}],"counts":[6,2,2]}
+{"code":"419080","name":"엔젯","receipt":"20260320000826","groups":[{"mode":"equip","word":"인쇄","product":"엔젯 인쇄 장비","section":"제품","pos":382,"hits":0}],"counts":[8,3,2]}
+{"code":"079980","name":"휴비스","receipt":"20260701000444","groups":[{"mode":"material","word":"섬유","product":"휴비스 섬유","section":"제품","pos":91,"hits":3}],"counts":[4,1,2]}
+{"code":"040160","name":"누리플렉스","receipt":"20260318000419","groups":[{"mode":"it","word":"스마트미터링","product":"누리플렉스 스마트미터링 시스템","section":"개요","pos":4,"hits":1}],"counts":[13,0,2]}
+{"code":"005250","name":"녹십자홀딩스","receipt":"20260318000995","groups":[{"mode":"hold","word":"지주","product":"녹십자홀딩스 계열사","section":"제품","pos":14,"hits":0}],"counts":[4,4,2]}
+{"code":"487570","name":"HS효성","receipt":"20260312001348","groups":[{"mode":"hold","word":"지주","product":"HS효성 계열사","section":"제품","pos":121,"hits":0}],"counts":[11,2,0]}
+{"code":"274400","name":"이노시뮬레이션","receipt":"20260323000851","groups":[{"mode":"equip","word":"시뮬레이터","product":"이노시뮬레이션 시뮬레이터","section":"제품","pos":181,"hits":4}],"counts":[4,0,1]}
+{"code":"290660","name":"다이나믹솔루션","receipt":"20260317000506","groups":[{"mode":"equip","word":"재활","product":"다이나믹솔루션 재활 기기","section":"제품","pos":72,"hits":0}],"counts":[5,0,2]}
+{"code":"008250","name":"이건산업","receipt":"20260318001636","groups":[{"mode":"material","word":"합판","product":"이건산업 합판","section":"제품","pos":19,"hits":2}],"counts":[5,3,2]}
+{"code":"122450","name":"KX","receipt":"20260320001332","groups":[{"mode":"it","word":"송출","product":"KX 방송 송출 서비스","section":"제품","pos":38,"hits":2}],"counts":[7,0,2]}
+{"code":"444530","name":"심플랫폼","receipt":"20260323000047","groups":[{"mode":"it","word":"IoT","product":"심플랫폼 사물인터넷 서비스","section":"제품","pos":282,"hits":0}],"counts":[4,0,1]}
+{"code":"014830","name":"유니드","receipt":"20260310002923","groups":[{"mode":"material","word":"가성칼륨","product":"유니드 가성칼륨","section":"제품","pos":63,"hits":1}],"counts":[3,1,2]}
+{"code":"267290","name":"경동도시가스","receipt":"20260316000333","groups":[{"mode":"power","word":"도시가스","product":"경동도시가스의 도시가스","section":"제품","pos":43,"hits":3}],"counts":[4,0,2]}
+{"code":"082210","name":"옵트론텍","receipt":"20260629000485","groups":[{"mode":"part","word":"광학","product":"옵트론텍 광학 부품","section":"제품","pos":36,"hits":2}],"counts":[3,0,2]}
+{"code":"098660","name":"에스티오","receipt":"20260319000928","groups":[{"mode":"clothes","word":"의류","product":"에스티오 의류","section":"설비","pos":213,"hits":0}],"counts":[5,0,2]}
+{"code":"066620","name":"국보디자인","receipt":"20260814002240","groups":[{"mode":"order","word":"인테리어","product":"국보디자인 인테리어 사업","section":"제품","pos":6,"hits":0}],"counts":[1,1,2]}
+{"code":"047810","name":"한국항공우주","receipt":"20260318001461","groups":[{"mode":"order","word":"항공기","product":"한국항공우주 항공기 사업","section":"제품","pos":26,"hits":0}],"counts":[5,4,2]}
+{"code":"009460","name":"한창제지","receipt":"20260318000958","groups":[{"mode":"material","word":"백판지","product":"한창제지 백판지","section":"제품","pos":20,"hits":2}],"counts":[3,0,1]}
+{"code":"006370","name":"대구백화점","receipt":"20260323000628","groups":[{"mode":"store","word":"백화점","product":"대구백화점","section":"제품","pos":8,"hits":0}],"counts":[3,0,0]}
+{"code":"001750","name":"한양증권","receipt":"20260318001610","groups":[{"mode":"broker","word":"위탁매매","product":"한양증권 주식 거래","section":"제품","pos":640,"hits":0}],"counts":[3,0,1]}
+{"code":"043910","name":"자연과환경","receipt":"20260323001619","groups":[{"mode":"order","word":"환경","product":"자연과환경 환경 복원 공사","section":"제품","pos":35,"hits":1}],"counts":[20,0,2]}
+{"code":"415380","name":"스튜디오삼익","receipt":"20260320000829","groups":[{"mode":"goods","word":"가구","product":"스튜디오삼익 가구","section":"제품","pos":10,"hits":2}],"counts":[3,0,1]}
+{"code":"273640","name":"와이엠텍","receipt":"20260320000600","groups":[{"mode":"part","word":"릴레이","product":"와이엠텍 릴레이","section":"개요","pos":18,"hits":0}],"counts":[3,0,1]}
+{"code":"104200","name":"NHN벅스","receipt":"20260814000419","groups":[{"mode":"media","word":"음악","product":"벅스 음악 서비스","section":"제품","pos":123,"hits":0}],"counts":[6,0,1]}
+{"code":"079430","name":"현대리바트","receipt":"20260316001287","groups":[{"mode":"goods","word":"가구","product":"현대리바트 가구","section":"제품","pos":39,"hits":9}],"counts":[39,2,2]}
+{"code":"125020","name":"티씨머티리얼즈","receipt":"20260316001647","groups":[{"mode":"material","word":"전선","product":"티씨머티리얼즈 전선","section":"기타","pos":1209,"hits":0}],"counts":[10,4,1]}
+{"code":"397810","name":"애드포러스","receipt":"20260323000938","groups":[{"mode":"ads","word":"광고","product":"애드포러스 광고","section":"제품","pos":66,"hits":2}],"counts":[5,0,2]}
+{"code":"475430","name":"키스트론","receipt":"20260319000531","groups":[{"mode":"part","word":"전선","product":"키스트론 전선","section":"매출","pos":236,"hits":0}],"counts":[6,0,1]}
+{"code":"267790","name":"배럴","receipt":"20260316001357","groups":[{"mode":"clothes","word":"수영복","product":"배럴 수영복","section":"제품","pos":120,"hits":1}],"counts":[12,3,2]}
+{"code":"348350","name":"위드텍","receipt":"20260313000682","groups":[{"mode":"equip","word":"측정","product":"위드텍 측정 장비","section":"개요","pos":74,"hits":0}],"counts":[7,0,0]}
+{"code":"101360","name":"에코앤드림","receipt":"20260403002080","groups":[{"mode":"material","word":"전구체","product":"에코앤드림 전구체","section":"제품","pos":41,"hits":0}],"counts":[2,3,2]}
+{"code":"458870","name":"씨어스","receipt":"20260319000571","groups":[{"mode":"equip","word":"심전도","product":"씨어스 심전도 기기","section":"제품","pos":302,"hits":3}],"counts":[18,4,2]}
+{"code":"098070","name":"한텍","receipt":"20260318000570","groups":[{"mode":"equip","word":"화공기기","product":"한텍 화공기기","section":"개요","pos":29,"hits":0}],"counts":[2,0,2]}
+{"code":"033100","name":"제룡전기","receipt":"20260602000220","groups":[{"mode":"equip","word":"변압기","product":"제룡전기 변압기","section":"제품","pos":24,"hits":1}],"counts":[1,0,1]}
+{"code":"032350","name":"롯데관광개발","receipt":"20260319000832","groups":[{"mode":"travel","word":"여행","product":"롯데관광 여행 상품","section":"제품","pos":183,"hits":1}],"counts":[2,7,2]}
+{"code":"448280","name":"에코아이","receipt":"20260317000743","groups":[{"mode":"carbon","word":"온실가스","product":"에코아이 탄소배출권","section":"제품","pos":54,"hits":0}],"counts":[10,0,0]}
+{"code":"303360","name":"프로티아","receipt":"20260318000568","groups":[{"mode":"test","word":"진단","product":"프로티아 진단 검사","section":"제품","pos":15,"hits":0}],"counts":[9,0,1]}
+{"code":"111380","name":"동인기연","receipt":"20260319001347","groups":[{"mode":"outs","word":"가방","product":"동인기연의 가방 생산","section":"제품","pos":65,"hits":2}],"counts":[3,0,0]}
+{"code":"002960","name":"한국쉘석유","receipt":"20260319000588","groups":[{"mode":"material","word":"윤활유","product":"한국쉘석유 윤활유","section":"제품","pos":27,"hits":2}],"counts":[3,4,1]}
