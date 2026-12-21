@@ -6,6 +6,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "export",
   basePath: process.env.BASE_PATH || undefined,
+  // 상대 경로로만 파일을 읽는 곳(예: claude.ai 미리보기)에 올릴 때 ASSET_PREFIX=. 으로 빌드한다.
+  assetPrefix: process.env.ASSET_PREFIX || undefined,
   trailingSlash: true,
   turbopack: {
     rules: {
