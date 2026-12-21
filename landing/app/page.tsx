@@ -25,30 +25,31 @@ export default function Home() {
 
 /* ───────────── 공통 조각 ───────────── */
 
-function Mark({ className = "" }: { className?: string }) {
+// 로고: 드라이브 기획안 6번 시안 ‘살짝 기운 돛단배’를 벡터로 옮겼다. 색은 나루 파랑.
+// 왼쪽 돛이 더 높고, 선체 윗변은 오른쪽이 약 7° 높다. 물결·그림자는 넣지 않는다.
+const BOAT =
+  "M14.6 7.3 15.6 16.6 9.6 17.7zM16.1 9.05 22.1 15.7 17.1 16.4zM6.8 20 25.4 17.8C24.6 22.4 20.5 24.4 16 24.7 11.5 25 8.6 23.2 6.8 20z";
+
+// 앱 아이콘: 파란 사각형 안의 흰 배(배가 가로 약 58%, 세로 약 55%).
+// 글자 옆 로고: 흰 바탕에 파란 배만, 배 높이는 글자 높이의 약 75%.
+function Mark({
+  className = "",
+  bare = false,
+}: {
+  className?: string;
+  bare?: boolean;
+}) {
+  if (bare) {
+    return (
+      <svg viewBox="6.3 6.8 19.6 18.4" aria-hidden="true" className={className}>
+        <path d={BOAT} fill="#2459e7" stroke="#2459e7" strokeWidth=".5" strokeLinejoin="round" />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true" className={className}>
       <rect width="32" height="32" rx="8" fill="#2459e7" />
-      <path
-        d="M7 19.5c2.2 0 2.2-1.6 4.5-1.6s2.3 1.6 4.5 1.6 2.3-1.6 4.5-1.6 2.3 1.6 4.5 1.6"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M7 24c2.2 0 2.2-1.6 4.5-1.6s2.3 1.6 4.5 1.6 2.3-1.6 4.5-1.6 2.3 1.6 4.5 1.6"
-        fill="none"
-        stroke="#9fbcff"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M9 14.5h14M12 14.5V8.5M20 14.5V8.5"
-        stroke="#fff"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
+      <path d={BOAT} fill="#fff" stroke="#fff" strokeWidth=".5" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -135,7 +136,7 @@ function Header() {
           className="flex items-center gap-2 text-[1.35rem] font-bold tracking-[-0.04em] text-ink"
           aria-label="나루 처음으로"
         >
-          <Mark className="size-8" />
+          <Mark bare className="h-[0.8em] w-[0.85em]" />
           나루
         </a>
         <nav aria-label="페이지 안내" className="ml-auto hidden md:block">
@@ -471,7 +472,7 @@ function Footer() {
     <footer className="border-t border-line px-5 py-10 sm:px-8">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 text-sm text-muted sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-center gap-2 font-semibold text-ink">
-          <Mark className="size-6" />
+          <Mark bare className="h-[0.8em] w-[0.85em]" />
           나루
         </div>
         <div className="max-w-xl space-y-1.5 leading-relaxed sm:text-right">
