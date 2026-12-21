@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 기존 앱에서 빌드할 때 복사하는 계산 코드
+/public/engine/

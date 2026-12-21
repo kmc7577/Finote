@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "engine": "node scripts/build-engine.mjs",
+    "predev": "node scripts/build-engine.mjs",
+    "prebuild": "node scripts/build-engine.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -20,6 +23,8 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "postcss": "^8.5.35",
+    "postcss-prefix-selector": "^2.3.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }

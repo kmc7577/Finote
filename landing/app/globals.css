@@ -44,6 +44,11 @@ body {
   outline-offset: 3px;
 }
 
+/* 감싼 상자가 포커스 테두리를 그리는 입력칸은 테두리를 두 번 그리지 않는다 */
+.ring-by-parent:focus-visible {
+  outline: none;
+}
+
 /* 맨 위 영역의 옅은 격자: 가운데는 또렷하고 가장자리로 갈수록 사라진다 */
 .hero-grid {
   background-image:

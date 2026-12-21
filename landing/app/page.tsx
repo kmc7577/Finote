@@ -1,4 +1,5 @@
 import AnswerDemo from "@/components/AnswerDemo";
+import Mark from "@/components/Mark";
 import { links } from "@/lib/links";
 
 export default function Home() {
@@ -24,35 +25,6 @@ export default function Home() {
 }
 
 /* ───────────── 공통 조각 ───────────── */
-
-// 로고: 드라이브 기획안 6번 시안 ‘살짝 기운 돛단배’를 벡터로 옮겼다. 색은 나루 파랑.
-// 왼쪽 돛이 더 높고, 선체 윗변은 오른쪽이 약 7° 높다. 물결·그림자는 넣지 않는다.
-const BOAT =
-  "M14.6 7.3 15.6 16.6 9.6 17.7zM16.1 9.05 22.1 15.7 17.1 16.4zM6.8 20 25.4 17.8C24.6 22.4 20.5 24.4 16 24.7 11.5 25 8.6 23.2 6.8 20z";
-
-// 앱 아이콘: 파란 사각형 안의 흰 배(배가 가로 약 58%, 세로 약 55%).
-// 글자 옆 로고: 흰 바탕에 파란 배만, 배 높이는 글자 높이의 약 75%.
-function Mark({
-  className = "",
-  bare = false,
-}: {
-  className?: string;
-  bare?: boolean;
-}) {
-  if (bare) {
-    return (
-      <svg viewBox="6.3 6.8 19.6 18.4" aria-hidden="true" className={className}>
-        <path d={BOAT} fill="#2459e7" stroke="#2459e7" strokeWidth=".5" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 32 32" aria-hidden="true" className={className}>
-      <rect width="32" height="32" rx="8" fill="#2459e7" />
-      <path d={BOAT} fill="#fff" stroke="#fff" strokeWidth=".5" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 function PrimaryLink({
   href,
@@ -157,7 +129,7 @@ function Header() {
           </ul>
         </nav>
         <a
-          href={links.simple}
+          href={links.analyze}
           className="ml-auto inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-[0.95rem] font-semibold text-white transition-colors hover:bg-ink-soft md:ml-0"
         >
           분석 시작하기
@@ -190,8 +162,8 @@ function Hero() {
           가치를 얼마나, 왜 바꾸는지 나루가 보여 줘요.
         </p>
         <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <PrimaryLink href={links.simple}>간단분석 시작하기</PrimaryLink>
-          <SecondaryLink href={links.app}>기업 실적부터 보기</SecondaryLink>
+          <PrimaryLink href={links.analyze}>간단분석 시작하기</PrimaryLink>
+          <SecondaryLink href={links.company("ss")}>삼성전자로 바로 해 보기</SecondaryLink>
         </div>
         <p className="mt-6 text-sm text-muted">
           가입 없이 바로 쓸 수 있고, 분석 기록은 내 브라우저에만 저장돼요.
@@ -457,8 +429,8 @@ function Closing() {
           내 말로 설명할 수 있을 거예요.
         </p>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <PrimaryLink href={links.simple}>간단분석 시작하기</PrimaryLink>
-          <SecondaryLink href={links.app}>기업 실적부터 보기</SecondaryLink>
+          <PrimaryLink href={links.analyze}>간단분석 시작하기</PrimaryLink>
+          <SecondaryLink href={links.company("ss")}>삼성전자로 바로 해 보기</SecondaryLink>
         </div>
       </div>
     </section>

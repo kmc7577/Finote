@@ -11,6 +11,8 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    // 기존 앱에서 빌드 때 복사하는 계산 엔진 (저장소에 넣지 않음)
+    "public/engine/**",
     "next-env.d.ts",
   ]),
 ]);
