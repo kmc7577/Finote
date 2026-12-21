@@ -5,7 +5,7 @@ function routePage(){
  if(route==='from-simple')return 2;
  if(routeIssuer())return route.startsWith('simple/')?6:0;
  const i=hashes.indexOf(route);
- return i>=0&&i<=7?i:0;
+ return i>=0?i:8;
 }
 function simpleDraft(){
  try{
@@ -57,7 +57,7 @@ function previewHome(){
  const replies=visualReportLinks()+samsungFlow.links()+Array.from(new Set([...Object.keys(state.questions||{}),...Object.keys(state.questionHistory||{})])).map(get).filter(Boolean).map(questionView.link).join('');
  const firms=[...new Set([...recent.map(c=>c.id),...companies.filter(c=>!c.demo).map(c=>c.id)])].slice(0,4).map(get);
  const reports=Object.entries(state.reports||{}).filter(([id])=>get(id)).sort((x,y)=>y[1].savedAt-x[1].savedAt);
- return `<div class="title-row"><h1>최근 기록</h1>${button('guides','간단 분석','calc','primary')}</div>
+ return `<div class="title-row"><h1>저장한 분석</h1>${button('home','기업 찾기','search','primary')}</div>
  <div class="homecols"><section class="card desk"><div class="row"><h2>${recent.length?'최근 본 기업과 기본 기업':'기업 실적 살펴보기'}</h2><button data-action="add" class="link">${icon('add',16)} 기업 추가</button></div>
  ${firms.map(c=>{const row=c.rows.at(-1); return `<button class="firm" data-action="openCompany" data-id="${esc(c.id)}">${logo(c,43)}<span><b>${esc(c.name)}</b><small>${esc(c.industry||c.code)} · ${row[0]}년</small></span>${trendLine(c)}<span><small>매출</small><b>${cash(row[1])} 원</b></span></button>`}).join('')}
  </section><section class="card desk"><h2>내 리포트</h2>

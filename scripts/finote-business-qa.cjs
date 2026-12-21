@@ -125,6 +125,8 @@ function audit(){
    }
    result.joint++;
   }
+  // Individual sensitivity can still leave EPS nonpositive when all factors fall.
+  item.bounds=[-2,2].map(n=>B.compute(ctx,Object.fromEntries(qs.map(q=>[q.id,n]))).value);
   item.reflected=item.effective;
   item.block=plan.hold?'자료·계약':!kind?(!ctx.refs.PER&&!ctx.refs.PBR?'업종 배수':'주당 지표·배수'):
    item.effective>=5?'문안 확인':item.models.includes('general')?'대표 품목':'독립 요인';

@@ -18,7 +18,7 @@ const paths={
 };
 const icon=(n,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[n]}</svg>`;
 $$('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
-const main=$('#main'),dlg=$('#dialog'),tabs=['기업분석','기업 비교','밸류에이션','분석 노트','내 리포트','최근 기록','간단 분석','이전 간단 분석'],hashes=['company','compare','valuation','notes','report','home','simple','simple-04'],key='finote-preview-03';
+const main=$('#main'),dlg=$('#dialog'),tabs=['기업분석','기업 비교','밸류에이션','분석 노트','내 리포트','최근 기록','간단 분석','이전 간단 분석','기업 찾기'],hashes=['company','compare','valuation','notes','report','home','simple','simple-04','explore'],key='finote-preview-03';
 let storageBlocked=false;
 function readState(){
  try{
@@ -90,7 +90,7 @@ function spark(vals,col,k){
  return `<svg class="spark" width="100" height="54" viewBox="0 0 100 54" aria-hidden="true"><defs><linearGradient id="s${k}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${col}" stop-opacity=".21"/><stop offset="1" stop-color="${col}" stop-opacity=".01"/></linearGradient></defs><path d="${path} L95 53 H3Z" fill="url(#s${k})"/><path d="${path}" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="95" cy="${pts.at(-1)[1]}" r="3.3" fill="${col}"/></svg>`;
 }
 function metrics(rows){
- return `<div class="metrics">${[['매출액',r=>r[1],'#3575ff'],['영업이익',r=>r[2],'#00ad98'],['영업이익률',margin,'#9261ed'],['당기순이익',r=>r[3],'#ff9041']].map(([name,f,col],i)=>{
+ return `<div class="metrics">${[['매출액',r=>r[1],'#643ef5'],['영업이익',r=>r[2],'#5541b4'],['영업이익률',margin,'#8866e7'],['당기순이익',r=>r[3],'#5732be']].map(([name,f,col],i)=>{
  const vs=rows.map(f),b=vs.at(-1),a=vs.at(-2),s=i===2?pct(b):cash(b);
  return `<article class="card metric"><div class="label">${name}</div><div class="metricline"><strong class="${s.length>8?'long':''}">${s.slice(0,-1)}<small>${s.slice(-1)}${i===2?'':'원'}</small></strong>${spark(vs,col,i)}</div><div class="chg">${change(a,b,i===2)}</div></article>`
  }).join('')}</div>`;
@@ -98,7 +98,7 @@ function metrics(rows){
 function analysis(c){
  const allowed=c.rows.slice(1).map(r=>r[0]);if(!allowed.includes(year))year=allowed.at(-1);
  const rows=c.rows.filter(r=>r[0]<=year),b=rows.at(-1),a=rows.at(-2),e=effects(a,b);
- return companyTitle(c,dropdown('yearSelect',allowed.reverse().map(y=>[y,y+'년 연간']),year,'calendar','기준 연도')+noteBtn(c))+
+ return companyTitle(c,dropdown('yearSelect',allowed.reverse().map(y=>[y,y+'년 연간']),year,'calendar','기준 연도')+noteBtn(c))+Naru.entry(c)+
  `<section class="card ss-overview">${c.id==='ss'&&year===c.rows.at(-1)[0]?samsungFlow.composition():salesOverview(c)}</section>`+
  latestCard(c)+metrics(rows)+`<div class="overview">
  <section class="card trend"><div class="row"><h2>실적 추이</h2>${rows.length>3?`<div class="seg">${[3,5].map(n=>`<button data-action="span" data-value="${n}" aria-pressed="${span===n}">${Math.min(n,rows.length)}년</button>`).join('')}</div>`:''}</div>
@@ -306,17 +306,19 @@ function notes(c){
 let legacyAnalysis=false;
 function render(){
  observer.disconnect();const c=active();
- $('nav').innerHTML=[[0,'기업분석','저장된 공시와 실적'],[6,'간단분석','가정부터 리포트까지']].map(([i,title,sub])=>{
-  const selected=i===6?[6,7].includes(page):[0,1,2,3,4].includes(page);
-  return '<button data-action="page" data-value="'+i+'"'+(selected?' aria-current="page"':'')+'><strong>'+title+'</strong><small>'+sub+'</small></button>';
- }).join('');
- document.title=`${c.name} · ${tabs[page]} | Finote`;
- const business=page===6&&!legacyAnalysis&&!c.demo&&!c.custom&&!c.quick&&/^\d{6}$/.test(c.code);
- main.innerHTML=business?FinoteBusinessView.view(c):[analysis,compare,valuation,notes,reportPage,previewHome,c.id==='ss'?samsungFlow.view:questionView.view,questionView.view][page](c);
+ const business=page===6&&!legacyAnalysis&&!c.demo&&!c.custom&&!c.quick;
+ const locked=business&&!Naru.ready(c);
+ const nav=[8,5].includes(page)?[[8,'홈'],[0,'기업 찾기']]:[[8,'홈'],[0,'기업 정보'],[6,'간단분석']];
+ $('nav').innerHTML=nav.map(([i,title])=>'<button data-action="'+(i===0&&[8,5].includes(page)?'browse':'page')+'" data-value="'+i+'"'+(page===i?' aria-current="page"':'')+'>'+title+'</button>').join('')+
+  '<button data-action="lessonList">배우기</button>';
+ document.title=page===8?'나루 · 내 생각으로 그려보는 한 주의 가치':c.name+' · '+tabs[page]+' | 나루';
+ main.dataset.page=page;
+ main.innerHTML=business?(locked?companyTitle(c)+Naru.entry(c)+button('page','기업 정보 보기','book','soft','data-value="0"'):FinoteBusinessView.view(c)):
+  [analysis,compare,valuation,notes,reportPage,previewHome,c.id==='ss'?samsungFlow.view:questionView.view,questionView.view,Naru.home][page](c);
  if([2,4].includes(page))main.insertAdjacentHTML('afterbegin',modeLinks(c));
- if(page===5)document.title='Finote · 최근 기록';
+ if(page===5)document.title='나루 · 저장한 분석';
  if(!$('h1',main))main.insertAdjacentHTML('afterbegin',`<h1 class="sr">${esc(c.name)} ${tabs[page]}</h1>`);
- if(business)FinoteBusinessView.paint(c);
+ if(business&&!locked)FinoteBusinessView.paint(c);
  paintInlineResearch();
  scrollRegions();
  if(page===0){chart();observer.observe($('#chart'))}
@@ -358,16 +360,31 @@ function popup(title,body,wide=false){
  dlg.innerHTML=`<div class="modalhead row"><h2 id="dialog-title">${esc(title)}</h2><button class="iconbtn" aria-label="닫기" data-action="close">${icon('close',22)}</button></div><div class="modalbody">${body}</div>`;
  if(!dlg.open)dlg.showModal();dlg.scrollTop=0;scrollRegions();
 }
-function search(){
- const n=pubCompanies().length;
- popup('기업 검색',`<label class="query">${icon('search',20)}<input type="search" placeholder="기업명 또는 종목코드" aria-label="기업 검색어" id="query" autocomplete="off"></label><div class="row searchtitle"><span>${n?`DART 공시 상장사 ${nf(n)}개 포함`:'등록된 기업'}</span><span>${nf(list().length)}개</span></div><div id="hits"></div>${n?'':`<p class="caption pubhint">DART 상장사 목록은 인증키를 넣고 공공 자료를 받으면 채워져요. <button class="link" data-action="pubsources">공공 자료 상태</button></p>`}<div class="footbtn"><a class="btn soft" href="./dart/">DART 기업 전체 찾기</a>${button('add','목록에 없는 기업 직접 입력','add','soft')}</div>`);
- const q=$('#query');q.oninput=()=>{
- const clean=s=>s.toLowerCase().replaceAll(/\s+/g,''),k=clean(q.value);
- const pool=(k?list():shortlist(active().id)).filter(c=>canonicalIssuer(c.id)===c.id);
- const found=pool.filter(c=>clean([c.name,c.code,c.alias,c.industry].join(' ')).includes(k));
- const exact=found.filter(c=>clean(c.name)===k||c.code===k),items=[...exact,...found.filter(c=>!exact.includes(c))].slice(0,40);
- $('#hits').innerHTML=items.map(c=>`<button class="found" data-action="pick" data-id="${c.id}">${logo(c,40)}<span><b>${esc(c.name)}</b><small>${esc([c.code,c.dart?c.market:'',c.industry,c.dart?'DART 공시':c.custom?'직접 입력':c.demo?'':'회사 발표 자료'].filter(Boolean).join(' · '))}</small></span>${active().id===c.id?icon('check',20):''}</button>`).join('')+(found.length>items.length?`<p class="caption">${nf(found.length-items.length)}개 더 있어요. 검색어를 더 입력해 주세요.</p>`:'')||'<p>검색 결과가 없어요. 아래에서 실적을 직접 입력할 수 있어요.</p>'
- };q.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('#hits button')?.click()}};q.oninput();q.focus();
+function search(browse=false){
+ const pool=list().filter(c=>canonicalIssuer(c.id)===c.id);
+ popup('기업 찾기',`<label class="query">${icon('search',20)}<input type="search" placeholder="기업명 또는 종목코드" aria-label="기업 검색어" id="query" autocomplete="off"></label>
+ <div class="row searchtitle"><label><input type="checkbox" id="available"> 간단분석 가능 기업만</label><span id="match-count" role="status"></span></div>
+ <div id="hits"></div><div class="footbtn">${button('add','기업 직접 입력','add','soft')}</div>`);
+ const q=$('#query'),filter=$('#available'),clean=s=>s.toLowerCase().replaceAll(/\s+/g,'');
+ const aliases={'005380':'현대차','035420':'네이버'};
+ const featured=browse?[]:['ss','d271560','d005380','nv','d004370','sk'];
+ let matches,limit;
+ function show(){
+  $('#match-count').textContent=nf(matches.length)+'개';
+  $('#hits').innerHTML=matches.slice(0,limit).map(c=>`<button class="found" data-action="pick" data-id="${esc(c.id)}"><span><b>${esc(c.name)}</b><small>${esc([c.code,c.industry].filter(Boolean).join(' · '))}</small></span><span class="naru-badge ${countLabel(c)?'available':''}">${countLabel(c)||'준비 중'}</span></button>`).join('')||'<p>검색 결과가 없어요. 검색어나 필터를 바꿔 보세요.</p>';
+  if(matches.length>limit){
+   const more=document.createElement('button');more.className='btn soft';more.textContent='더 보기';
+   more.onclick=()=>{const prev=limit;limit+=40;show();$('#hits').children[prev].focus()};$('#hits').append(more);
+  }
+ }
+ function countLabel(c){return Naru.count(c)?'질문 '+Naru.count(c)+'개':''}
+ q.oninput=filter.onchange=()=>{
+  const k=clean(q.value);
+  const rank=c=>k?(clean(c.name)===k||c.code===k?0:clean(c.name).startsWith(k)?1:2):featured.includes(c.id)?featured.indexOf(c.id):10;
+  matches=pool.filter(c=>(!filter.checked||Naru.count(c))&&clean([c.name,c.code,aliases[c.code],c.alias,c.industry].join(' ')).includes(k)).sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name,'ko'));
+  limit=40;show();
+ };
+ q.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('#hits .found')?.click()}};q.oninput();q.focus();
 }
 function field(label,k,val='',placeholder='',extra=''){
  return `<label class="field">${label}<input name="${k}" value="${esc(val)}" placeholder="${esc(placeholder)}" ${extra} autocomplete="off"></label>`;
@@ -486,7 +503,9 @@ document.addEventListener('click',async e=>{
  const {action,id,value}=el.dataset,c=get(id)||active();
  switch(action){
  case 'business':FinoteBusinessView.action(c,el);break;
- case 'home':navigate(0);break;
+ case 'home':navigate(8);break;
+ case 'browse':search(true);break;
+ case 'about':Naru.about();break;
  case 'guides':navigate(6,id,el.dataset.archive==='yes');break;
  case 'guidedvalue':openGuidedValue(c);break;
  case 'guidedpbr':openBookValue(c);break;
@@ -503,7 +522,7 @@ document.addEventListener('click',async e=>{
  case 'page':navigate(+value);break;
  case 'search':search();break;
  case 'close':dlg.close();break;
- case 'pick':navigate([2,4,6].includes(page)?page:0,id);break;
+ case 'pick':navigate([2,4].includes(page)||page===6&&Naru.ready(c)?page:0,id);break;
  case 'openCompany':if(dlg.open)dlg.close();navigate(0,id);break;
  case 'span':span=+value;render();break;
  case 'formula':formula();break;
