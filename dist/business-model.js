@@ -14,6 +14,14 @@ const FinoteBusiness=(()=>{
  };
  // These are simplifying sales models, never additional claims about a filing.
  const profiles={
+  travel:['예약한 사람','여행객 한 명','여행 예약 횟수','인원별 수수료'],
+  cinema:['영화표 구매자','표 한 장','표 구매 횟수','영화표 가격'],
+  studio:['방송사나 영상 서비스','회차 하나','작품별 판매 회차 수','회당 판매 가격'],
+  lessons:['수강생','강좌 하나','과목마다 신청한 강좌 수','강좌당 가격'],
+  testing:['시험을 맡기는 회사','시험 한 건','제품별 시험 횟수','시험 한 건의 요금'],
+  software:['기업 고객','프로그램 사용권 하나','사용 부서마다 구매','사용권 하나의 가격'],
+  pharmacySales:['병원과 약국','약을 받는 한 번','약별로 한 사람이 받는 횟수','수령 한 번당 금액 유지'],
+  outlet:['판매점','제품 한 개','모델별로 판매한 수량','판매점에 납품한 가격'],
   otc:['약을 사는 사람','구매 한 건','구매자별 연간 구매 횟수','가격과 한 번에 사는 양 유지'],
   processing:['칩을 만드는 회사','칩 하나','종류별 연간 가공 수량','개당 가공료'],
   payment:['가맹점','결제 한 건','손님별 결제 횟수','결제액 중 수수료 비율 유지'],
@@ -52,7 +60,9 @@ const FinoteBusiness=(()=>{
   fee:['price','같은 상품이나 서비스를 한 번 팔 때 받는 돈','할인까지 포함해 같은 조건에서 비교해 보세요.'],
   usage:['volume','고객이 서비스를 이용하는 횟수','새로 이용하는 고객과 단골의 사용 빈도를 함께 생각해 보세요.']
  };
- const record=id=>T[id]||extra[id]||FinoteDrivers[id];
+ // Drafts v2–3 used S-02 for service customers. The sheet retired that ID
+ // for a different question. Only restore it inside a saved service path.
+ const record=id=>T[id]||extra[id]||FinoteDrivers[id==='S-02'?'S-15':id];
  // Only one path is active per business. A second independent business
  // already supplies separate judgments, so leave its shorter path in place.
  function patternFor(g){
@@ -88,11 +98,12 @@ const FinoteBusiness=(()=>{
  const names=['많이 줄어요','조금 줄어요','유지해요','조금 늘어요','많이 늘어요','잘 모르겠어요','건너뛰기'];
  const finite=Number.isFinite;
  const sector=c=>c.ksic||pubCompanies().find(x=>x.code===c.code)?.ksic||'';
- function design(c,h,classic,current){
+ function design(c,h,classic,current,fresh){
   const code=c.code,ks=sector(c),group=[],notes=[],links=[];
   const receipt=pubCompanies().find(x=>x.code===code)?.dart.rcept;
   const evidence=FinoteBusinessEvidence[code]?.[0]===receipt?FinoteBusinessEvidence[code]:null;
   const signal=!classic&&FinoteBusinessSignals[code]?.[0]===receipt?FinoteBusinessSignals[code]:null;
+  const family=fresh&&receipt&&FinoteFamilies[code]?.[0]===receipt?FinoteFamilies[code]:null;
   const detail=FinoteBusinessParts[code];
   const check=current&&FinoteProductChecks[code];
   // Keep verified segment boundaries and all earlier product matches except
@@ -167,13 +178,13 @@ const FinoteBusiness=(()=>{
   }else if(code==='000120'){
    add('택배','freight',3745735628/12284652471);
    notes.push('연결 영업부문 표 124에서 택배만 적용해요. 해외 물류와 건설은 유지해요.');
-  }else if(code==='003490'){
+  }else if(code==='003490'&&!family){
    add('항공 운송','services',23970496/25225542);
    notes.push('연결 부문표 176. 여객과 화물을 포함한 운송을 한 단위로 보고 호텔 및 항공우주 부문은 유지해요.');
   }else if(code==='036570')add('리니지 같은 게임','game');
   else if(code==='263750')add('검은사막 같은 게임','game');
   else if(code==='090430')add('기초·색조 화장품','repeat');
-  else if(code==='000040')add('이륜차','goods');
+  else if(code==='000040'&&!family)add('이륜차','goods');
   else if(code==='000660'){
    add('데이터 처리에 쓰는 D램','chip',share('DRAM'));
    add('파일 저장용 낸드 메모리','chip',share('NAND Flash'));
@@ -188,18 +199,40 @@ const FinoteBusiness=(()=>{
    hold='이자·수수료 등 실제 수익과 관련 비용을 나눌 자료가 필요해요.';
   }else if(code==='329180'||(/^311|^41|^42/.test(ks)&&!(ks==='31114'&&evidence?.[1]==='supply'))||evidence?.[1]==='orders'){
    hold='새 주문이 언제 매출이 될지 알려면 남은 일감과 납품 일정이 필요해요. 새 주문은 참고로만 봐요.';
-  }else if(relevant.length){
+  }else if(relevant.length&&!(relevant.length===1&&family?.[4]&&family[1]==='pharmacySales'&&
+    relevant[0][1]==='medicine'&&Math.abs(relevant[0][2]-family[4][2]/family[4][4])<1e-8)){
    for(const [name,kind,weight] of relevant.slice(0,2))add(name,kind,weight);
    notes.push('연결 공시 '+detail[1]+'에서 부문 합계와 손익계산서가 일치해요. 표시한 사업만 조정하고 나머지는 그대로 두었어요.');
   }else if(checked){
    const [,kind,label,word,i,j,other,buyer,at,section]=checked;
-   add(label,kind);
+   const splitModel=fresh&&({license:'software',prescription:'pharmacySales'})[kind];
+   add(label,splitModel||kind);
    notes.push('사업보고서 II장 사업의 개요에서 ‘'+word+'’('+i+'자째), '+(section==='매출'?'매출':'주요 제품')+'에서 ‘'+(other||word)+'’('+j+'자째)를 확인했어요.'+
     (buyer?' 매출 설명의 ‘'+buyer+'’('+at+'자째)도 확인했어요.':'')+' 위치는 공백을 뺀 기준이에요. 대표 품목과 판매 방식은 이 단서로 추정했어요.');
   }else if(signal){
    const [,kind,name]=signal;
    add(name,kind);
    notes.push(kind==='seat'?'사업 개요에서 계정별 월 과금을 확인했어요.':'사업보고서 II장 개요와 제품·매출 표에 같은 제품군이 있어 대표로 가정했어요.');
+  }else if(family&&FinoteFactoryInputs[code]?.[0]===receipt&&family[1]==='supply'&&family[2]==='전자 부품'){
+   // A component used at a factory must not be multiplied by consumer units.
+   add(family[2],family[1]);
+  }else if(family&&(!evidence||['medicine','services','goods'].includes(evidence[1]))){
+   const [,model,label,confirmed,scope]=family;
+   if(scope){
+    const [table,title,amount,unit,total]=scope;
+    const divisor=unit==='천원'?100000:unit==='백만원'?100:NaN;
+    if(h.scope==='CFS'&&h.kind==='annual'&&h.row[0]===2025&&amount>0&&amount<total&&Math.abs(total/divisor-h.row[1])<=.02){
+     add(label,model,amount/total);
+     notes.push('2025년 연결 주석 표 '+table+'의 '+title+' 매출 '+amount.toLocaleString('ko-KR')+unit+'을 합계 '+total.toLocaleString('ko-KR')+unit+
+      '으로 나눈 '+(100*amount/total).toFixed(2)+'%에만 적용해요. 다른 사업 매출은 그대로예요.');
+     if(model==='air')notes.push('항공권으로 항공운송을 대표해요. 화물과 부가 서비스의 매출 비중은 유지해요.');
+    }else hold='사업별 매출 합계와 같은 기간의 연결 실적을 다시 확인해야 해요.';
+   }else add(label,model);
+   if(group.length)group[0].source=scope?'KIND+부문':confirmed?'KIND+단어':'KIND';
+   links.push({text:'한국거래소 KIND 상장법인목록 · 주요제품',url:'https://kind.krx.co.kr/corpgeneral/corpList.do?method=loadInitPage'});
+   notes.push('거래소 목록의 주요제품과 업종을 보고 ‘'+label+'’ 판매로 가정했어요. '+(confirmed?
+    '사업보고서에도 같은 단어가 있지만 대표 품목인지와 판매 방식은 추정이에요.':
+    '사업보고서와 대조되지 않은 추정이에요. 실제 주력 제품이나 판매 방식이 다를 수 있어요.'));
   }else if(evidence){
    const [,kind,label,section,table,row]=evidence;
    if(kind==='contract')hold='기술이전 계약별로 지급 조건과 시점이 달라 추가 자료가 필요해요.';
@@ -227,6 +260,7 @@ const FinoteBusiness=(()=>{
    hold='기준 공시와 일치하는 사업별 매출 구성을 다시 확인해야 해요.';
   }
   if(!classic)expand(group);
+  if(!fresh&&group[0]?.pattern==='service')group[0].ids=group[0].ids.map(id=>id==='S-15'?'S-02':id);
   if(group.some(g=>!g.ids))throw Error('등록되지 않은 사업 유형 '+code);
   const questions=group.flatMap((g,i)=>g.ids.map(id=>{
    const [variable,label,hint]=record(id);
@@ -253,10 +287,10 @@ const FinoteBusiness=(()=>{
    b.epsShareNote=b.shareNote+' 기간 평균도 기말과 같다고 놓은 추정이에요.';
   }
  }
- function prepare(c,classic=false,revision=3){
+ function prepare(c,classic=false,revision=4){
   const d=FinoteQuestions.empty(c),h=d.horizon;
-  const current=!classic&&revision===3;
-  const plan=design(c,h,classic,current);
+  const fresh=!classic&&revision===4,current=fresh||(!classic&&revision===3);
+  const plan=design(c,h,classic,current,fresh);
   let p;
   if(c.id==='ss'){
    const b=SamsungSimple.baseline(c,FinoteLatestData.companies.ss);
@@ -269,6 +303,9 @@ const FinoteBusiness=(()=>{
    Object.assign(p.base,{pretax:6400.33,tax:1597.53,parentRatio:1});
   }
   if(current)restoreShares(c,h,p.base);
+  if(fresh&&h.kind==='annual'&&p.base.automatic&&!p.base.financial&&p.base.end===h.end){
+   p.base={...p.base,annualDifference:true};
+  }
   const refs=!current&&['일반서비스','증권','보험'].includes(krxSector(c)?.name)?{PER:null,PBR:null}:{PER:industryMultipleFor(c,'PER'),PBR:industryMultipleFor(c,'PBR')};
   const ctx={c,h,p,plan,refs};
   const initial=compute(ctx,{});

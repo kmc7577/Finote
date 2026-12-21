@@ -179,8 +179,9 @@ test('same-date treasury reconciliation repairs a missing denominator, older dra
 test('cross-section matches reuse drivers without changing a revision 2 answer',()=>{
  for(const [code,key] of Object.entries({'053800':'license','199480':'license','000520':'prescription',
   '200470':'processing','234340':'payment','030000':'ads','282330':'store','001210':'supply'})){
-  const ctx=get(code),plan=ctx.plan;
+  const ctx=B.prepare(firms.get(code),false,3),plan=ctx.plan;
   assert.equal(plan.group[0].pattern,key);
+  assert.equal(get(code).plan.group[0].pattern,({license:'software',prescription:'pharmacySales'})[key]||key);
   assert.ok(plan.notes.some(n=>n.includes('자째')));
   assert.equal(plan.questions.filter(q=>q.variable!=='valuation').length,B.patterns[key][1].length);
  }
@@ -228,4 +229,86 @@ test('factory sockets are delivered to a plant, never counted per finished devic
   assert.equal(B.prepare(firms.get(code),false,2).plan.group[0].pattern,'parts');
  }
  assert.equal(get('024850').plan.group[0].pattern,'parts');
+});
+
+test('v4 uses one chain per sale, v3 restores the earlier total and cursor',()=>{
+ const state=vm.runInContext('state',context);
+ const ids=vm.runInContext('Object.keys(FinoteTemplates)',context);
+ assert.ok(Object.keys(B.drivers).every(k=>!ids.includes(k)));
+ for(const [code,pattern] of Object.entries({'032350':'travel','079160':'cinema','253450':'studio','187220':'testing',
+   '002700':'outlet','030520':'software','002800':'pharmacySales','072870':'lessons'})){
+  const c=firms.get(code),ctx=get(code),g=ctx.plan.group[0];
+  assert.equal(g.pattern,pattern);
+  assert.ok(g.source&&ctx.plan.links.some(l=>l.url.startsWith('https://kind.krx.co.kr/')));
+  assert.ok(V.view(c).includes('거래소 주요제품'));
+  const prior=B.prepare(c,false,3);
+  const old=prior.plan.questions[1];
+  try{
+   state.business[c.id]={revision:3,answers:{[old.id]:1},at:1};
+   assert.ok(V.view(c).includes(old.label));
+  }finally{delete state.business[c.id];}
+  const base=B.compute(ctx,{});
+  const changed=B.compute(ctx,Object.fromEntries(g.ids.map((id,i)=>['0-'+id,[1,2,-1,-2][i]])));
+  close(changed.sales,base.sales*(1+g.weight*(1.05*1.1*.95*.9-1)));
+  close(B.compute(ctx,{'0-volume':2,'0-S-11':2,'0-P-08':2}).sales,base.sales);
+ }
+});
+test('a verified segment only moves its own share and cannot silently become the whole company',()=>{
+ const ctx=get('032350'),base=B.compute(ctx,{}),x=B.compute(ctx,{'0-T-01':1});
+ close(x.sales-base.sales,base.sales*.05*89141435/653447659);
+ assert.match(JSON.stringify(V.report(ctx,{})),/표 578.*13.64%/);
+ const family=vm.runInContext("FinoteFamilies['032350']",context);
+ const [receipt,,,,scope]=family,total=scope[4];
+ try{
+  scope[4]=total*2;
+  assert.equal(get('032350').plan.group.length,0);
+  assert.equal(get('032350').kind,null);
+  scope[4]=total;
+  family[0]='20250101000000';
+  assert.equal(get('032350').plan.group[0].kind,'general');
+ }finally{scope[4]=total;family[0]=receipt;}
+});
+test('annual net and minority differences are opt-in, with no fabricated parent or reinvestment share',()=>{
+ for(const code of ['009270','013720']){
+  const ctx=get(code),b=ctx.p.base,previous=B.prepare(firms.get(code),false,3);
+  assert.equal(previous.kind,null);
+  assert.equal(ctx.kind,'PBR');
+  const initial=B.compute(ctx,{}),changed=B.compute(ctx,{[ctx.plan.questions[0].id]:1});
+  close(initial.x.ni,b.net);
+  if(code==='009270'){
+   close(changed.x.parentNI-changed.x.ni,b.parentNI-b.net);
+   assert.match(changed.x.netRule,/다른 주주 몫/);
+   assert.equal(changed.x.fcfe,null);
+   assert.ok(changed.x.yearPath.every(s=>s.fcfe==null));
+   const incomplete={...ctx,p:{...ctx.p,base:{...b,parentNI:null}}};
+   assert.equal(B.compute(incomplete,{}).x.parentNI,null);
+  }else{
+   close(changed.x.ni-initial.x.ni,changed.op-initial.op);
+   assert.match(changed.x.netRule,/일회성/);
+  }
+  close(changed.x.book.additions-initial.x.book.additions,changed.x.parentNI-initial.x.parentNI);
+ }
+});
+
+test('retired sheet ID S-02 is read only as a previous service answer',()=>{
+ const c=firms.get('347740'),old=B.prepare(c,false,3),fresh=get(c.code);
+ assert.equal(old.plan.questions[0].id,'0-S-02');
+ assert.equal(fresh.plan.questions[0].id,'0-S-15');
+ const base=B.compute(fresh,{});
+ close(B.compute(fresh,{'0-S-02':2}).sales,base.sales);
+ close(B.compute(old,{'0-S-02':2}).sales,B.compute(fresh,{'0-S-15':2}).sales);
+});
+test('v4 keeps existing segment boundaries and factory-use exceptions',()=>{
+ for(const [code,ratio] of [['003490',23970496/25225542],['128940',1134973905/1547531099]]){
+  const ctx=get(code),previous=B.prepare(firms.get(code),false,3);
+  close(ctx.plan.group[0].weight,ratio);
+  close(previous.plan.group[0].weight,ratio);
+  assert.equal(ctx.plan.questions.length,5);
+ }
+ for(const code of ['122990','131290']){
+  const ctx=get(code);
+  assert.notEqual(ctx.plan.group[0].pattern,'parts');
+  assert.ok(ctx.plan.notes.some(n=>n.includes('공장에서 쓰는 제품')));
+  assert.ok(ctx.plan.notes.every(n=>!n.includes('거래소 목록')));
+ }
 });

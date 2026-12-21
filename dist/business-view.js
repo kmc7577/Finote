@@ -5,7 +5,7 @@ const FinoteBusinessView=(()=>{
  // answer IDs and cursor. Never reinterpret a total as one of its factors.
  const context=c=>{
   const draft=state.business?.[c.id];
-  return B.select(B.prepare(c,!!draft&&![2,3].includes(draft.revision),draft?.revision),draft?.method);
+  return B.select(B.prepare(c,!!draft&&![2,3,4].includes(draft.revision),draft?.revision),draft?.method);
  };
  const particle=s=>(s.charCodeAt(s.length-1)-44032)%28?'은':'는';
  const dates=h=>h.kind==='ttm'?'최근 1년':h.row[0]+'년';
@@ -143,7 +143,7 @@ const FinoteBusinessView=(()=>{
    first?.kind==='supply'?first.name+' 등을 고객에게 납품한다고 보고 수량과 가격을 나눠 볼게요.':
    ctx.plan.group.map(z=>z.name).join(', ')+'에서 생기는 매출을 살펴볼게요.';
   return '<section class="card biz"><div class="row"><h1>'+esc(c.name)+'</h1><button class="link" data-action="search">기업 변경</button></div>'+
-   (q&&i===0&&!status?'<p>'+esc(intro)+'</p>':'')+
+   (q&&i===0&&!status?'<p>'+esc((first?.source?'거래소 주요제품을 바탕으로 추정했어요. '+(first.weight<1?'전체 매출 중 '+num(first.weight*100)+'%에만 적용해요. ':''):'')+intro)+'</p>':'')+
    (q&&q.variable!=='valuation'&&lossNote(ctx,x)?'<p class="caption">'+esc(lossNote(ctx,x))+'</p>':'')+
    (reason?'<p>'+esc(reason)+'</p>':'')+
    (status?'<p>'+esc(status)+'</p>':'')+
@@ -160,7 +160,7 @@ const FinoteBusinessView=(()=>{
   const ctx=context(c),qs=ctx.plan.questions,old=state.business,d=old?.[c.id]||{at:0,answers:{}};
   if(op==='save')return saveVisualization(c,report(ctx,d.answers),'text');
   if(op==='legacy'){legacyAnalysis=true;render();return;}
-  const next={at:j,answers:{...d.answers},method:ctx.kind,revision:old?.[c.id]?(d.revision||1):3};
+  const next={at:j,answers:{...d.answers},method:ctx.kind,revision:old?.[c.id]?(d.revision||1):4};
   if(op==='method'){
    next.method=ctx.methods[j];next.at=qs.length-1;
    if(next.method!==ctx.kind){delete next.answers.V1;delete next.answers.V2;}

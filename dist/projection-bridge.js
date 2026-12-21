@@ -55,6 +55,15 @@ const FinoteProjection=(()=>{
    netDefault=forecastSales*netRef/100;
    out.netRule='공시에서 매출 100원 중 최종으로 남긴 비율을 유지한다고 봤어요. 별도 영업이익·세금 수치를 만든 것은 아니에요.';
   }
+  // Only the new annual, target-only scenario may hold an unusually large
+  // disclosed difference fixed. Never override a valid tax or margin path.
+  const annual=x.targetOnly===true&&actual.annualDifference===true&&actual.automatic===true&&!actual.financial;
+  if(annual&&!is(netDefault)&&is(actual.net)&&is(actual.op)&&is(predictedOp)){
+   engine='actual-bridge';
+   out.config.netDifference=actual.net-actual.op;
+   netDefault=predictedOp+out.config.netDifference;
+   out.netRule='영업이익과 순이익 차이가 큰 해예요. 이 차이를 같은 금액으로 뒀어요. 일회성 손익이 반복되지 않으면 결과가 크게 달라져요.';
+  }
   const baseMargin=is(netDefault)?100*netDefault/forecastSales:null;
   const swing=is(baseMargin)?Math.min(5,Math.max(.5,Math.abs(baseMargin)*.2)):null;
   const options=is(baseMargin)?[baseMargin-swing,baseMargin,baseMargin+swing]:[-3,0,5];
@@ -85,6 +94,11 @@ const FinoteProjection=(()=>{
   const ordinary=f(actual.ordinaryRatio,0,1)?actual.ordinaryRatio:actual.singleClass===true?1:null;
   const w=safe(actual.weightedCommon)?actual.weightedCommon:null;
   if(ratio!==null&&is(out.ni))out.parentNI=out.ni*ratio;
+  const fixedMinority=annual&&ratio===null&&is(actual.parentNI)&&is(actual.net)&&is(out.ni);
+  if(fixedMinority){
+   out.parentNI=actual.parentNI+(out.ni-actual.net);
+   out.netRule+=' 자회사 다른 주주 몫은 공시 금액 그대로 두고 순이익 변화만 지배주주 몫에 더했어요.';
+  }
   if(ordinary!==null&&is(out.parentNI))out.commonNI=out.parentNI*ordinary;
   if(is(out.commonNI)&&w)out.eps=out.commonNI*z/w;
   else if(is(out.parentNI)&&plus(actual.parentNI)&&plus(actual.actualEPS)&&actual.sameEpsWindow===true){
@@ -160,7 +174,7 @@ const FinoteProjection=(()=>{
   // The existing run-rate forecast targets 2027 end. For stock roll-forwards, sample
   // each future month at its midpoint and use only that month's annualized income/12.
   const endShares=safe(current?.total)?current.total:safe(current?.common)?current.common+(safe(current.preferred)?current.preferred:0):null;
-  if(current&&endShares&&is(current.parent)&&actual.dateKnown===true&&current.asOf===actual.end&&ratio!==null&&is(out.ni)&&growth!==null){
+  if(current&&endShares&&is(current.parent)&&actual.dateKnown===true&&current.asOf===actual.end&&(ratio!==null||fixedMinority)&&is(out.ni)&&growth!==null){
    let retained=0, dividends=out.knownDividends, partial=true;
    for(let i=0;i<months-1e-9;i++){
     const piece=Math.min(1,months-i),t=at(i+piece/2);
@@ -253,7 +267,7 @@ const FinoteProjection=(()=>{
    const wc=is(actual.nwc)?actual.nwc*(at(end).sales-at(from).sales)/actual.sales:null;
    const reinvest=operating&&is(wc)&&is(delta)?wc+sales*delta:null;
    const fcff=is(reinvest)&&haveOp&&is(tax)?biz-retaining(biz,tax)-reinvest:null;
-   const fcfe=auto&&is(reinvest)&&haveNet?(net-reinvest*Math.min(1,ratio))*split:null;
+   const fcfe=auto&&is(ratio)&&is(reinvest)&&haveNet?(net-reinvest*Math.min(1,ratio))*split:null;
    return {endingMonths:end,months:end-from,eps:haveNet?epsBridge(is(ordinary)?net*ordinary:null,net):null,
     dps:haveCommon?commonDiv:null,bookEps:haveNet?equivalent(net):null,bookDps:haveDiv?equivalent(dist):null,
     fcff,fcfe,parent:haveNet?net:null,op:haveOp?biz:null,reinvest,wc,sales,
