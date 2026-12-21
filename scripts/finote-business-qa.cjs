@@ -83,7 +83,7 @@ function audit(){
    result.simultaneous++;
   }
   for(const [i,q] of qs.entries()){
-   state.business[c.id]={at:i,answers,revision:4};
+   state.business[c.id]={at:i,answers,revision:ctx.revision};
    const screen=V.view(c);
    assert(screen.includes('id="biz-ask"')&&screen.includes(esc(q.hint))&&screen.includes(esc(q.topic))&&screen.includes(ctx.h.target.slice(0,4))&&(screen.match(/data-op="choose"/g)||[]).length===7,'screen '+q.id);
    item.exposed.push(q.id);

@@ -5,7 +5,7 @@ const FinoteBusinessView=(()=>{
  // answer IDs and cursor. Never reinterpret a total as one of its factors.
  const context=c=>{
   const draft=state.business?.[c.id];
-  return B.select(B.prepare(c,!!draft&&![2,3,4].includes(draft.revision),draft?.revision),draft?.method);
+  return B.select(B.prepare(c,!!draft&&![2,3,4,5].includes(draft.revision),draft?.revision),draft?.method);
  };
  const particle=s=>(s.charCodeAt(s.length-1)-44032)%28?'은':'는';
  const dates=h=>h.kind==='ttm'?'최근 1년':h.row[0]+'년';
@@ -122,6 +122,8 @@ const FinoteBusinessView=(()=>{
  }
  function wording(q,ctx){
   const yr=ctx.h.target.slice(0,4),val=q.variable==='valuation';
+  if(q.comparison)return yr+'년에 '+q.comparison;
+  if(q.subject)return yr+'년에 '+q.subject+particle(q.subject)+' '+dates(ctx.h)+'보다 어떻게 달라질까요?';
   return val?(q.id==='V1'?yr+'년에 같은 업종의 다른 회사와 비교해 얼마나 꾸준히 벌 수 있을까요?':yr+'년에 같은 업종의 다른 회사와 비교해 가진 자산으로 돈을 버는 힘은 어떨까요?'):
     yr+'년에 '+(q.variable==='buyers'?q.topic+((q.topic.charCodeAt(q.topic.length-1)-44032)%28?'을 ':'를 '):'')+q.label+particle(q.label)+' '+dates(ctx.h)+'보다 어떻게 달라질까요?';
  }
@@ -137,8 +139,10 @@ const FinoteBusinessView=(()=>{
    const scale=val?['×0.8','×0.9','×1','×1.1','×1.2']:['−10%','−5%','0%','+5%','+10%'];
    body=(val&&d.edit&&ctx.methods.length>1?'<div class="biz-method">'+ctx.methods.map(k=>btn('method',ctx.methods.indexOf(k),k==='PBR'?'가진 재산 기준':'이익 기준',ctx.kind===k?'primary':'soft',ctx.kind===k)).join(' ')+'</div>':'')+'<div class="biz-track"><span style="width:'+100*(i+1)/qs.length+'%"></span></div>'+
      '<p class="q-step">'+(i+1)+' / '+qs.length+' · '+esc(q.topic)+'</p>'+
+     (q.scene?'<p>'+esc(q.scene)+'</p>':'')+
      '<h2 id="biz-ask">'+esc(prompt)+'</h2>'+
-     '<p>'+esc(q.hint)+'</p><p class="caption">'+(val?x.ref.sector+' 업종의 12개월 평균 '+ctx.kind+' '+num(x.ref.multiple)+'배에 한 번 곱해요.':'나루 눈금 · 목표 연도까지 한 번만 적용해요.')+'</p>'+
+     '<p>'+esc(q.hint)+'</p>'+(q.scope?'<p>'+esc(q.scope)+'</p>':'')+
+     '<p class="caption">'+(val?x.ref.sector+' 업종의 12개월 평균 '+ctx.kind+' '+num(x.ref.multiple)+'배에 한 번 곱해요.':'나루 눈금 · 목표 연도까지 한 번만 적용해요.')+'</p>'+
      '<div class="biz-options" role="group" aria-labelledby="biz-ask">'+names(q).map((t,j)=>btn('choose',j,t+(scale[j]?'  '+scale[j]:''),a[q.id]===B.directions[j]?'primary':'soft',a[q.id]===B.directions[j])).join('')+'</div>'+
      (i&&!d.edit?btn('move',i-1,'이전 질문'):'')+
      '<details class="naru-help"><summary>판단이 어려울 때 · 지난 실적 보기</summary><p>지난 실적은 회사 전체의 기록이에요. 이 제품의 변화와 다를 수 있어요. 판단하기 어려우면 잘 모르겠어요를 골라도 돼요.</p>'+
@@ -158,7 +162,7 @@ const FinoteBusinessView=(()=>{
     (typeof NaruFeedback!=='undefined'?NaruFeedback.form(c,qs):'');
   }
   const status=ctx.plan.hold||'';
-  const reason=q?.variable==='valuation'?(ctx.kind==='PBR'?'보유 자산을 바탕으로 한 주의 가치를 비교해요.':'회사가 한 주당 벌 수 있는 돈으로 비교해요.'):'';
+  const reason=q?.variable==='valuation'&&!q.comparison?(ctx.kind==='PBR'?'보유 자산을 바탕으로 한 주의 가치를 비교해요.':'회사가 한 주당 벌 수 있는 돈으로 비교해요.'):'';
   const first=ctx.plan.group[0];
   const intro=first?.pattern?first.name+' · '+first.modelLabel+'. '+first.assumption:
    first?.kind==='car'&&ctx.plan.group.length===2?'승용차와 레저용 차의 판매 대수와 가격을 따로 볼게요. 본사 매출에서 차종별 비중을 추정했어요.':
@@ -184,7 +188,7 @@ const FinoteBusinessView=(()=>{
   const {op}=el.dataset,j=Number(el.dataset.i);
   const ctx=context(c),qs=ctx.plan.questions,old=state.business,d=old?.[c.id]||{at:0,answers:{}};
   if(op==='save')return saveVisualization(c,report(ctx,d.answers),'text');
-  const next={at:j,edit:op==='edit'||(op==='method'&&!!d.edit),answers:{...d.answers},method:ctx.kind,revision:old?.[c.id]?(d.revision||1):4};
+  const next={at:j,edit:op==='edit'||(op==='method'&&!!d.edit),answers:{...d.answers},method:ctx.kind,revision:old?.[c.id]?(d.revision||1):ctx.revision};
   if(op==='method'){
    if(!d.edit||!ctx.methods[j])return;
    next.method=ctx.methods[j];next.at=qs.length-1;
