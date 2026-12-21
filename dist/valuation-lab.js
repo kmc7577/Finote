@@ -137,7 +137,7 @@ const FinoteValuationLab=(()=>{
     group.append(b);
    }
    const v=M.readNum(inputs.get('multiple')?.input.value);if(Number.isFinite(v))benchmarkMount.append(el('p','적용 '+B.multiplierText(v)+'×','applied-multiple'));
-   benchmarkMount.append(group,el('small','±20%는 선택할 수 있는 가정이에요. 회사별 PER의 단순 평균은 아니에요.','valuation-caption'));
+   benchmarkMount.append(group,el('small','±10%와 ±20%는 선택할 수 있는 가정이에요. 회사별 PER의 단순 평균은 아니에요.','valuation-caption'));
   }
   function autoChanged(v){
    meta=v;auditable={...v.values};reasons=v.reasons;
@@ -177,7 +177,7 @@ const FinoteValuationLab=(()=>{
     if(Array.isArray(rates)&&rates.every((pair,i)=>Array.isArray(pair)&&pair[0]===meta.componentBasis[i]?.name))
      applyFactors(rates.map(pair=>pair[1]));
    }
-   if(ctx.saved.source===benchmark?.label&&benchmark&&[.8,1,1.2].includes(ctx.saved.factor)){
+   if(ctx.saved.source===benchmark?.label&&benchmark&&[.8,.9,1,1.1,1.2].includes(ctx.saved.factor)){
     usedFactor=ctx.saved.factor;inputs.get('multiple').input.value=benchmark.value*usedFactor;
    }else if(touched.has('multiple'))usedFactor=null;
    if(touched.size)mode='저장됐거나 직접 정한 숫자 포함';

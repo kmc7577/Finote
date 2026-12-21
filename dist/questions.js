@@ -181,7 +181,7 @@ const FinoteQuestions=(()=>{
   out.salesEffect=row[2]*(out.sales/row[1]-1);
   out.costEffect=-out.sales*b/100;
   out.op=row[2]+out.salesEffect+out.costEffect;
-  if(g===-100)out.op=0;
+  if(out.sales===0)out.op=0;
   return out;
  }
  function valid(d){

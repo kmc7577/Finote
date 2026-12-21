@@ -85,6 +85,9 @@ const webBackup = (() => {
     )
       return false;
     if ('samsung' in v && !SamsungSimple.validStore(v.samsung)) return false;
+    if (!map('business', d=>Number.isInteger(d.at)&&d.at>=0&&d.at<=10&&(d.method==null||['PER','PBR'].includes(d.method))&&
+      (!('change' in d)||string(d.change)&&d.change.length<=160)&&record(d.answers)&&
+      Object.entries(d.answers).every(([k,v])=>/^(V[12]|[0-9]-[A-Za-z0-9-]{1,16})$/.test(k)&&[-2,-1,0,1,2,'unknown','skip'].includes(v))))return false;
     if (!map('questions', (d) => FinoteQuestions.valid(d))) return false;
     if ('visualReports' in v&&(!Array.isArray(v.visualReports)||v.visualReports.length>80||!v.visualReports.every(x=>
        /^vr-[a-z0-9-]{6,90}$/.test(x?.id??'')&&Number.isSafeInteger(x?.time)&&x.time>0&&typeof x?.companyId==='string'&&x.companyId.length<75&&
@@ -112,6 +115,7 @@ const webBackup = (() => {
       current,
       ...(v.samsung ? { samsung:v.samsung } : {}),
       questions: v.questions || {},
+      ...(v.business?{business:v.business}:{}),
       ...(v.questionHistory?{questionHistory:v.questionHistory}:{}),
       ...(v.visualReports?{visualReports:v.visualReports}:{}),
       ind: v.ind || {}, recent: v.recent || [],
@@ -131,7 +135,7 @@ const webBackup = (() => {
       if(!existing.has(c.id)){data.custom.push(structuredClone(c));added++;}
       else if(JSON.stringify(c)!==JSON.stringify(existing.get(c.id)))conflicts.add(c.id);
     }
-    for(const key of ['notes','reports','scenarios','benchmarks','questions','ind']){
+    for(const key of ['notes','reports','scenarios','benchmarks','questions','business','ind']){
       if(!old[key])continue;
       data[key]??={};
       for(const [id,record] of Object.entries(old[key])){

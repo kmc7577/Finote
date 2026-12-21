@@ -99,7 +99,10 @@ const work=()=>{
     const v=valuationPreview(c,id,b.p);
     const text=FinoteReview.impact(c,id,v.data,v.result).join(' ');
     check(text.includes(nf(a.byId[id].value,0))&&text.includes(nf(b.byId[id].value,0)),'wrong comparison '+id,c);
-    if(id==='per')check(text.includes('53,300원')&&text.includes('351,632원'),'PER change',c);
+    if(id==='per'){
+     const ref=industryMultipleFor(c,'PER');
+     check(ref.months===12&&text.includes(nf(b.p.model.eps*ref.multiple,0)+'원'),'12-month PER change',c);
+    }
     if(id==='ddm')check(text.includes('고정'),'fixed dividend comparison',c);
    }
    const v=valuationPreview(c,'per',b.p),changed={...v.data,multiple:10};
@@ -209,7 +212,7 @@ const work=()=>{
  check(!FinoteBookValue.result(-100,1.2)&&!FinoteBookValue.result(10,-3),'negative book or multiple held');
  const max=FinoteResearchVisual.plan({company:'검수 회사',headline:'주당 참고값 약 10,000원',sections:[{title:'검수: 전체 자료',rows:new Array(50).fill({text:'충분히 긴 보고서 줄: 광범위한 사업과 가정 및 같은 기준을 표시합니다.',url:'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260318001394'})}]});
  check(FinoteBookValue.sectorBenchmark({kind:'PER',multiple:1},'PBR')===null,'incompatible industry data entered PBR');
- check(FinoteBookValue.band()[1].multiple===1,'no-match fallback should be one explicit example');
+ check(FinoteBookValue.band().map(v=>v.multiple).join(',')==='0.8,0.9,1,1.1,1.2','valuation scale must have five steps');
  report.reportTestPages=max.length;check(max.length>5&&max.flatMap(p=>p.items).filter(i=>i.href).length>=100,'report truncation on repeated sources');
  return report;
 };

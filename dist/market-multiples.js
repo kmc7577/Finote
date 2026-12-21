@@ -9,11 +9,26 @@ const FinoteMultiples=(()=>{
     const url=statUrl(table?.id);
     if(!url||!Array.isArray(table.rows))return null;
     const accounts={PER:'주가이익비율',PBR:'주가순자산비율'};
-    const rows=table.rows.filter(r=>Array.isArray(r)&&r[1]===sector&&r[2]===accounts[kind]&&/^\d{4}(0[1-9]|1[0-2])$/.test(r[0])&&r[5]==='배');
-    const period=rows.reduce((m,r)=>r[0]>m?r[0]:m,'');
-    const now=rows.filter(r=>r[0]===period);
-    if(now.length!==1||!positive(now[0][4]))return null;
-    return {kind,multiple:now[0][4],market,sector,period,id:table.id,url,source:'KOSIS(작성기관: 한국거래소)',extracted:kosis.extracted??null};
+    // Anchor the window to the market table, not the last reported month of a stale sector.
+    const monthly=table.rows.filter(r=>Array.isArray(r)&&/^\d{4}(0[1-9]|1[0-2])$/.test(r[0]));
+    const period=monthly.reduce((m,r)=>r[0]>m?r[0]:m,'');
+    if(!period)return null;
+    const ym=i=>String(Math.floor(i/12))+String(i%12+1).padStart(2,'0');
+    const end=Number(period.slice(0,4))*12+Number(period.slice(4))-1;
+    const window=Array.from({length:12},(_,i)=>ym(end-11+i));
+    const observations=new Map();
+    for(const [date,name,account,,value,unit] of monthly){
+      if(name!==sector||account!==accounts[kind]||!window.includes(date))continue;
+      if(observations.has(date)||unit!=='배'||!positive(value))return null;
+      observations.set(date,value);
+    }
+    if(observations.size!==12)return null;
+    const multiple=12/window.reduce((sum,k)=>sum+1/observations.get(k),0);
+    if(!positive(multiple))return null;
+    const label=m=>m.slice(0,4)+'년 '+Number(m.slice(4))+'월';
+    const periodLabel=label(window[0])+'~'+label(period)+' · 12개월 조화평균';
+    return {kind,multiple,market,sector,period,periodLabel,months:12,start:window[0],id:table.id,url,
+      source:'KOSIS(작성기관: 한국거래소)',extracted:kosis.extracted??null};
   }
   function value(metric,ref){
     if(!positive(metric)||!positive(ref?.multiple))return null;
