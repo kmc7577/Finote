@@ -42,5 +42,6 @@
  "research-app.js",
  "projection-bridge.js",
  "projection-app.js",
- "app-core.js"
+ "app-core.js",
+ "naru-pilot.js"
 ]

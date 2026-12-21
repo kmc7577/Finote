@@ -15,6 +15,7 @@ fs.mkdirSync(out, { recursive: true });
 
 const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
 const srcs = [...html.matchAll(/<script src="([^"?]+)(?:\?[^"]*)?"><\/script>/g)].map((m) => m[1]);
+srcs.push("naru-pilot.js");
 const skip = new Set(["feedback.js"]);
 const list = [];
 for (const src of srcs) {

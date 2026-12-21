@@ -8,6 +8,7 @@ import CompanyHome from "./CompanyHome";
 import GeneralFlow from "./GeneralFlow";
 import { CalculatorSlot } from "./Methods";
 import SamsungFlow from "./SamsungFlow";
+import PilotFlow from "./PilotFlow";
 import { Btn, Card } from "./ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -104,6 +105,7 @@ export default function AnalyzeApp() {
           ) : (
             <>
               <CompanyBar c={c} />
+              <PilotFlow key={c.id} code={c.code} calculator={calculator}>
               {calculator ? (
                 <Card>
                   <button
@@ -123,6 +125,7 @@ export default function AnalyzeApp() {
               ) : (
                 <GeneralFlow key={c.id} c={c} onCalculator={openCalculator} />
               )}
+              </PilotFlow>
             </>
           )}
         </div>
