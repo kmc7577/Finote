@@ -1,5 +1,5 @@
 // 증권사 기업분석 리포트의 짜임(왼쪽 요약 칸, 오른쪽 핵심 문장과 표, 번호 붙은 표, 끝쪽 고지)을 참고한 상세 PDF.
-// 투자의견, 목표주가, 현재주가는 넣지 않는다. 숫자는 화면 리포트와 같은 결과 객체에서만 읽는다.
+// 투자의견과 현재주가는 넣지 않는다. 목표주가는 제공하기로 했고, 표시 방법은 아직 정하지 않았다. 숫자는 화면 리포트와 같은 결과 객체에서만 읽는다.
 import { createPdf, PAGE_H, PAGE_W, rgb, type Color, type Fonts } from "./pdf-writer.ts";
 import { methodName, RATES, rateText, type Input, type Output, type Sensitivity } from "./report-types.ts";
 
@@ -170,7 +170,7 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   }
   sy += 14;
   p.text(L, sy, "읽기 전에", 9, BLUE, { bold: true }); sy += 15;
-  for (const s of p.wrap("이 문서는 내 답과 가정으로 계산한 연습용 리포트예요. 투자의견과 목표주가가 아니며, 실제 주가가 이렇게 움직인다는 뜻도 아니에요. 현재 주가는 조회하지 않았어요.", 8.2, sideW)) { p.text(L, sy, s, 8.2, SOFT); sy += 12.5; }
+  for (const s of p.wrap("이 문서는 내 답과 가정으로 계산한 연습용 리포트예요. 매수나 매도 의견은 담지 않았고, 실제 주가가 이렇게 움직인다는 뜻도 아니에요. 현재 주가는 조회하지 않았어요.", 8.2, sideW)) { p.text(L, sy, s, 8.2, SOFT); sy += 12.5; }
 
   p.rect(mx, 30, mw, 18, INK);
   p.text(mx + 8, 43, "나루 간단분석 상세 리포트", 9, WHITE);
