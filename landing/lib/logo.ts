@@ -3,16 +3,24 @@
 const key = process.env.NEXT_PUBLIC_LOGO_DEV_KEY ?? "";
 export const logosOn = key.startsWith("pk_");
 
-// Logo.dev가 엉뚱한 그림을 주거나 그 회사 로고인지 확인하지 못한 회사. 첫 글자로 보여 준다. (2026-12-22 확인)
-// 금호석유화학, 이건산업, 오로라, 켐트로닉스, 링크솔루션
-const WRONG = new Set(["011780", "008250", "039830", "089010", "474650"]);
+// Logo.dev의 그림이 사진, 다른 회사나 예전 로고이거나, 알아보기 어려운 회사. 첫 글자로 보여 준다. (2026-12-22 확인)
+// 금호석유화학, 이건산업, 켐트로닉스, 휴비스, 티사이언티픽, 시지트로닉스, 대한항공, 삼양식품, 크래프톤, 팜스코, 영화금속, 와이엠텍
+const WRONG = new Set(["011780", "008250", "089010", "079980", "057680", "429270", "003490", "003230", "259960", "036580", "012280", "273640"]);
 
 // 대부분은 .KS(코스피)로 물어도 코스닥 회사까지 찾아 준다. 아래 회사는 .KQ(코스닥)로 물어야 나온다.
 // 더즌, 비트컴퓨터, 선광, 엘오티베큠
 const KOSDAQ = new Set(["462860", "032850", "003100", "083310"]);
 
-// 종목코드로는 안 나오고 홈페이지 주소(OpenDART 기업개황의 주소)로 물어야 나오는 회사.
+// 종목코드로는 안 나오거나 틀려서 홈페이지 주소(일부는 회사 이름)로 묻는 회사.
 const DOMAIN: Record<string, string> = {
+  "397810": "adforus.com", // 애드포러스
+  "009470": "samwha.co.kr", // 삼화전기
+  "023530": "lotteshopping.com", // 롯데쇼핑
+  "039830": "auroraworld.co.kr", // 오로라
+  "059210": "meta-biomed.com", // 메타바이오메드
+  "082210": "name/%EC%98%B5%ED%8A%B8%EB%A1%A0%ED%85%8D", // 옵트론텍
+  "263770": "u-st.co.kr", // 유에스티
+  "474650": "lincsolution.com", // 링크솔루션
   "048470": "daedongsteel.co.kr", // 대동스틸,
   "475560": "theborn.co.kr", // 더본코리아,
   "403850": "pinkfongcompany.com", // 더핑크퐁컴퍼니,
@@ -29,10 +37,8 @@ const DOMAIN: Record<string, string> = {
   "050960": "soosanint.co.kr", // 수산아이앤티,
   "094840": "supremahq.com", // 슈프리마에이치큐,
   "415380": "studiosamick.com", // 스튜디오삼익,
-  "429270": "sigetronics.com", // 시지트로닉스,
   "413630": "cpsystem.co.kr", // 씨피시스템,
   "102950": "i-aha.com", // 아하,
-  "397810": "adforus.co.kr", // 애드포러스,
   "038680": "snetsystems.co.kr", // 에스넷,
   "098660": "thesto.kr", // 에스티오,
   "163280": "airrane.com", // 에어레인,
@@ -51,11 +57,9 @@ const DOMAIN: Record<string, string> = {
   "337930": "xexymixcorp.com", // 젝시믹스,
   "311320": "goelement.co.kr", // 지오엘리먼트,
   "050110": "cammsys.net", // 캠시스,
-  "089010": "chemtronics.co.kr", // 켐트로닉스,
   "222040": "cosmaxnbt.com", // 코스맥스엔비티,
   "015710": "kocom.com", // 코콤,
   "045340": "tsb.co.kr", // 토탈소프트,
-  "057680": "tscientific.co.kr", // 티사이언티픽,
   "217590": "tmccable.com", // 티엠씨,
   "104480": "tkchemi.co.kr", // 티케이케미칼,
   "189690": "forcs.com", // 포시에스,
