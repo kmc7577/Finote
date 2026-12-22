@@ -143,7 +143,7 @@ def init(db):
         source_count INTEGER, payload TEXT, PRIMARY KEY(scope, kind, day))""")
 
 
-def collect(db, codes, days, kinds, request):
+def collect(db, codes, days, kinds, request, page_size=1000):
     scope = hashlib.sha256(",".join(sorted(codes)).encode()).hexdigest()
     stats = dict(saved=0, skipped=0, partial=0, pending=0, flagged=0, errors=0)
     for day in days:
@@ -153,7 +153,7 @@ def collect(db, codes, days, kinds, request):
                 stats["skipped"] += 1
                 continue
             try:
-                rows = pages(kind, day, request)
+                rows = pages(kind, day, request, size=page_size)
             except Denied:
                 raise
             except Invalid as exc:
@@ -197,6 +197,7 @@ def main():
     cli.add_argument("--end", type=dt.date.fromisoformat)
     cli.add_argument("--codes", help="comma-separated short codes, otherwise Q3.1 catalog")
     cli.add_argument("--services", nargs="+", choices=SERVICES, default=list(SERVICES))
+    cli.add_argument("--page-size", type=int, choices=(1000, 3000), default=1000)
     cli.add_argument("--live", action="store_true")
     cli.add_argument("--db", type=Path)
     args = cli.parse_args()
@@ -223,7 +224,8 @@ def main():
     db = sqlite3.connect(args.db)
     try:
         init(db)
-        result = collect(db, codes, days, kinds, lambda k, *a: fetch(k, *a, keys[k]))
+        result = collect(db, codes, days, kinds, lambda k, *a: fetch(k, *a, keys[k]),
+                         page_size=args.page_size)
         print(json.dumps(result))
         if result["errors"]:
             raise SystemExit(1)
