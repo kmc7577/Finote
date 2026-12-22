@@ -109,16 +109,29 @@ function loadScript(src: string) {
   });
 }
 
+// 제품별 분석의 계산 워커. 회사를 고르는 동안 미리 준비해 두고 모든 회사가 함께 쓴다.
+let worker: Worker | null = null;
+let requests = 0;
+export const nextRequest = () => ++requests;
+export function projectionWorker() {
+  if (worker) return worker;
+  const w = new Worker(ENGINE_BASE + "projection-worker.js");
+  // 불러오지 못한 워커는 버리고, 다음에 찾을 때 새로 만든다.
+  w.addEventListener("error", () => {
+    w.terminate();
+    if (worker === w) worker = null;
+  });
+  return (worker = w);
+}
+
 export function loadEngine(onProgress?: (done: number, total: number) => void) {
   if (loading) return loading;
   loading = (async () => {
     ensureHost();
     const list = manifest as string[];
     let done = 0;
-    for (const src of list) {
-      await loadScript(src);
-      onProgress?.(++done, list.length);
-    }
+    // 한꺼번에 받고, 실행은 넣은 순서대로 한다(async=false).
+    await Promise.all(list.map((src) => loadScript(src).then(() => onProgress?.(++done, list.length))));
     // 기존 앱은 상태가 바뀌면 render()로 화면 전체를 다시 그렸다. 이제는 새 화면에 알린다.
     g().render = () => {
       g().__naruCalculator = false;
@@ -126,6 +139,7 @@ export function loadEngine(onProgress?: (done: number, total: number) => void) {
     };
     ready = true;
     notify();
+    projectionWorker();
   })();
   return loading;
 }

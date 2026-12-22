@@ -15,6 +15,12 @@ import { Btn, Card } from "./ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+// 제품별 분석의 단계는 주소 끝에 적는다(예: #d271560/2). 그래야 뒤로 가기가 앞 질문으로 간다.
+function splitStep(route: string): [string, string] {
+  const m = route.match(/^(?!resume\/)(.+)\/(\d{1,2}|old)$/);
+  return m ? [m[1], m[2]] : [route, ""];
+}
+
 function readHash() {
   const hash = location.hash.slice(1);
   try { return decodeURIComponent(hash); } catch { return hash; }
@@ -24,24 +30,28 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   const [progress, setProgress] = useState<[number, number]>([0, 1]);
   const [error, setError] = useState("");
-  const [route, setRoute] = useState(() => (typeof window === "undefined" ? "" : readHash()));
+  const [fullRoute, setRoute] = useState(() => (typeof window === "undefined" ? "" : readHash()));
 
   useEffect(() => {
     const onHash = () => {
       g().__naruCalculator = false;
       setRoute(readHash());
-      window.scrollTo(0, 0);
+      window.scrollTo({ top: 0, behavior: "instant" });
     };
+    // 뒤로 갈 때 브라우저가 앞 화면의 스크롤 위치로 옮기지 않고 늘 질문부터 보이게 한다.
+    history.scrollRestoration = "manual";
     addEventListener("hashchange", onHash);
     const off = subscribe(rerender);
     loadEngine((d, t) => setProgress([d, t])).catch((e) => setError(String(e.message || e)));
     return () => {
       removeEventListener("hashchange", onHash);
+      history.scrollRestoration = "auto";
       off();
     };
   }, []);
 
   const ready = isReady();
+  const [route, step] = splitStep(fullRoute);
   const resume = route.startsWith("resume/");
   let c: any = null;
   if (ready && route) {
@@ -138,7 +148,7 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
                   <CalculatorSlot />
                 </Card>
               ) : product ? (
-                <ProductFlow key={c.id} company={c} onCalculator={openCalculator} />
+                <ProductFlow key={c.id} company={c} route={route} step={step} onCalculator={openCalculator} />
               ) : c.id === "ss" ? (
                 <SamsungFlow onCalculator={openCalculator} />
               ) : (

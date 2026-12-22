@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ENGINE_BASE, evalGlobal, fmt } from "@/lib/engine";
+import { ENGINE_BASE, evalGlobal, fmt, nextRequest, projectionWorker } from "@/lib/engine";
 import { productFor } from "@/lib/product-catalog";
 import SamsungFlow, { SamsungOverview } from "./SamsungFlow";
 import GeneralFlow from "./GeneralFlow";
@@ -10,7 +10,25 @@ import { methodName, RATES, rateText, type Input, type Output, type Sensitivity 
 import PdfButton from "./PdfButton";
 import { Btn, Details, EngineHtml, Footer, Note, Source, Title } from "./ui";
 
-type Props = {company:{id:string; code:string}; onCalculator:()=>void};
+type Props = {company:{id:string; code:string}; route:string; step:string; onCalculator:()=>void};
+
+// 답은 이 창(탭)에만 둔다. 새로고침하거나 뒤로 가도 남고, 창을 닫으면 사라진다.
+type Kept = {answers:Record<string,number>; method:string};
+const keepKey = (input:Input) => "naru-product-"+input.code;
+function readKept(input:Input):Kept {
+  const none = {answers:{}, method:input.recommended};
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(keepKey(input)) ?? "null");
+    if(!kept || kept.receipt!==input.receipt) return none;
+    const ids = new Set(input.questions.filter(q=>q.active).map(q=>q.id));
+    const answers = Object.fromEntries(Object.entries(kept.answers as Record<string,number>)
+      .filter(([id,v])=>ids.has(id) && Number.isInteger(v) && v>=0 && v<=6));
+    return {answers, method:typeof kept.method==="string" ? kept.method : input.recommended};
+  } catch { return none; }
+}
+function keep(input:Input, kept:Kept) {
+  try { sessionStorage.setItem(keepKey(input), JSON.stringify({...kept,receipt:input.receipt})); } catch { /* 저장이 막혀도 분석은 계속한다 */ }
+}
 
 // AnalyzeApp keys this component by issuer. Never display another company's response.
 export default function ProductFlow(props:Props) {
@@ -59,51 +77,65 @@ function Delta({value, perShare=false}:{value:number|null; perShare?:boolean}) {
   </span>;
 }
 
-function Analysis({company,input,onCalculator}:Props & {input:Input}) {
+function Analysis({company,input,route,step,onCalculator}:Props & {input:Input}) {
   const revenue = input.code==="323410" ? "영업수익" : "매출";
-  const [legacy,setLegacy] = useState(false);
-  const [page, setPage] = useState(0);
-  const [answers,setAnswers] = useState<Record<string,number>>({});
-  const [method, setMethod] = useState(input.recommended);
+  const [first] = useState(()=>readKept(input));
+  const [answers,setAnswers] = useState(first.answers);
+  const [method, setMethod] = useState(first.method);
   const [output,setOutput] = useState<Output>();
   // 새 계산이 끝날 때까지 강 그림만 직전 결과를 그대로 둔다. 숫자 설명은 output이 있을 때만 보여 준다.
   const [drawn,setDrawn] = useState<Output>();
   // 리포트 끝의 선택형 의견. undefined는 답하지 않음, "none"은 어려운 질문이 없었다는 답.
   const [hard,setHard] = useState<string>();
   const [error,setError] = useState("");
-  const worker = useRef<Worker|null>(null);
   const latest = useRef(0);
-  const latestPdf = useRef(0);
   const qs = input.questions.filter(q=>q.active);
   const n = qs.length;
+  const legacy = step==="old";
+  // 답하지 않은 질문을 건너뛴 주소로 들어오면 아직 답하지 않은 첫 질문을 보여 준다.
+  const missing = qs.findIndex(item=>answers[item.id]===undefined);
+  const wanted = legacy ? 0 : Math.min(Number(step)||0, n+2);
+  const page = missing<0 ? wanted : wanted>1 && missing===0 ? 0 : Math.min(wanted, missing+1);
   const q = qs[page-1];
+  const address = (p:number|"old") => "#"+route+(p ? "/"+p : "");
+  useEffect(()=>{
+    if(page!==wanted) location.replace("#"+route+(page?"/"+page:""));
+  },[page,wanted,route]);
+  // 지나온 단계. 화면의 ‘이전’도 브라우저의 뒤로 가기와 같은 길을 되짚는다.
+  const trail = useRef<number[]>([]);
+  useEffect(()=>{
+    const t = trail.current;
+    if(t.at(-2)===page) t.pop(); else if(t.at(-1)!==page) t.push(page);
+  },[page]);
   function go(p:number) {
-    setPage(p);
-    window.scrollTo(0,0);
+    if(p<page && trail.current.at(-2)===p) history.back();
+    else location.hash = address(p);
   }
   useEffect(()=>{
-    const w = new Worker(ENGINE_BASE+"projection-worker.js");
-    worker.current = w;
-    w.onmessage = ({data}:MessageEvent<Output>)=>{
+    let w:Worker;
+    try { w = projectionWorker(); } catch { queueMicrotask(()=>setError("계산 도구를 불러오지 못했어요.")); return; }
+    const onMessage = ({data}:MessageEvent<Output>)=>{
       if(data.id!==latest.current) return;
       if(data.error) setError(data.error);
       else { setOutput(data); setDrawn(data); }
     };
-    w.onerror = ()=>setError("계산 도구를 불러오지 못했어요.");
-    w.postMessage({id:++latest.current,input,answers:{}});
-    return ()=>{w.terminate();worker.current=null;};
-  },[input]);
+    const onError = ()=>setError("계산 도구를 불러오지 못했어요.");
+    w.addEventListener("message",onMessage);
+    w.addEventListener("error",onError);
+    w.postMessage({id:latest.current=nextRequest(),input,answers:first.answers,method:first.method});
+    return ()=>{w.removeEventListener("message",onMessage);w.removeEventListener("error",onError);};
+  },[input,first]);
   function calculate(next:Record<string,number>, selected:string) {
     setOutput(undefined);
     setAnswers(next);
     setMethod(selected);
-    worker.current?.postMessage({id:++latest.current,answers:next,method:selected});
+    keep(input,{answers:next,method:selected});
+    projectionWorker().postMessage({id:latest.current=nextRequest(),answers:next,method:selected});
   }
   // PDF를 누를 때만 계산한다. 화면 계산과 번호가 섞이지 않게 문자 id를 쓴다.
   function sensitivity(selected:string) {
     return new Promise<Sensitivity>((resolve,reject)=>{
-      const w = worker.current, id = "pdf-"+(++latestPdf.current);
-      if(!w) return reject(Error("no worker"));
+      const w = projectionWorker(), id = "pdf-"+nextRequest();
       const done = ({data}:MessageEvent<{id:string;error?:string;sensitivity?:Sensitivity}>)=>{
         if(data.id!==id) return;
         w.removeEventListener("message",done);
@@ -115,9 +147,9 @@ function Analysis({company,input,onCalculator}:Props & {input:Input}) {
   }
   const impact = output?.effects[page-1];
   const back = <Btn variant="ghost" className="-ml-6" onClick={()=>go(page-1)}>이전</Btn>;
-  const old = <Btn variant="ghost" className="-ml-6" onClick={()=>setLegacy(true)}>기존 분석과 저장 기록 열기</Btn>;
+  const old = <Btn variant="ghost" className="-ml-6" onClick={()=>{location.hash = address("old");}}>기존 분석과 저장 기록 열기</Btn>;
   if(legacy) return <div className="pt-8">
-    <Btn className="mb-4" onClick={()=>{setLegacy(false);go(0);}}>제품별 분석으로 돌아가기</Btn>
+    <Btn className="mb-4" onClick={()=>{location.hash = address(0);}}>제품별 분석으로 돌아가기</Btn>
     {company.id==="ss"?<SamsungFlow onCalculator={onCalculator}/>:<GeneralFlow c={company} onCalculator={onCalculator}/>}
   </div>;
   if(error) return <div className="pt-8"><Note tone="warn">{error} 새로고침하거나 기존 분석을 이용해 주세요.</Note>{old}</div>;
@@ -162,7 +194,7 @@ function Analysis({company,input,onCalculator}:Props & {input:Input}) {
         <span className="text-[0.95rem] text-muted">{qs.filter(item=>item.product===name).map(item=>item.driver).join(", ")}</span>
       </li>)}
     </ul>
-    <p className="mt-4 text-[0.95rem] text-muted">질문은 {n}개예요. 이번 답변은 이 화면을 나가면 저장되지 않아요.</p>
+    <p className="mt-4 text-[0.95rem] text-muted">질문은 {n}개예요. 답변은 이 창을 닫기 전까지만 남아 있어요.</p>
     <Footer>{old}<Btn variant="primary" disabled={!output} onClick={()=>go(1)}>{output?"답하러 가기":"계산 준비 중"}</Btn></Footer>
   </>;
 
@@ -183,7 +215,8 @@ function Analysis({company,input,onCalculator}:Props & {input:Input}) {
     <Details summary="내 답은 어디에 들어가나요?">
       <p>고른 폭은 아래 범위에 한 번만 적용해요.</p><p>{q.scope}</p>
     </Details>
-    <div className="max-sm:@min-[16rem]:sticky max-sm:bottom-0 max-sm:-mx-5 max-sm:bg-paper max-sm:px-5 max-sm:pb-3 max-sm:[&>div]:mt-4 max-sm:[&>div]:pt-3">
+    {/* 답하기 전에는 막대를 고정하지 않는다. 고정하면 작은 휴대폰에서 ‘잘 모르겠어요’와 ‘건너뛰기’를 가린다. */}
+    <div className={(answers[q.id]===undefined?"":"step-bar max-sm:@min-[16rem]:sticky ")+"max-sm:bottom-0 max-sm:-mx-5 max-sm:bg-paper max-sm:px-5 max-sm:pb-3 max-sm:[&>div]:mt-4 max-sm:[&>div]:pt-3"}>
       <Footer>{back}<Btn variant="primary" disabled={!output || answers[q.id]===undefined} onClick={()=>go(page+1)}>{page===n?"내 전망 보기":"다음 질문"}</Btn></Footer>
     </div>
   </>;
