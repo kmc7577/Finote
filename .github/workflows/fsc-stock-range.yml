@@ -1,7 +1,7 @@
 name: NARU FSC stock range
 on:
   push:
-    branches: [codex/fsc-stock-range-segments]
+    branches: [codex/q37-samsung-pref]
     paths: [.github/workflows/fsc-stock-range.yml]
 permissions:
   contents: read
@@ -14,26 +14,10 @@ jobs:
       max-parallel: 5
       matrix:
         include:
-          - batch: full-0411
+          - batch: samsung-pref
             start: '20211222'
             stop: '20261222'
-            codes: '040420'
-          - batch: full-0412
-            start: '20211222'
-            stop: '20261222'
-            codes: '041510'
-          - batch: full-0413
-            start: '20211222'
-            stop: '20261222'
-            codes: '042700'
-          - batch: full-0414
-            start: '20211222'
-            stop: '20261222'
-            codes: '044380'
-          - batch: full-0415
-            start: '20211222'
-            stop: '20261222'
-            codes: '045340'
+            codes: '005935'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
