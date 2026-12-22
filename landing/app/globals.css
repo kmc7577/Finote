@@ -13,15 +13,14 @@
   --color-line-soft: #edf1f7;
   --color-paper: #ffffff;
   --color-wash: #f6f8fc;
-  --color-blue: #3b66c4;
-  --color-blue-deep: #2f539f;
-  --color-blue-tint: #edf2fb;
-  --color-river: #eaf1fb;
-  --color-mist: #f0f4fb;
+  --color-blue: #2459e7;
+  --color-blue-deep: #1a45bf;
+  --color-blue-tint: #eaf1ff;
+  --color-mist: #eef3ff;
   --color-up: #c8283a;
   --color-up-tint: #fff0f1;
-  --color-down: #3b66c4;
-  --color-down-tint: #edf2fb;
+  --color-down: #2459e7;
+  --color-down-tint: #eaf1ff;
 
   --font-sans: var(--font-plex), "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
   --font-thought: var(--font-batang), "Nanum Myeongjo", "AppleMyungjo", serif;

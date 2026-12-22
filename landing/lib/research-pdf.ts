@@ -4,7 +4,7 @@ import { createPdf, PAGE_H, PAGE_W, rgb, type Color, type Fonts } from "./pdf-wr
 import { methodName, RATES, rateText, type Input, type Output, type Sensitivity } from "./report-types.ts";
 
 const INK = rgb("#172339"), SOFT = rgb("#3a4760"), MUTED = rgb("#5a6780"), LINE = rgb("#d5dce8");
-const BLUE = rgb("#3b66c4"), PALE = rgb("#eaf1fb"), WHITE = rgb("#ffffff"), UP = rgb("#c8283a");
+const BLUE = rgb("#2459e7"), PALE = rgb("#eaf1ff"), WHITE = rgb("#ffffff"), UP = rgb("#c8283a");
 const L = 36, R = PAGE_W - 36, W = R - L, BOTTOM = PAGE_H - 56;
 
 const nf = (n: number, d = 0) => n.toLocaleString("ko-KR", { maximumFractionDigits: d });

@@ -32,7 +32,7 @@ function Header() {
   return (
     <header className={`${wrap} flex h-16 items-center justify-between`}>
       <span className="flex items-center gap-2 text-[1.35rem] font-bold tracking-[-0.04em] text-ink">
-        <Mark bare className="h-[0.8em] w-[0.85em]" />
+        <Mark className="size-7" />
         나루
       </span>
       <a
@@ -179,7 +179,7 @@ function Principles() {
 
 function Closing() {
   return (
-    <footer className="bg-river text-ink">
+    <footer className="bg-blue-tint text-ink">
       <div className={`${wrap} py-14 sm:py-20`}>
         <p className="font-thought text-[1.75rem] leading-snug tracking-[-0.04em] sm:text-[2.5rem]">
           요즘 잘될 것 같은 회사, 있나요?

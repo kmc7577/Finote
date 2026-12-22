@@ -72,7 +72,7 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
       <header className="sticky top-0 z-40 border-b border-line bg-paper">
         <div className="mx-auto flex min-h-16 max-w-5xl flex-wrap items-center gap-x-4 gap-y-1 px-5 sm:px-8">
           <a href={fromAnalyze.home} className="flex shrink-0 items-center whitespace-nowrap gap-2 text-[1.35rem] font-bold tracking-[-0.04em] text-ink" aria-label="나루 소개로">
-            <Mark bare className="h-[0.8em] w-[0.85em]" />
+            <Mark className="size-7" />
             나루
           </a>
           {c && (

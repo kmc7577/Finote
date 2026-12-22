@@ -534,7 +534,7 @@ function Composition({ f, filing }: { f: any; filing: any }) {
   const total = amounts.reduce((a, b) => a + b, 0);
   const adjustment = filing.segments[4];
   const ok = total > 0 && amounts.every((n) => Number.isFinite(n) && n >= 0) && Number.isFinite(adjustment);
-  const colors = ["#93aee2", "#3b66c4", "#9b7bea", "#f59e0b"];
+  const colors = ["#8fb0fb", "#2459e7", "#9b7bea", "#f59e0b"];
   const parts = amounts
     .map((value, i) => ({ label: labels[i], value, share: (100 * value) / total, index: i }))
     .sort((a, b) => b.value - a.value);

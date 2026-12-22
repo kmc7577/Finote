@@ -136,7 +136,7 @@ function Analysis({company,input,onCalculator}:Props & {input:Input}) {
   const change = !drawn||!Object.keys(answers).length ? "" : Math.abs(drift)<1 ? "변화 없음" : (drift>0?"+":"−")+show(Math.abs(drift));
   const river = <div className={"mx-[calc(50%-50vw)] "+(q?"mb-4 sm:mb-8":"mb-8 sm:mb-10")}>
     <River
-      slim={q?{text:drawn?<><span className="text-ink-soft">영업이익</span> {show(start ?? null)} <span aria-hidden="true">→</span><span className="sr-only">에서</span> <b>{show(end ?? null)}</b>{change && <span className="ml-2 font-semibold">{change}</span>}</>:"계산 준비 중"}:undefined}
+      slim={q?{text:drawn?<><span className="text-white/90">영업이익</span> {show(start ?? null)} <span aria-hidden="true">→</span><span className="sr-only">에서</span> <b>{show(end ?? null)}</b>{change && <span className="ml-2 font-semibold">{change}</span>}</>:"계산 준비 중"}:undefined}
       at={at}
       scale={Math.abs(start ?? 0)*0.1}
       levels={[0,...(drawn ? drawn.path.map(p=>{const v=byValue?p.value:p.op;return v==null||start==null?0:v-start;}) : qs.map(()=>0))]}
