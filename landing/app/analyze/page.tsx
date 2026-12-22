@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import AnalyzeApp from "@/components/analyze/AnalyzeApp";
+import manifest from "@/lib/engine-manifest.json";
 import { firstQuestions } from "@/lib/questions.server";
 
 export const metadata: Metadata = {
@@ -8,5 +9,11 @@ export const metadata: Metadata = {
 };
 
 export default function AnalyzePage() {
-  return <AnalyzeApp firsts={firstQuestions()} />;
+  return (
+    <>
+      {/* 화면 코드가 실행되기 전에 계산 자료부터 받기 시작한다. */}
+      {manifest.map((src) => <link key={src} rel="preload" as="script" href={"../engine/" + src} />)}
+      <AnalyzeApp firsts={firstQuestions()} />
+    </>
+  );
 }

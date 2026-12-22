@@ -76,9 +76,20 @@ fs.cpSync(path.join(source, "runtime"), workerDir, { recursive: true });
 fs.copyFileSync(path.join(source, "bootstrap.js"), path.join(workerDir, "bootstrap.js"));
 const scripts = JSON.parse(fs.readFileSync(path.join(source, "scripts.json"), "utf8"));
 for (const file of scripts) fs.accessSync(path.join(out, file));
+// 파일마다 서버를 오가면 느린 통신에서 몇 초씩 걸린다. 화면과 함께 쓰는 큰 자료만 따로 읽고(브라우저 캐시를 다시 쓴다)
+// 나머지 계산 코드는 원래 순서 그대로 한 파일로 묶는다.
+const bigData = scripts.filter((f) => f.startsWith("data/"));
+const code = [...scripts.filter((f) => !bigData.includes(f)).map((f) => path.join(out, f)), path.join(source, "worker.js")]
+  .map((f) => fs.readFileSync(f, "utf8"));
+// 한 파일로 묶으면 같은 이름의 함수가 서로를 덮어쓸 수 있다. 겹치면 빌드를 멈춘다.
+const seen = new Set();
+for (const text of code)
+  for (const [, name] of text.matchAll(/^(?:async )?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm)) {
+    if (seen.has(name)) throw new Error("워커에 같은 이름이 두 번 나와요: " + name);
+    seen.add(name);
+  }
 fs.writeFileSync(path.join(out, "projection-worker.js"),
-  "importScripts(..." + JSON.stringify(scripts) + ");\n" +
-  fs.readFileSync(path.join(source, "worker.js"), "utf8"));
+  "'use strict';\nimportScripts(..." + JSON.stringify(bigData) + ");\n" + code.join("\n;\n"));
 
 // Only publish reviewed inputs. Unlisted files never enter the web export.
 const inputs = path.resolve(here, "../q31");
