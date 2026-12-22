@@ -1,3 +1,7 @@
+## 나루 홈페이지 작업
+
+[공통 개발 원칙](../AGENTS.md)과 [제품 요약](../PRODUCT.md), [웹사이트 구조](README.md)를 먼저 확인한다. 질문·계산·화면 원칙은 루트 AGENTS.md에서 관리한다. 아래 자동 생성 영역은 Next.js 작업 지침이다.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

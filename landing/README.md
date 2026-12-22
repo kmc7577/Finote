@@ -5,7 +5,9 @@ Finote(새 이름 나루)의 새 웹사이트입니다. Next.js와 Tailwind CSS�
 | 주소 | 파일 | 내용 |
 | --- | --- | --- |
 | `/` | `app/page.tsx` | 소개 페이지 |
-| `/analyze/` | `app/analyze/page.tsx` → `components/analyze/` | 간단분석: 회사 찾기 → 질문 → 실적 전망 → 평가법 → 리포트 |
+| `/analyze/` | `app/analyze/page.tsx` → `components/analyze/` | 간단분석: 제품별 분석은 회사 찾기 → 회사 소개 → 질문 → 실적 전망 → 추천 평가법 리포트 → 필요하면 다른 평가법으로 보기 |
+
+향후 적용할 [비교기업 선택 원칙](../docs/peer-selection-draft.md)에 따르면 적합한 배수 평가에서는 실적 전망과 추천 평가법 안내 뒤에 비교기업을 한 번 묻고 예상 한 주 가치를 계산한다. 현재 화면에는 연결하지 않았다.
 
 ## Q3.1 제품별 분석
 

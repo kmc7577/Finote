@@ -1,5 +1,5 @@
 // 증권사 기업분석 리포트의 짜임(왼쪽 요약 칸, 오른쪽 핵심 문장과 표, 번호 붙은 표, 끝쪽 고지)을 참고한 상세 PDF.
-// 투자의견과 현재주가는 넣지 않는다. 목표주가는 제공하기로 했고, 표시 방법은 아직 정하지 않았다. 숫자는 화면 리포트와 같은 결과 객체에서만 읽는다.
+// 예상 한 주 가치만 표시하고 목표주가·투자의견·현재 주가는 넣지 않는다. 숫자는 화면 리포트와 같은 결과 객체에서만 읽는다.
 import { createPdf, PAGE_H, PAGE_W, rgb, type Color, type Fonts } from "./pdf-writer.ts";
 import { methodName, RATES, rateText, type Input, type Output, type Sensitivity } from "./report-types.ts";
 
