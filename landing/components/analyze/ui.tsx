@@ -10,7 +10,7 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   return (
     <section
       className={cx(
-        "rounded-3xl border border-line bg-paper p-5 shadow-[0_1px_2px_rgb(23_35_57/0.04),0_12px_40px_-16px_rgb(36_89_231/0.18)] sm:p-8",
+        "border-t border-line pt-6 sm:pt-8",
         className,
       )}
     >
@@ -26,7 +26,7 @@ export function Stepper({ step, label }: { step: number; label?: string }) {
   return (
     <div className="mb-6">
       <p className="text-sm font-semibold text-blue">
-        {step}/4 · {label ?? STEPS[step - 1]}
+        {label ?? STEPS[step - 1]}
       </p>
       <ol className="mt-3 grid grid-cols-4 gap-1.5" aria-label="분석 단계">
         {STEPS.map((name, i) => (
@@ -64,7 +64,7 @@ export function Title({ children, focusKey }: { children: ReactNode; focusKey?: 
       ref={ref}
       tabIndex={-1}
       id="q-title"
-      className="text-[1.6rem] font-bold leading-snug tracking-[-0.03em] text-ink outline-none sm:text-[2rem]"
+      className="font-thought text-[1.65rem] leading-snug tracking-[-0.04em] text-ink outline-none sm:text-[2.25rem]"
     >
       {children}
     </h1>
@@ -84,7 +84,7 @@ type BtnProps = {
 export function Btn({ children, onClick, variant = "secondary", disabled, type = "button", className = "", pressed }: BtnProps) {
   const look = {
     primary:
-      "bg-blue text-white shadow-[0_6px_16px_-6px_rgb(36_89_231/0.55)] hover:bg-[#1d4cc9] disabled:bg-blue/40 disabled:shadow-none",
+      "bg-blue text-white hover:bg-[#1d4cc9] disabled:bg-[#dfe5ef] disabled:text-muted",
     secondary: "border border-blue/30 bg-paper text-blue hover:border-blue/60 hover:bg-blue-tint",
     ghost: "text-ink-soft hover:bg-wash",
     dark: "bg-ink text-white hover:bg-ink-soft",
@@ -148,7 +148,7 @@ export function Choice({
 
 export function Details({ summary, children, open }: { summary: ReactNode; children: ReactNode; open?: boolean }) {
   return (
-    <details className="group mt-4 rounded-2xl border border-line bg-paper px-4 py-3 open:bg-wash/60" open={open}>
+    <details className="group mt-4 border-y border-line py-3 [&+&]:mt-0 [&+&]:border-t-0" open={open}>
       <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-[0.95rem] font-semibold text-ink-soft marker:hidden">
         <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-blue transition-transform group-open:rotate-90" aria-hidden="true">
           <path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />

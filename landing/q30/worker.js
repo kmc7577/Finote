@@ -22,7 +22,14 @@ self.onmessage = ({data: request}) => {
     if (!chosen) throw Error("이 답변으로 계산 가능한 추천 방법이 없어요.");
     const report = session.report(result, chosen.id);
     const effects = data.questions.filter(q => q.active).map(q => session.effect(result,q.id,chosen.id));
-    self.postMessage({id, report, effects, methods:methods.map(m=>({...m, usable:usable(m)})),
+    // 질문을 순서대로 하나씩 더했을 때의 중간 결과. 화면의 항로 그림에만 쓴다.
+    const active = data.questions.filter(q => q.active), prefix = {};
+    const path = active.map(q => {
+      if (answers && answers[q.id] !== undefined) prefix[q.id] = answers[q.id];
+      const step = session.project(prefix);
+      return {op: step.opWon, value: session.evaluate(step, chosen.id).value};
+    });
+    self.postMessage({id, report, effects, path, methods:methods.map(m=>({...m, usable:usable(m)})),
       base:session.report(baseline,chosen.id)});
   } catch (e) {
     self.postMessage({id, error:e.message});

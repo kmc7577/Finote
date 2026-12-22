@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import AnalyzeApp from "@/components/analyze/AnalyzeApp";
+import { firstQuestions } from "@/lib/questions.server";
 
 export const metadata: Metadata = {
   title: "간단분석 · 나루",
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function AnalyzePage() {
-  return <AnalyzeApp />;
+  return <AnalyzeApp firsts={firstQuestions()} />;
 }

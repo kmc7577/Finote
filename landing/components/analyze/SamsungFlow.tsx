@@ -540,7 +540,7 @@ function Composition({ f, filing }: { f: any; filing: any }) {
     .sort((a, b) => b.value - a.value);
   const offsets = parts.map((_, i) => parts.slice(0, i).reduce((a, p) => a + p.share, 0));
   return (
-    <div className="mt-5 grid gap-4 lg:grid-cols-2">
+    <div className="mt-5 grid items-start gap-4 lg:grid-cols-2">
       {ok && (
         <section className="rounded-2xl bg-wash p-4 sm:p-5">
           <h2 className="text-base font-bold text-ink">사업부별 매출 구성</h2>

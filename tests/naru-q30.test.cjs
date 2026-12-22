@@ -50,6 +50,11 @@ for(const [code,input] of Object.entries(dataset)) test('Q3.0 '+code+' answer, r
     near(alt.valuation.value,m.value);
     for(const key of ['salesWon','opWon','netWon','eps','bps'])near(alt[key],changed.report[key]);
   }
+  // 화면의 항로 그림: 첫 답만 넣은 값을 거쳐 마지막 점이 리포트와 같아야 한다.
+  assert.equal(changed.path.length,input.questions.length);
+  near(changed.path[0].value,golden[code][1]);
+  near(changed.path.at(-1).value,changed.report.valuation.value);
+  assert.ok(Math.abs(changed.path.at(-1).op-changed.report.opWon)<1);
   near(run({answers:pair}).report.valuation.value,changed.report.valuation.value);
   assert.ok(run({answers:{[first.id]:7}}).error);
   assert.ok(run({input:{...input,receipt:'bad'},answers}).error);

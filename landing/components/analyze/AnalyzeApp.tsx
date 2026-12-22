@@ -10,6 +10,7 @@ import { CalculatorSlot } from "./Methods";
 import SamsungFlow from "./SamsungFlow";
 import ProductFlow from "./ProductFlow";
 import { productFor } from "@/lib/product-catalog";
+import type { First } from "@/lib/questions.server";
 import { Btn, Card } from "./ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -19,7 +20,7 @@ function readHash() {
   try { return decodeURIComponent(hash); } catch { return hash; }
 }
 
-export default function AnalyzeApp() {
+export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }) {
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   const [progress, setProgress] = useState<[number, number]>([0, 1]);
   const [error, setError] = useState("");
@@ -50,6 +51,8 @@ export default function AnalyzeApp() {
   }
   const calculator = ready && !!g().__naruCalculator;
   const openCalculator = () => rerender();
+  // 제품별 분석은 화면 너비를 꽉 채운 강 그림으로 시작하므로 위 여백과 회사 줄을 따로 둔다.
+  const product = c && !calculator && !resume && productFor(c.code);
 
   return (
     <>
@@ -66,17 +69,21 @@ export default function AnalyzeApp() {
       >
         본문으로 건너뛰기
       </a>
-      <header className="sticky top-0 z-40 border-b border-line/70 bg-paper/85 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-line bg-paper">
         <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-5 sm:px-8">
           <a href={fromAnalyze.home} className="flex items-center gap-2 text-[1.35rem] font-bold tracking-[-0.04em] text-ink" aria-label="나루 소개로">
             <Mark bare className="h-[0.8em] w-[0.85em]" />
             나루
           </a>
-          <span className="text-sm font-semibold text-muted">간단분석</span>
+          {c && (
+            <p className="min-w-0 truncate border-l border-line pl-4 font-semibold text-ink">
+              {c.name} <span className="ml-1 hidden text-sm font-normal text-muted sm:inline">{c.code}</span>
+            </p>
+          )}
           {c && (
             <a
               href="#"
-              className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-[0.95rem] font-medium text-ink-soft hover:border-blue/50 hover:text-blue"
+              className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-[0.95rem] font-medium text-ink-soft hover:bg-blue-tint hover:text-blue"
             >
               <svg viewBox="0 0 24 24" className="size-4" aria-hidden="true">
                 <circle cx="10.7" cy="10.7" r="7.3" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -88,8 +95,8 @@ export default function AnalyzeApp() {
         </div>
       </header>
 
-      <main id="analyze-main" tabIndex={-1} className="scroll-mt-20 min-h-[70vh] bg-gradient-to-b from-mist/70 via-paper to-paper pb-20">
-        <div className="mx-auto max-w-5xl px-5 pt-8 sm:px-8 sm:pt-10">
+      <main id="analyze-main" tabIndex={-1} className="scroll-mt-20 min-h-[70vh] overflow-x-clip pb-16">
+        <div className={"mx-auto max-w-5xl px-5 sm:px-8 " + (product ? "" : "pt-8 sm:pt-12")}>
           {error ? (
             <Card>
               <h1 className="text-xl font-bold text-ink">계산 자료를 불러오지 못했어요</h1>
@@ -112,10 +119,10 @@ export default function AnalyzeApp() {
               <Btn className="mt-4" variant="primary" onClick={() => (location.hash = "")}>회사 고르기</Btn>
             </Card>
           ) : !c ? (
-            <CompanyHome />
+            <CompanyHome firsts={firsts} />
           ) : (
             <>
-              <CompanyBar c={c} />
+              {!product && <CompanyBar c={c} />}
               {calculator ? (
                 <Card>
                   <button
@@ -130,7 +137,7 @@ export default function AnalyzeApp() {
                   </button>
                   <CalculatorSlot />
                 </Card>
-              ) : !resume && productFor(c.code) ? (
+              ) : product ? (
                 <ProductFlow key={c.id} company={c} onCalculator={openCalculator} />
               ) : c.id === "ss" ? (
                 <SamsungFlow onCalculator={openCalculator} />
@@ -141,9 +148,9 @@ export default function AnalyzeApp() {
           )}
         </div>
       </main>
-      <footer className="border-t border-line px-5 py-10 sm:px-8">
-        <div className="mx-auto flex max-w-5xl flex-col gap-2 text-sm text-muted sm:flex-row sm:justify-between">
-          <p className="font-semibold text-ink">나루 · 기존 분석 기록은 이 브라우저에만 저장돼요.</p>
+      <footer className="border-t border-line py-10">
+        <div className="mx-auto flex max-w-5xl px-5 sm:px-8 flex-col gap-2 text-sm text-muted sm:flex-row sm:justify-between">
+          <p className="font-semibold text-ink">저장한 분석은 이 브라우저에만 남아요.</p>
           <p className="max-w-xl sm:text-right">
             나루는 투자 권유가 아니에요. 예상 실적과 한 주의 가치는 사용자의 답과 앱의 가정으로 계산한 값이에요. 실적 자료 출처: 금융감독원 OpenDART 정기보고서
           </p>

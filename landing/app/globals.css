@@ -17,13 +17,13 @@
   --color-blue-bright: #306aff;
   --color-blue-tint: #eaf1ff;
   --color-mist: #eef3ff;
-  --color-lilac: #f3f0ff;
   --color-up: #c8283a;
   --color-up-tint: #fff0f1;
   --color-down: #2459e7;
   --color-down-tint: #eaf1ff;
 
   --font-sans: var(--font-plex), "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --font-thought: var(--font-batang), "Nanum Myeongjo", "AppleMyungjo", serif;
 }
 
 html {
@@ -49,13 +49,10 @@ body {
   outline: none;
 }
 
-/* 맨 위 영역의 옅은 격자: 가운데는 또렷하고 가장자리로 갈수록 사라진다 */
-.hero-grid {
-  background-image:
-    linear-gradient(to right, rgb(36 89 231 / 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(36 89 231 / 0.06) 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: radial-gradient(ellipse 70% 60% at 50% 35%, #000 30%, transparent 75%);
+/* 단계가 바뀔 때 코드로 초점을 옮기는 제목에는 테두리를 그리지 않는다 */
+#q-title:focus-visible,
+#analyze-main:focus-visible {
+  outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -67,4 +64,12 @@ body {
   *::after {
     transition-duration: 0.01ms !important;
   }
+}
+
+/* 계산 코드가 그리는 매출 막대는 브라우저 기본 초록색이라 나루 파랑으로 맞춘다 */
+.engine-inline meter::-webkit-meter-optimum-value {
+  background: var(--color-blue);
+}
+.engine-inline meter::-moz-meter-bar {
+  background: var(--color-blue);
 }
