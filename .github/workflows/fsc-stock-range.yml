@@ -14,49 +14,37 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - batch: retry-final-078340-20240601
+          - batch: retry-tail-078340-20260201
+            start: '20260201'
+            stop: '20260427'
+            codes: '078340'
+          - batch: retry-tail-078340-20260427
+            start: '20260427'
+            stop: '20260721'
+            codes: '078340'
+          - batch: retry-tail-078340-20260721
+            start: '20260721'
+            stop: '20261014'
+            codes: '078340'
+          - batch: retry-tail-078340-20261014
+            start: '20261014'
+            stop: '20261201'
+            codes: '078340'
+          - batch: retry-tail-457600-20240601
             start: '20240601'
             stop: '20240822'
-            codes: '078340'
-          - batch: retry-final-078340-20240822
+            codes: '457600'
+          - batch: retry-tail-457600-20240822
             start: '20240822'
             stop: '20241118'
-            codes: '078340'
-          - batch: retry-final-078340-20241118
+            codes: '457600'
+          - batch: retry-tail-457600-20241118
             start: '20241118'
             stop: '20250213'
-            codes: '078340'
-          - batch: retry-final-078340-20250213
+            codes: '457600'
+          - batch: retry-tail-457600-20250213
             start: '20250213'
             stop: '20250401'
-            codes: '078340'
-          - batch: retry-final-078340-20260201
-            start: '20260201'
-            stop: '20261201'
-            codes: '078340'
-          - batch: retry-final-267260-20211222
-            start: '20211222'
-            stop: '20221001'
-            codes: '267260'
-          - batch: retry-final-267260-20221001
-            start: '20221001'
-            stop: '20230801'
-            codes: '267260'
-          - batch: retry-final-267260-20230801
-            start: '20230801'
-            stop: '20240601'
-            codes: '267260'
-          - batch: retry-final-457600-20240601
-            start: '20240601'
-            stop: '20250401'
-            codes: '457600'
-          - batch: retry-final-457600-20250401
-            start: '20250401'
-            stop: '20260201'
-            codes: '457600'
-          - batch: retry-final-457600-20260201
-            start: '20260201'
-            stop: '20261201'
             codes: '457600'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
