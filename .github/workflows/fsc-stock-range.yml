@@ -16,92 +16,20 @@ jobs:
         include:
           - batch: retry-01-20240101-069510
             start: '20240101'
+            stop: '20241001'
+            codes: '069510'
+          - batch: retry-01-20241001-069510
+            start: '20241001'
             stop: '20250701'
             codes: '069510'
-          - batch: retry-02-20250701-069510
+          - batch: retry-01-20250701-069510
             start: '20250701'
+            stop: '20260401'
+            codes: '069510'
+          - batch: retry-01-20260401-069510
+            start: '20260401'
             stop: '20261201'
             codes: '069510'
-          - batch: retry-03-20240101-072020
-            start: '20240101'
-            stop: '20250701'
-            codes: '072020'
-          - batch: retry-04-20250701-072020
-            start: '20250701'
-            stop: '20261201'
-            codes: '072020'
-          - batch: retry-05-20240101-083650
-            start: '20240101'
-            stop: '20250701'
-            codes: '083650'
-          - batch: retry-06-20250701-083650
-            start: '20250701'
-            stop: '20261201'
-            codes: '083650'
-          - batch: retry-07-20211222-405100
-            start: '20211222'
-            stop: '20230101'
-            codes: '405100'
-          - batch: retry-08-20230101-405100
-            start: '20230101'
-            stop: '20240101'
-            codes: '405100'
-          - batch: retry-09-20240101-405100
-            start: '20240101'
-            stop: '20250701'
-            codes: '405100'
-          - batch: retry-10-20250701-405100
-            start: '20250701'
-            stop: '20261201'
-            codes: '405100'
-          - batch: retry-11-20211222-417500
-            start: '20211222'
-            stop: '20230101'
-            codes: '417500'
-          - batch: retry-12-20230101-417500
-            start: '20230101'
-            stop: '20240101'
-            codes: '417500'
-          - batch: retry-13-20240101-417500
-            start: '20240101'
-            stop: '20250701'
-            codes: '417500'
-          - batch: retry-14-20250701-417500
-            start: '20250701'
-            stop: '20261201'
-            codes: '417500'
-          - batch: retry-15-20211222-417970
-            start: '20211222'
-            stop: '20230101'
-            codes: '417970'
-          - batch: retry-16-20230101-417970
-            start: '20230101'
-            stop: '20240101'
-            codes: '417970'
-          - batch: retry-17-20240101-417970
-            start: '20240101'
-            stop: '20250701'
-            codes: '417970'
-          - batch: retry-18-20250701-417970
-            start: '20250701'
-            stop: '20261201'
-            codes: '417970'
-          - batch: retry-19-20211222-424760
-            start: '20211222'
-            stop: '20230101'
-            codes: '424760'
-          - batch: retry-20-20230101-424760
-            start: '20230101'
-            stop: '20240101'
-            codes: '424760'
-          - batch: retry-21-20240101-424760
-            start: '20240101'
-            stop: '20250701'
-            codes: '424760'
-          - batch: retry-22-20250701-424760
-            start: '20250701'
-            stop: '20261201'
-            codes: '424760'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
