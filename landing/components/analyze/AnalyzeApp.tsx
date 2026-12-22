@@ -8,12 +8,16 @@ import CompanyHome from "./CompanyHome";
 import GeneralFlow from "./GeneralFlow";
 import { CalculatorSlot } from "./Methods";
 import SamsungFlow from "./SamsungFlow";
-import ProductFlow, { pilotFor } from "./ProductFlow";
+import ProductFlow from "./ProductFlow";
+import { productFor } from "@/lib/product-catalog";
 import { Btn, Card } from "./ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-const readHash = () => decodeURIComponent(location.hash.slice(1));
+function readHash() {
+  const hash = location.hash.slice(1);
+  try { return decodeURIComponent(hash); } catch { return hash; }
+}
 
 export default function AnalyzeApp() {
   const [, rerender] = useReducer((x: number) => x + 1, 0);
@@ -52,6 +56,12 @@ export default function AnalyzeApp() {
       <link rel="stylesheet" href={ENGINE_BASE + "engine.css"} precedence="default" />
       <a
         href="#analyze-main"
+        onClick={(event) => {
+          event.preventDefault();
+          const main = document.getElementById("analyze-main");
+          main?.focus({ preventScroll: true });
+          main?.scrollIntoView({ block: "start" });
+        }}
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-paper focus:px-4 focus:py-2"
       >
         본문으로 건너뛰기
@@ -78,7 +88,7 @@ export default function AnalyzeApp() {
         </div>
       </header>
 
-      <main id="analyze-main" className="min-h-[70vh] bg-gradient-to-b from-mist/70 via-paper to-paper pb-20">
+      <main id="analyze-main" tabIndex={-1} className="scroll-mt-20 min-h-[70vh] bg-gradient-to-b from-mist/70 via-paper to-paper pb-20">
         <div className="mx-auto max-w-5xl px-5 pt-8 sm:px-8 sm:pt-10">
           {error ? (
             <Card>
@@ -120,8 +130,8 @@ export default function AnalyzeApp() {
                   </button>
                   <CalculatorSlot />
                 </Card>
-              ) : !resume && pilotFor(c.code) ? (
-                <ProductFlow key={c.id} company={c} input={pilotFor(c.code)!} onCalculator={openCalculator} />
+              ) : !resume && productFor(c.code) ? (
+                <ProductFlow key={c.id} company={c} onCalculator={openCalculator} />
               ) : c.id === "ss" ? (
                 <SamsungFlow onCalculator={openCalculator} />
               ) : (
