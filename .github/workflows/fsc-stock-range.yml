@@ -1,31 +1,128 @@
-name: NARU Q3.9 FSC peer stock range
+name: NARU Q3.12 FSC peer stock range
 on:
   push:
-    branches: [codex/naru-q39-peer-stock]
+    branches: [codex/naru-q312-stock]
     paths: [.github/workflows/fsc-stock-range.yml]
 permissions:
   contents: read
 jobs:
-  collect_month_fallback:
+  collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 5
       matrix:
         include:
-          - batch: "01"
-            plan: '{"20260731":["078340"]}'
+          - batch: retry-01-20211222-000500
+            start: '20211222'
+            stop: '20261201'
+            codes: '000500,000670,001230,001820'
+          - batch: retry-02-20211222-002240
+            start: '20211222'
+            stop: '20261201'
+            codes: '002240,002380,003920,004000'
+          - batch: retry-03-20211222-004020
+            start: '20211222'
+            stop: '20261201'
+            codes: '004020,004540,005300,006980'
+          - batch: retry-04-20211222-007070
+            start: '20211222'
+            stop: '20261201'
+            codes: '007070,007210,007570,009160'
+          - batch: retry-05-20211222-009830
+            start: '20211222'
+            stop: '20261201'
+            codes: '009830,011170,012160,013030'
+          - batch: retry-06-20211222-014530
+            start: '20211222'
+            stop: '20261201'
+            codes: '014530,016740,018880,028670'
+          - batch: retry-07-20211222-029530
+            start: '20211222'
+            stop: '20261201'
+            codes: '029530,030520,032500,033790'
+          - batch: retry-08-20211222-035600
+            start: '20211222'
+            stop: '20261201'
+            codes: '035600,036460,036480,039420'
+          - batch: retry-09-20211222-042000
+            start: '20211222'
+            stop: '20261201'
+            codes: '042000,042420,043260,047400'
+          - batch: retry-10-20211222-051500
+            start: '20211222'
+            stop: '20261201'
+            codes: '051500,052690,052710,058110'
+          - batch: retry-11-20211222-060480
+            start: '20211222'
+            stop: '20261201'
+            codes: '060480,065440,066570,066910'
+          - batch: retry-12-20211222-067000
+            start: '20211222'
+            stop: '20261201'
+            codes: '067000,069410,069510,071320'
+          - batch: retry-13-20211222-072020
+            start: '20211222'
+            stop: '20261201'
+            codes: '072020,078000,083650,090360'
+          - batch: retry-14-20211222-093370
+            start: '20211222'
+            stop: '20261201'
+            codes: '093370,094480,095570,096770'
+          - batch: retry-15-20211222-097950
+            start: '20211222'
+            stop: '20261201'
+            codes: '097950,103140,103590,104830'
+          - batch: retry-16-20211222-108380
+            start: '20211222'
+            stop: '20261201'
+            codes: '108380,111710,114090,118990'
+          - batch: retry-17-20211222-120110
+            start: '20211222'
+            stop: '20261201'
+            codes: '120110,128820,131290,136490'
+          - batch: retry-18-20211222-145990
+            start: '20211222'
+            stop: '20261201'
+            codes: '145990,149950,159010,161390'
+          - batch: retry-19-20211222-187790
+            start: '20211222'
+            stop: '20261201'
+            codes: '187790,189300,191410,204320'
+          - batch: retry-20-20211222-216050
+            start: '20211222'
+            stop: '20261201'
+            codes: '216050,222110,234100,236200'
+          - batch: retry-21-20211222-248170
+            start: '20211222'
+            stop: '20261201'
+            codes: '248170,267980,273060,298020'
+          - batch: retry-22-20211222-302440
+            start: '20211222'
+            stop: '20261201'
+            codes: '302440,318000,353200,396470'
+          - batch: retry-23-20211222-405100
+            start: '20211222'
+            stop: '20261201'
+            codes: '405100,417500,417970,424760'
+          - batch: retry-24-20211222-450080
+            start: '20211222'
+            stop: '20261201'
+            codes: '450080,450330,452260,489500'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Collect flagged missing month-ends by market date
+      - name: Collect one stock history range per requested code
         env:
           FSC_STOCK_SERVICE_KEY: ${{ secrets.FSC_STOCK_SERVICE_KEY }}
-          NARU_DATE_PLAN: ${{ matrix.plan }}
+          NARU_CODES: ${{ matrix.codes }}
+          NARU_START: ${{ matrix.start }}
+          NARU_STOP: ${{ matrix.stop }}
         run: |
-          python3 -B tools/market/peer_date_probe.py --db "$RUNNER_TEMP/stock-range.sqlite" --plan "$NARU_DATE_PLAN"
+          python3 -B tools/market/collect_stock_range.py --db "$RUNNER_TEMP/stock-range.sqlite" \
+            --start "$NARU_START" --stop "$NARU_STOP" --codes "$NARU_CODES"
       - name: Encrypt stock observations
         if: always()
         env:
@@ -54,7 +151,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: naru-q39-peer-stock-month-fallback-${{ matrix.batch }}-encrypted
+          name: naru-q312-stock-${{ matrix.batch }}-encrypted
           path: ${{ runner.temp }}/history.sqlite.gpg
           if-no-files-found: error
           retention-days: 30
