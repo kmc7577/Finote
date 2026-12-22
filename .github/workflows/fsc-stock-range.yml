@@ -14,70 +14,14 @@ jobs:
       max-parallel: 5
       matrix:
         include:
-          - batch: retry-01-20211222-067000
-            start: '20211222'
-            stop: '20240101'
-            codes: '067000'
-          - batch: retry-02-20211222-069410
-            start: '20211222'
-            stop: '20240101'
-            codes: '069410'
-          - batch: retry-03-20211222-069510
-            start: '20211222'
-            stop: '20240101'
-            codes: '069510'
-          - batch: retry-04-20211222-071320
-            start: '20211222'
-            stop: '20240101'
-            codes: '071320'
-          - batch: retry-05-20211222-072020
-            start: '20211222'
-            stop: '20240101'
-            codes: '072020'
-          - batch: retry-06-20211222-078000
-            start: '20211222'
-            stop: '20240101'
-            codes: '078000'
-          - batch: retry-07-20211222-083650
-            start: '20211222'
-            stop: '20240101'
-            codes: '083650'
-          - batch: retry-08-20211222-090360
-            start: '20211222'
-            stop: '20240101'
-            codes: '090360'
-          - batch: retry-01-20240101-067000
+          - batch: retry-01-20240101-011170
             start: '20240101'
+            stop: '20250701'
+            codes: '011170'
+          - batch: retry-01-20250701-011170
+            start: '20250701'
             stop: '20261201'
-            codes: '067000'
-          - batch: retry-02-20240101-069410
-            start: '20240101'
-            stop: '20261201'
-            codes: '069410'
-          - batch: retry-03-20240101-069510
-            start: '20240101'
-            stop: '20261201'
-            codes: '069510'
-          - batch: retry-04-20240101-071320
-            start: '20240101'
-            stop: '20261201'
-            codes: '071320'
-          - batch: retry-05-20240101-072020
-            start: '20240101'
-            stop: '20261201'
-            codes: '072020'
-          - batch: retry-06-20240101-078000
-            start: '20240101'
-            stop: '20261201'
-            codes: '078000'
-          - batch: retry-07-20240101-083650
-            start: '20240101'
-            stop: '20261201'
-            codes: '083650'
-          - batch: retry-08-20240101-090360
-            start: '20240101'
-            stop: '20261201'
-            codes: '090360'
+            codes: '011170'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
