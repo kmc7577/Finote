@@ -1,39 +1,55 @@
-name: NARU FSC stock range
+name: NARU Q3.9 FSC peer stock range
 on:
   push:
-    branches: [codex/fsc-stock-range-segments]
+    branches: [codex/naru-q39-peer-stock]
     paths: [.github/workflows/fsc-stock-range.yml]
 permissions:
   contents: read
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       max-parallel: 5
       matrix:
         include:
-          - batch: full-0411
+          - batch: pilot-01
             start: '20211222'
-            stop: '20261222'
-            codes: '040420'
-          - batch: full-0412
+            stop: '20261201'
+            codes: '003850'
+          - batch: pilot-02
             start: '20211222'
-            stop: '20261222'
-            codes: '041510'
-          - batch: full-0413
+            stop: '20261201'
+            codes: '013870'
+          - batch: pilot-03
             start: '20211222'
-            stop: '20261222'
-            codes: '042700'
-          - batch: full-0414
+            stop: '20261201'
+            codes: '033320'
+          - batch: pilot-04
             start: '20211222'
-            stop: '20261222'
-            codes: '044380'
-          - batch: full-0415
+            stop: '20261201'
+            codes: '053610'
+          - batch: pilot-05
             start: '20211222'
-            stop: '20261222'
-            codes: '045340'
+            stop: '20261201'
+            codes: '069620'
+          - batch: pilot-06
+            start: '20211222'
+            stop: '20261201'
+            codes: '086220'
+          - batch: pilot-07
+            start: '20211222'
+            stop: '20261201'
+            codes: '122870'
+          - batch: pilot-08
+            start: '20211222'
+            stop: '20261201'
+            codes: '217190'
+          - batch: pilot-09
+            start: '20211222'
+            stop: '20261201'
+            codes: '352820'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -45,12 +61,8 @@ jobs:
           NARU_START: ${{ matrix.start }}
           NARU_STOP: ${{ matrix.stop }}
         run: |
-          status=0
           python3 -B tools/market/collect_stock_range.py --db "$RUNNER_TEMP/stock-range.sqlite" \
-            --start "$NARU_START" --stop "20240601" --codes "$NARU_CODES" || status=$?
-          python3 -B tools/market/collect_stock_range.py --db "$RUNNER_TEMP/stock-range.sqlite" \
-            --start "20240601" --stop "$NARU_STOP" --codes "$NARU_CODES" || status=$?
-          exit "$status"
+            --start "$NARU_START" --stop "$NARU_STOP" --codes "$NARU_CODES"
       - name: Encrypt stock observations
         if: always()
         env:
@@ -79,7 +91,53 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: naru-stock-range-${{ matrix.batch }}-encrypted
+          name: naru-q39-peer-stock-${{ matrix.batch }}-encrypted
+          path: ${{ runner.temp }}/history.sqlite.gpg
+          if-no-files-found: error
+          retention-days: 30
+
+  verify_date_filter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Collect three independent date-filtered samples
+        env:
+          FSC_STOCK_SERVICE_KEY: ${{ secrets.FSC_STOCK_SERVICE_KEY }}
+        run: |
+          python3 -B tools/market/peer_date_probe.py --db "$RUNNER_TEMP/stock-range.sqlite" \
+            --codes '003850,013870,033320,053610,069620,086220,122870,217190,352820' --days '20211230,20240628,20261130'
+      - name: Encrypt stock observations
+        if: always()
+        env:
+          NARU_RECIPIENT: |
+            -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+            mDMEayo+hBYJKwYBBAHaRw8BAQdALPx0YW47O8DIcvI655CH4og4vIFSq7HHFYjU
+            o+E4g6O0E05BUlUgbWFya2V0IGFyY2hpdmWIkAQTFgoAOBYhBG/+MF6McrVhq8mN
+            st8NB7y13RAFBQJrKj6EAhsDBQsJCAcCBhUKCQgLAgQWAgMBAh4BAheAAAoJEN8N
+            B7y13RAFzNUA/0s3ixVIYFMdVBuqN31q/EH4GtdxmuEle2dbr+exkQL3AP9Hyauc
+            zvEZB+jHFhNtDyQ+ZJXcj4VP0/RSs0Q2KEHBB7g4BGsqPoQSCisGAQQBl1UBBQEB
+            B0BwDCVONRRpfZmkh1z/rXkEoG+PDSvc7qmI1CbfUMT3dAMBCAeIeAQYFgoAIBYh
+            BG/+MF6McrVhq8mNst8NB7y13RAFBQJrKj6EAhsMAAoJEN8NB7y13RAF6FgA/ioR
+            ljOjEFFwa6Lpv45quey6AgVoaCAQAJNrcNFwdcDMAP0XgCAdB3S6/3J7j/siGcTV
+            KiPkk7IePXzWa828A5OlDw==
+            =bDff
+            -----END PGP PUBLIC KEY BLOCK-----
+        run: |
+          test -s "$RUNNER_TEMP/stock-range.sqlite"
+          umask 077
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          printf '%s\n' "$NARU_RECIPIENT" | gpg --batch --import
+          gpg --batch --trust-model always --recipient 'NARU market archive' \
+            --output "$RUNNER_TEMP/history.sqlite.gpg" --encrypt "$RUNNER_TEMP/stock-range.sqlite"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: naru-q39-peer-stock-pilot-date-probe-encrypted
           path: ${{ runner.temp }}/history.sqlite.gpg
           if-no-files-found: error
           retention-days: 30
