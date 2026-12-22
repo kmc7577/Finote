@@ -3,6 +3,8 @@
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import Mark from "@/components/Mark";
 import { issuerFor } from "@/lib/company-list";
+import CompanyLogo from "@/components/CompanyLogo";
+import { logosOn } from "@/lib/logo";
 import { fromAnalyze } from "@/lib/links";
 import { ENGINE_BASE, evalGlobal, focusCompany, g, isReady, loadEngine, subscribe } from "@/lib/engine";
 import CompanyHome from "./CompanyHome";
@@ -177,6 +179,12 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
           <p className="font-semibold text-ink">저장한 분석은 이 브라우저에만 남아요.</p>
           <p className="max-w-xl sm:text-right">
             나루는 투자 권유가 아니에요. 예상 실적과 한 주의 가치는 사용자의 답과 앱의 가정으로 계산한 값이에요. 실적 자료 출처: 금융감독원 OpenDART 정기보고서
+            {logosOn && (
+              <>
+                . 로고는 각 회사의 상표이며 나루와 제휴 관계가 아니에요.{" "}
+                <a href="https://logo.dev" className="underline underline-offset-2 hover:text-blue">Logos provided by Logo.dev</a>
+              </>
+            )}
           </p>
         </div>
       </footer>
@@ -185,12 +193,9 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
 }
 
 function CompanyBar({ c }: { c: any }) {
-  const badge = g().FinoteCompanyEvidence.badge(c);
   return (
     <div className="mb-5 flex items-center gap-3">
-      <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-2xl bg-blue-tint text-sm font-bold text-blue">
-        {badge}
-      </span>
+      <CompanyLogo code={issuerFor(c.id)?.code} name={c.name} className="size-12 text-lg" />
       <div className="min-w-0">
         <p className="truncate text-lg font-bold text-ink">{c.name}</p>
         <p className="text-sm text-muted">

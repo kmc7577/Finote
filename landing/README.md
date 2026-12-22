@@ -45,6 +45,14 @@ npm run build    # out/ 폴더에 정적 파일 생성
 | 하위 폴더(예: `/landing/`)에 올림 | `BASE_PATH=/landing npm run build` |
 | 상대 경로만 되는 곳(예: claude.ai 미리보기) | `ASSET_PREFIX=. NEXT_PUBLIC_APP_INDEX=index.html npm run build` |
 
+## 회사 로고
+
+회사 찾기 목록과 회사 소개의 로고는 [Logo.dev](https://www.logo.dev)에서 종목코드로 불러온다. 로고 파일은 저장소에 두지 않는다.
+
+- 공개용 키(`pk_`)를 `NEXT_PUBLIC_LOGO_DEV_KEY`에 넣고 빌드한다. 로컬에서는 git이 무시하는 `landing/.env.local`을 쓴다. 비밀 키(`sk_`)는 쓰지 않는다.
+- 키가 없거나 로고를 불러오지 못하면 회사 첫 글자를 보여 준다. 키가 있을 때만 분석 화면 아래에 상표 안내와 출처 링크가 나온다.
+- Logo.dev는 로고를 쓸 권리를 주지 않는다. 정식 공개 전에 사용 조건을 확인한다.
+
 ## 내용 원칙
 
 - 화면의 숫자는 가상 회사 예시뿐입니다. 실제 기업 숫자나 근거 없는 이용자 수·별점은 넣지 않습니다.

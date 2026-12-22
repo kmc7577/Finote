@@ -4,6 +4,7 @@ import { ENGINE_BASE, fmt, nextRequest, projectionWorker } from "@/lib/engine";
 import { productFor } from "@/lib/product-catalog";
 import { SamsungOverview } from "./SamsungFlow";
 import River from "../River";
+import CompanyLogo from "../CompanyLogo";
 import { AnswerScale } from "../AnswerScale";
 import { methodName, RATES, rateText, type Input, type Output, type Sensitivity } from "@/lib/report-types";
 import PdfButton from "./PdfButton";
@@ -187,7 +188,10 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
 
   if(!page) return <>
     {river}
-    <Title focusKey="intro">{input.name}, 어떤 회사예요?</Title>
+    <div className="flex items-center gap-3 sm:gap-4">
+      <CompanyLogo code={input.code} name={input.name} className="size-11 text-lg sm:size-14 sm:text-xl" />
+      <Title focusKey="intro">{input.name}, 어떤 회사예요?</Title>
+    </div>
     <p className="mt-3 max-w-3xl text-lg leading-relaxed text-ink-soft">{input.intro}</p>
     {overview?.samsung ? <SamsungOverview {...overview.samsung}/> : overview?.html ?
       <div className="pt-5"><EngineHtml html={overview.html}/></div> : null}

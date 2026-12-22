@@ -1,7 +1,8 @@
 "use client";
 // 간단분석 첫 화면: 회사 고르기와 이어서 할 분석.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { issuers, readSaved, type Issuer, type Saved } from "@/lib/company-list";
+import CompanyLogo from "@/components/CompanyLogo";
+import { issuerFor, issuers, readSaved, type Issuer, type Saved } from "@/lib/company-list";
 import { ENGINE_BASE } from "@/lib/engine";
 import { productFor } from "@/lib/product-catalog";
 import type { First } from "@/lib/questions.server";
@@ -15,10 +16,13 @@ function Item({ c, note, first }: { c: Pick<Issuer, "id" | "name"> & Partial<Iss
     <li className="min-w-0 border-b border-line">
       <a
         href={(note ? "#resume/" : "#") + c.id}
-        className="group flex min-h-16 scroll-mt-20 flex-col justify-center py-3 active:bg-blue-tint"
+        className="group flex min-h-16 scroll-mt-20 items-center gap-3 py-3 active:bg-blue-tint"
       >
-        <b className="text-ink group-hover:text-blue">{c.name}</b>
-        <span className="text-sm text-muted">{note ?? first?.product ?? c.industry ?? c.code}</span>
+        <CompanyLogo code={issuerFor(c.id)?.code} name={c.name} />
+        <span className="flex min-w-0 flex-col">
+          <b className="text-ink group-hover:text-blue">{c.name}</b>
+          <span className="text-sm text-muted">{note ?? first?.product ?? c.industry ?? c.code}</span>
+        </span>
       </a>
     </li>
   );
@@ -152,16 +156,19 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
                 <li key={c.id} className="border-b border-line">
                   <a href={"#" + c.id} className="group flex h-full scroll-mt-20 flex-col py-5">
                     <span className="font-bold text-[1.0625rem] leading-snug tracking-[-0.02em] text-ink group-hover:text-blue">{firsts[c.code].question}</span>
-                    <span className="mt-1.5 text-note text-muted">{c.name}</span>
+                    <span className="mt-2.5 flex items-center gap-2 text-note text-muted">
+                      <CompanyLogo code={c.code} name={c.name} className="size-7 rounded-lg text-xs" />
+                      {c.name}
+                    </span>
                   </a>
                 </li>
               ))}
             </ul>
           </section>
-          <details className="group mt-8">
+          <details className="group/all mt-8">
             <summary className="inline-flex min-h-12 cursor-pointer list-none items-center gap-2 font-semibold text-blue [&::-webkit-details-marker]:hidden">
               제품별로 물어보는 회사 {products.length}곳 모두 보기
-              <svg viewBox="0 0 24 24" className="size-5 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true">
+              <svg viewBox="0 0 24 24" className="size-5 shrink-0 transition-transform group-open/all:rotate-180" aria-hidden="true">
                 <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </summary>
