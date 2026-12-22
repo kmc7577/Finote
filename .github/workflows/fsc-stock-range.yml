@@ -1,0 +1,68 @@
+name: NARU FSC stock range
+on:
+  push:
+    branches: [codex/fsc-stock-range]
+    paths: [.github/workflows/fsc-stock-range.yml]
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - batch: pilot
+            start: '20260901'
+            stop: '20261201'
+            codes: '005930,271560'
+          - batch: long-pilot
+            start: '20211222'
+            stop: '20261222'
+            codes: '005930,065570,217590,271560'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Collect one stock history range per requested code
+        env:
+          FSC_STOCK_SERVICE_KEY: ${{ secrets.FSC_STOCK_SERVICE_KEY }}
+          NARU_CODES: ${{ matrix.codes }}
+          NARU_START: ${{ matrix.start }}
+          NARU_STOP: ${{ matrix.stop }}
+        run: |
+          python3 -B tools/market/collect_stock_range.py --db "$RUNNER_TEMP/stock-range.sqlite" \
+            --start "$NARU_START" --stop "$NARU_STOP" --codes "$NARU_CODES"
+      - name: Encrypt stock observations
+        if: always()
+        env:
+          NARU_RECIPIENT: |
+            -----BEGIN PGP PUBLIC KEY BLOCK-----
+            
+            mDMEayo+hBYJKwYBBAHaRw8BAQdALPx0YW47O8DIcvI655CH4og4vIFSq7HHFYjU
+            o+E4g6O0E05BUlUgbWFya2V0IGFyY2hpdmWIkAQTFgoAOBYhBG/+MF6McrVhq8mN
+            st8NB7y13RAFBQJrKj6EAhsDBQsJCAcCBhUKCQgLAgQWAgMBAh4BAheAAAoJEN8N
+            B7y13RAFzNUA/0s3ixVIYFMdVBuqN31q/EH4GtdxmuEle2dbr+exkQL3AP9Hyauc
+            zvEZB+jHFhNtDyQ+ZJXcj4VP0/RSs0Q2KEHBB7g4BGsqPoQSCisGAQQBl1UBBQEB
+            B0BwDCVONRRpfZmkh1z/rXkEoG+PDSvc7qmI1CbfUMT3dAMBCAeIeAQYFgoAIBYh
+            BG/+MF6McrVhq8mNst8NB7y13RAFBQJrKj6EAhsMAAoJEN8NB7y13RAF6FgA/ioR
+            ljOjEFFwa6Lpv45quey6AgVoaCAQAJNrcNFwdcDMAP0XgCAdB3S6/3J7j/siGcTV
+            KiPkk7IePXzWa828A5OlDw==
+            =bDff
+            -----END PGP PUBLIC KEY BLOCK-----
+        run: |
+          test -s "$RUNNER_TEMP/stock-range.sqlite"
+          umask 077
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          printf '%s\n' "$NARU_RECIPIENT" | gpg --batch --import
+          gpg --batch --trust-model always --recipient 'NARU market archive' \
+            --output "$RUNNER_TEMP/stock-range.sqlite.gpg" --encrypt "$RUNNER_TEMP/stock-range.sqlite"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: naru-stock-range-${{ matrix.batch }}-encrypted
+          path: ${{ runner.temp }}/stock-range.sqlite.gpg
+          if-no-files-found: error
+          retention-days: 30

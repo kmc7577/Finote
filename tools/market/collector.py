@@ -40,8 +40,9 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def fetch(kind, day, page, size, key):
-    params = dict(serviceKey=key, basDt=day, pageNo=page, numOfRows=size, resultType="xml")
+def fetch(kind, day, page, size, key, *, filters=None):
+    params = dict(serviceKey=key, pageNo=page, numOfRows=size, resultType="xml")
+    params.update({"basDt": day} if filters is None else filters)
     url = "https://apis.data.go.kr/1160100/" + SERVICES[kind] + "?" + urllib.parse.urlencode(params)
     client = urllib.request.build_opener(NoRedirect)
     for attempt in range(3):
