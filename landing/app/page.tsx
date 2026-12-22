@@ -64,7 +64,7 @@ function Hero() {
           </p>
           <a
             href={links.analyze}
-            className="mt-6 inline-flex min-h-13 items-center rounded-full bg-blue px-7 text-lg font-semibold text-white hover:bg-[#1d4cc9]"
+            className="mt-6 inline-flex min-h-13 items-center rounded-full bg-blue px-7 text-lg font-semibold text-white hover:bg-blue-deep"
           >
             내가 아는 회사로 해 보기
           </a>

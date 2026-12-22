@@ -15,13 +15,13 @@ export default function Mark({
   if (bare) {
     return (
       <svg viewBox="6.3 6.8 19.6 18.4" aria-hidden="true" className={className}>
-        <path d={BOAT} fill="#2459e7" stroke="#2459e7" strokeWidth=".5" strokeLinejoin="round" />
+        <path d={BOAT} fill="var(--color-blue)" stroke="var(--color-blue)" strokeWidth=".5" strokeLinejoin="round" />
       </svg>
     );
   }
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true" className={className}>
-      <rect width="32" height="32" rx="8" fill="#2459e7" />
+      <rect width="32" height="32" rx="8" fill="var(--color-blue)" />
       <path d={BOAT} fill="#fff" stroke="#fff" strokeWidth=".5" strokeLinejoin="round" />
     </svg>
   );

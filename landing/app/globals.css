@@ -2,7 +2,7 @@
 
 /*
   나루 디자인 기본값
-  - 파랑은 기존 Finote 앱의 값을 그대로 쓴다(앱과 이어지도록).
+  - 파랑은 넓은 면에서도 눈이 편하도록 채도를 낮췄다. 나머지 파랑은 같은 색의 채도와 밝기만 바꾼 값이다.
   - 오르면 빨강, 내리면 파랑: 국내 증권 화면의 관례이자 기존 앱과 같은 규칙.
 */
 @theme {
@@ -13,14 +13,14 @@
   --color-line-soft: #edf1f7;
   --color-paper: #ffffff;
   --color-wash: #f6f8fc;
-  --color-blue: #2459e7;
-  --color-blue-bright: #306aff;
-  --color-blue-tint: #eaf1ff;
-  --color-mist: #eef3ff;
+  --color-blue: #3b66c4;
+  --color-blue-deep: #2f539f;
+  --color-blue-tint: #edf2fb;
+  --color-mist: #f0f4fb;
   --color-up: #c8283a;
   --color-up-tint: #fff0f1;
-  --color-down: #2459e7;
-  --color-down-tint: #eaf1ff;
+  --color-down: #3b66c4;
+  --color-down-tint: #edf2fb;
 
   --font-sans: var(--font-plex), "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
   --font-thought: var(--font-batang), "Nanum Myeongjo", "AppleMyungjo", serif;

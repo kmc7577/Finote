@@ -70,8 +70,8 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
         본문으로 건너뛰기
       </a>
       <header className="sticky top-0 z-40 border-b border-line bg-paper">
-        <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-5 sm:px-8">
-          <a href={fromAnalyze.home} className="flex items-center gap-2 text-[1.35rem] font-bold tracking-[-0.04em] text-ink" aria-label="나루 소개로">
+        <div className="mx-auto flex min-h-16 max-w-5xl flex-wrap items-center gap-x-4 gap-y-1 px-5 sm:px-8">
+          <a href={fromAnalyze.home} className="flex shrink-0 items-center whitespace-nowrap gap-2 text-[1.35rem] font-bold tracking-[-0.04em] text-ink" aria-label="나루 소개로">
             <Mark bare className="h-[0.8em] w-[0.85em]" />
             나루
           </a>
@@ -96,7 +96,7 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
       </header>
 
       <main id="analyze-main" tabIndex={-1} className="scroll-mt-20 min-h-[70vh] overflow-x-clip pb-16">
-        <div className={"mx-auto max-w-5xl px-5 sm:px-8 " + (product ? "" : "pt-8 sm:pt-12")}>
+        <div className={"@container mx-auto max-w-5xl px-5 sm:px-8 " + (product ? "" : "pt-8 sm:pt-12")}>
           {error ? (
             <Card>
               <h1 className="text-xl font-bold text-ink">계산 자료를 불러오지 못했어요</h1>

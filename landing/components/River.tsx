@@ -5,7 +5,7 @@ import { BOAT } from "./Mark";
   - 가로는 질문 순서, 세로는 기준과의 차이다. 가운데 점선은 지금 수준이 그대로 이어질 때다.
   - at까지는 건너온 길(실선), 그 뒤는 지금까지 답한 대로 이어질 길(점선)이다.
 */
-type Shore = { label: string; value: string; note?: string };
+type Shore = { label: string; value: string; note?: string; source?: string };
 
 export default function River({
   levels,
@@ -35,10 +35,10 @@ export default function River({
 
   return (
     <div className="bg-blue text-white">
-      <div className={`mx-auto grid ${hero ? "max-w-6xl" : "max-w-5xl"} grid-cols-2 gap-x-6 px-5 py-6 sm:px-8 md:grid-cols-[minmax(9rem,auto)_1fr_minmax(9rem,auto)] md:items-center md:gap-x-10 md:py-8`}>
+      <div className={`mx-auto grid ${hero ? "max-w-6xl" : "max-w-5xl"} grid-cols-[repeat(auto-fit,minmax(min(100%,7.5rem),1fr))] gap-x-6 gap-y-3 px-5 py-4 sm:px-8 md:grid-cols-[minmax(9rem,auto)_1fr_minmax(9rem,auto)] md:items-center md:gap-x-10 md:py-8`}>
         <ShoreText {...left} />
-        <div role="img" aria-label={summary} className="order-last col-span-2 mt-4 px-4 md:order-none md:col-span-1 md:mt-0">
-          <div className={`relative h-28 ${hero ? "md:h-44" : "md:h-36"}`}>
+        <div role="img" aria-label={summary} className="order-last col-span-full mt-1 px-4 md:order-none md:col-span-1 md:mt-0">
+          <div className={`relative h-20 ${hero ? "md:h-44" : "md:h-36"}`}>
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
               <line x1="0" x2="100" y1="50" y2="50" stroke="#fff" strokeOpacity=".45" strokeDasharray="2 6" vectorEffect="non-scaling-stroke" />
               {at < n && (
@@ -62,7 +62,7 @@ export default function River({
               className="absolute w-12 -translate-x-1/2 -translate-y-[88%] transition-[left,top] duration-700 ease-out md:w-14"
               style={{ left: `${x(at)}%`, top: `${y(levels[at] ?? 0)}%` }}
             >
-              <path d={BOAT} fill="#fff" stroke="#2459e7" strokeWidth=".7" strokeLinejoin="round" paintOrder="stroke" />
+              <path d={BOAT} fill="#fff" stroke="var(--color-blue)" strokeWidth=".7" strokeLinejoin="round" paintOrder="stroke" />
             </svg>
           </div>
           {stops && (
@@ -86,12 +86,13 @@ export default function River({
   );
 }
 
-function ShoreText({ label, value, note, end }: Shore & { end?: boolean }) {
+function ShoreText({ label, value, note, source, end }: Shore & { end?: boolean }) {
   return (
     <div className={end ? "text-right md:text-left" : ""}>
       <p className="text-sm text-white/90">{label}</p>
       <p className="mt-0.5 text-xl font-bold tracking-[-0.03em] md:text-2xl">{value}</p>
       {note && <p className="mt-0.5 text-sm font-semibold">{note}</p>}
+      {source && <p className="mt-1 text-[0.8125rem] text-white/90">{source}</p>}
     </div>
   );
 }

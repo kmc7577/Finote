@@ -84,7 +84,7 @@ type BtnProps = {
 export function Btn({ children, onClick, variant = "secondary", disabled, type = "button", className = "", pressed }: BtnProps) {
   const look = {
     primary:
-      "bg-blue text-white hover:bg-[#1d4cc9] disabled:bg-[#dfe5ef] disabled:text-muted",
+      "bg-blue text-white hover:bg-blue-deep disabled:bg-[#dfe5ef] disabled:text-muted",
     secondary: "border border-blue/30 bg-paper text-blue hover:border-blue/60 hover:bg-blue-tint",
     ghost: "text-ink-soft hover:bg-wash",
     dark: "bg-ink text-white hover:bg-ink-soft",
