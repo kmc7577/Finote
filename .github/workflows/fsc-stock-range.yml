@@ -14,14 +14,46 @@ jobs:
       max-parallel: 5
       matrix:
         include:
-          - batch: retry-01-20240101-072020
+          - batch: retry-01-20250701-069510
+            start: '20250701'
+            stop: '20251101'
+            codes: '069510'
+          - batch: retry-02-20251101-069510
+            start: '20251101'
+            stop: '20260401'
+            codes: '069510'
+          - batch: retry-03-20240101-072020
             start: '20240101'
+            stop: '20240501'
+            codes: '072020'
+          - batch: retry-04-20240501-072020
+            start: '20240501'
             stop: '20241001'
             codes: '072020'
-          - batch: retry-01-20241001-072020
+          - batch: retry-05-20211222-424760
+            start: '20211222'
+            stop: '20220701'
+            codes: '424760'
+          - batch: retry-06-20220701-424760
+            start: '20220701'
+            stop: '20230101'
+            codes: '424760'
+          - batch: retry-07-20240101-424760
+            start: '20240101'
+            stop: '20240501'
+            codes: '424760'
+          - batch: retry-08-20240501-424760
+            start: '20240501'
+            stop: '20241001'
+            codes: '424760'
+          - batch: retry-09-20241001-424760
             start: '20241001'
+            stop: '20250301'
+            codes: '424760'
+          - batch: retry-10-20250301-424760
+            start: '20250301'
             stop: '20250701'
-            codes: '072020'
+            codes: '424760'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
