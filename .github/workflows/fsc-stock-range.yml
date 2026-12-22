@@ -14,22 +14,26 @@ jobs:
       max-parallel: 5
       matrix:
         include:
-          - batch: pilot-retry-013870-early
-            start: '20211222'
-            stop: '20240601'
-            codes: '013870'
-          - batch: pilot-retry-013870-late
+          - batch: pilot-rescue-013870-20240601
             start: '20240601'
+            stop: '20241201'
+            codes: '013870'
+          - batch: pilot-rescue-013870-20241201
+            start: '20241201'
+            stop: '20250601'
+            codes: '013870'
+          - batch: pilot-rescue-013870-20250601
+            start: '20250601'
+            stop: '20251201'
+            codes: '013870'
+          - batch: pilot-rescue-013870-20251201
+            start: '20251201'
+            stop: '20260601'
+            codes: '013870'
+          - batch: pilot-rescue-013870-20260601
+            start: '20260601'
             stop: '20261201'
             codes: '013870'
-          - batch: pilot-retry-033320-early
-            start: '20211222'
-            stop: '20240601'
-            codes: '033320'
-          - batch: pilot-retry-033320-late
-            start: '20240601'
-            stop: '20261201'
-            codes: '033320'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
