@@ -56,7 +56,7 @@ web
 ## Evidence on Hand
 
 - 회사별 질문과 기준 실적: `landing/q31/`. 출처는 금융감독원 OpenDART 정기보고서이며 접수번호를 함께 보관한다.
-- 업종 배수: KOSIS 한국거래소 업종 통계를 바탕으로 계산한 값. 알려진 한계는 [docs/known-issues.md](docs/known-issues.md)에 있다.
+- 기존 계산 코드에 남은 KOSIS 업종 배수는 신규 평가에서 제외한다. [기존 업종 계산의 한계](docs/known-issues.md)를 참고한다. 이전에 저장한 결과는 자동으로 다시 계산하지 않는다.
 - 로고와 앱 아이콘: `landing/components/Mark.tsx`, `landing/app/icon.svg`.
 - 소개 페이지의 계산 예시는 가상의 과자 회사다. 실제 회사의 숫자처럼 보이게 하지 않는다.
 - **없는 것:** 실제 이용자 수, 후기, 평점, 언론 보도, 사용자 이해도 조사 결과. 지어내지 않는다.
