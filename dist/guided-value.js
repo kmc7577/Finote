@@ -161,14 +161,24 @@ function openBookValue(c,selector='.method-pick[data-value="PBR"]'){
 function openGuidedValue(c){return openValuationLab(c,'per');}
 // Same adapter for the picker, the calculation screen and the catalogue audit.
 function methodInputs(c,id,p){
- const initial=FinoteProjection.seeds(id,p?.model,p?.base);
- if(['per','per-normal','peg'].includes(id)){
+ const peer=p?.peerSet;
+ if(peer&&p.peerCode!==c.code)throw Error('비교 대상 기업 불일치');
+ const refPeer=peer?.[id];
+ const years=id==='per-normal'?refPeer?.years:null;
+ const base=years?{...p.base,margins:p.base.margins?.slice(-years)}:p?.base;
+ const initial=FinoteProjection.seeds(id,p?.model,base);
+ if(peer&&['per','per-normal','peg','pbr'].includes(id)){
+  initial.benchmark=refPeer??null;
+  if(id==='pbr')initial.values={bps:p?.model.book?.bps};
+  if(refPeer)initial.values.multiple=refPeer.value;
+  else delete initial.values.multiple;
+ }else if(['per','per-normal','peg'].includes(id)){
   const ref=industryMultipleFor(c,'PER');
   initial.benchmark=FinoteBookValue.sectorBenchmark(ref,'PER',prdText(ref?.period));
   if(initial.benchmark)initial.values.multiple=initial.benchmark.value;
   else if(id==='per')delete initial.values.multiple;
  }
- if(id==='pbr'){
+ if(!peer&&id==='pbr'){
   const ref=industryMultipleFor(c,'PBR');
   initial.benchmark=FinoteBookValue.sectorBenchmark(ref,'PBR');
   initial.values={bps:p?.model.book?.bps,multiple:initial.benchmark?.value??null};

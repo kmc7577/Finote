@@ -74,7 +74,9 @@ const source = path.resolve(here, "../q30");
 const workerDir = path.join(out, "q30");
 fs.cpSync(path.join(source, "runtime"), workerDir, { recursive: true });
 fs.copyFileSync(path.join(source, "bootstrap.js"), path.join(workerDir, "bootstrap.js"));
+fs.copyFileSync(path.join(dist, "naru-peers.js"), path.join(out, "naru-peers.js"));
 const scripts = JSON.parse(fs.readFileSync(path.join(source, "scripts.json"), "utf8"));
+scripts.push("naru-peers.js");
 for (const file of scripts) fs.accessSync(path.join(out, file));
 // 제품별 분석은 고른 회사의 자료만 받는다.
 // - projection-core.js: 계산 코드와 모든 회사가 함께 쓰는 통계. 원래 순서 그대로 한 파일로 묶는다.
@@ -135,6 +137,12 @@ function writeCompany(code) {
 // Only publish reviewed inputs. Unlisted files never enter the web export.
 const inputs = path.resolve(here, "../q31");
 const catalog = JSON.parse(fs.readFileSync(path.join(inputs, "catalog.json"), "utf8"));
+// Only reviewed, derived multiples. No credentials, raw market series or financial downloads.
+const profileFile = process.env.NARU_PEERS_FILE;
+const profiles = profileFile ? JSON.parse(fs.readFileSync(profileFile, "utf8")) : null;
+if (profiles && Object.keys(profiles).length !== Object.keys(catalog).length)
+  throw Error("비교기업 자료 수가 분석 목록과 다릅니다.");
+if (!profiles) console.warn("NARU_PEERS_FILE 미지정 · 비교 배수 없이 실적만 제공하는 기업이 있습니다.");
 const products = path.join(out, "products");
 fs.mkdirSync(products);
 for (const [code, entry] of Object.entries(catalog)) {
@@ -145,7 +153,17 @@ for (const [code, entry] of Object.entries(catalog)) {
   if (digest !== entry.digest || data.code !== code || data.name !== entry.name ||
       data.questions.length !== entry.questions || !data.questions.every(q => q.active))
     throw Error("검토한 입력과 다른 자료 " + code);
-  fs.writeFileSync(path.join(products, code + "-" + digest + ".json"), bytes);
+  if (profiles) {
+    const p = profiles[code];
+    if (!p || !["Q3.23","Q3.24"].includes(p.version) || p.code !== code || p.receipt !== data.receipt ||
+        p.name !== data.name || p.recommended !== data.recommended ||
+        p.peers.length !== p.names.length || !p.question || !p.why ||
+        Object.values(p.methods).some(m => m.weight !== 0.4 || m.common !== m.dates.length || !(m.own > 0)))
+      throw Error("비교기업 입력 불일치 " + code);
+    data.peerProfile = {...p, digest:createHash("sha256").update(JSON.stringify(p)).digest("hex").slice(0,16)};
+    data.recommendationReason = p.recommendationReason;
+  }
+  fs.writeFileSync(path.join(products, code + "-" + digest + ".json"), JSON.stringify(data));
   writeCompany(code);
 }
 

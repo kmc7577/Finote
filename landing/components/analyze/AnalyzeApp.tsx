@@ -100,7 +100,7 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
             나루
           </a>
           {c && (
-            <p className="min-w-0 truncate border-l border-line pl-4 font-semibold text-ink">
+            <p className="min-w-0 break-all border-l border-line pl-4 font-semibold text-ink">
               {c.name} <span className="ml-1 hidden text-sm font-normal text-muted sm:inline">{c.code}</span>
             </p>
           )}
