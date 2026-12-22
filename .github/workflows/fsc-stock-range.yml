@@ -14,36 +14,32 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - batch: retry-tail-078340-20260201
-            start: '20260201'
-            stop: '20260427'
-            codes: '078340'
-          - batch: retry-tail-078340-20260427
-            start: '20260427'
-            stop: '20260721'
-            codes: '078340'
-          - batch: retry-tail-078340-20260721
+          - batch: retry-tight-078340-20260721
             start: '20260721'
+            stop: '20260831'
+            codes: '078340'
+          - batch: retry-tight-078340-20260831
+            start: '20260831'
             stop: '20261014'
             codes: '078340'
-          - batch: retry-tail-078340-20261014
-            start: '20261014'
-            stop: '20261201'
-            codes: '078340'
-          - batch: retry-tail-457600-20240601
+          - batch: retry-tight-457600-20240601
             start: '20240601'
-            stop: '20240822'
+            stop: '20240730'
             codes: '457600'
-          - batch: retry-tail-457600-20240822
-            start: '20240822'
-            stop: '20241118'
+          - batch: retry-tight-457600-20240730
+            start: '20240730'
+            stop: '20240930'
             codes: '457600'
-          - batch: retry-tail-457600-20241118
-            start: '20241118'
-            stop: '20250213'
+          - batch: retry-tight-457600-20240930
+            start: '20240930'
+            stop: '20241128'
             codes: '457600'
-          - batch: retry-tail-457600-20250213
-            start: '20250213'
+          - batch: retry-tight-457600-20241128
+            start: '20241128'
+            stop: '20250203'
+            codes: '457600'
+          - batch: retry-tight-457600-20250203
+            start: '20250203'
             stop: '20250401'
             codes: '457600'
     steps:
