@@ -1,0 +1,33 @@
+name: FSC July 2026 session check
+on:
+  push:
+    branches: [codex/fsc-listing-range]
+    paths: [.github/workflows/fsc-july-session.yml]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check response counts around July 17
+        env:
+          FSC_STOCK_SERVICE_KEY: ${{ secrets.FSC_STOCK_SERVICE_KEY }}
+          FSC_LISTING_SERVICE_KEY: ${{ secrets.FSC_LISTING_SERVICE_KEY }}
+        run: |
+          python3 -B - <<'PY'
+          import concurrent.futures, os, sys, xml.etree.ElementTree as ET
+          sys.path.insert(0,'tools/market')
+          from collector import fetch
+          def run(kind,day):
+              root=ET.fromstring(fetch(kind,day,1,1,os.environ[f'FSC_{kind.upper()}_SERVICE_KEY']))
+              result=root.findtext('header/resultCode')
+              assert result in ('00','0','0000'), 'API status'
+              print(kind,day,int(root.findtext('body/totalCount')),flush=True)
+          with concurrent.futures.ThreadPoolExecutor(3) as pool:
+              tasks=[pool.submit(run,k,d) for k in ('stock','listing') for d in ('20260716','20260717','20260720')]
+              for task in tasks: task.result()
+          PY
