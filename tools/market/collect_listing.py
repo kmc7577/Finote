@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 FIELDS = 'basDt srtnCd isinCd mrktCtg itmsNm crno corpNm'.split()
 URL = 'https://apis.data.go.kr/1160100/GetKrxListedInfoService_V3/getItemInfo_V3'
 PILOT = ('005930','271560')
+PILOT_ISIN = {'005930':'KR7005930003','271560':'KR7271560005'}
 
 class NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self,*args):
@@ -21,13 +22,17 @@ class NoRedirect(request.HTTPRedirectHandler):
 def digest(rows):
     return hashlib.sha256(json.dumps(sorted(rows,key=lambda r:r['basDt']),sort_keys=True,ensure_ascii=False).encode()).hexdigest()
 
-def read(code,start,end):
+def read(code,start,end,isin_filter=False):
     rows = {}
     total = None
-    size = 2000
+    size = 100 if isin_filter else 2000
     for page in range(1,10):
         args = dict(serviceKey=os.environ['FSC_LISTING_SERVICE_KEY'],srtnCd=code,
                     beginBasDt=start,endBasDt=end,numOfRows=size,pageNo=page,resultType='xml')
+        if isin_filter:
+            del args['srtnCd']
+            args['isinCd']=PILOT_ISIN[code]
+        failure='timeout'
         for delay in (0.2,2,4):
             time.sleep(delay)
             try:
@@ -35,12 +40,13 @@ def read(code,start,end):
                     raw = response.read(16_000_001)
                 break
             except error.HTTPError as exc:
+                failure='HTTP '+str(exc.code)
                 if 400 <= exc.code < 500 and exc.code != 429:
                     raise ValueError('HTTP denial') from None
             except OSError:
                 pass
         else:
-            raise ValueError('network retries exhausted')
+            raise ValueError('network retries exhausted: '+failure)
         if len(raw)>16_000_000 or b'<!DOCTYPE' in raw:
             raise ValueError('response bounds')
         root=ET.fromstring(raw)
@@ -78,10 +84,16 @@ def main():
     codes=a.codes.split(',')
     expected=json.loads(a.pilot)
     for code in PILOT:
-        rows=read(code,'20260901','20261201')
+        try:
+            rows=read(code,'20260901','20261201')
+        except (ValueError,ET.ParseError) as exc:
+            print('Retry pilot using ISIN',code,str(exc) if isinstance(exc,ValueError) else 'XML',flush=True)
+            rows=read(code,'20260901','20261201',isin_filter=True)
         print('Pilot',code,len(rows),'match',digest(rows)==expected[code],flush=True)
         if len(rows)!=61 or digest(rows)!=expected[code]:
             raise SystemExit('listing range mismatch')
+    if os.environ.get('NARU_LISTING_PILOT_ONLY')=='1':
+        return
     os.umask(0o077)
     def collect(code):
         try:
