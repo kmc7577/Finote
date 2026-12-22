@@ -25,10 +25,10 @@ export function AnswerScale({
               type="button"
               aria-pressed={on}
               onClick={() => onPick(i)}
-              className={`flex items-center justify-center gap-1.5 text-balance border-line px-2 text-center text-[0.95rem] font-semibold transition-colors focus-visible:-outline-offset-4 ${
+              className={`flex items-center justify-center gap-1.5 text-balance border-line text-center font-semibold transition-colors focus-visible:-outline-offset-4 ${
                 compact
                   ? "min-h-16 border-l px-1 text-sm first:border-l-0 sm:text-[0.95rem]"
-                  : "min-h-11 border-t first:border-t-0 md:min-h-16 md:border-l md:border-t-0 md:first:border-l-0"
+                  : "min-h-11 border-t px-2 text-[0.95rem] first:border-t-0 md:min-h-16 md:border-l md:border-t-0 md:first:border-l-0"
               } ${on ? "bg-blue text-white focus-visible:outline-white" : "bg-paper text-ink hover:bg-blue-tint active:bg-blue-tint"}`}
             >
               <span className={notes ? "flex-1 md:flex-none" : ""}>{c}{notes && <span className={`ml-2 whitespace-nowrap font-normal md:ml-0 md:mt-0.5 md:block ${on ? "text-white" : "text-muted"}`}>{notes[i]}</span>}</span>

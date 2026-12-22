@@ -26,7 +26,7 @@ export default function Home() {
 }
 
 const wrap = "mx-auto max-w-6xl px-5 sm:px-8";
-const h2 = "font-thought text-[1.75rem] leading-snug tracking-[-0.04em] text-ink sm:text-[2.25rem]";
+const h2 = "font-bold text-[1.375rem] leading-snug tracking-[-0.03em] text-ink sm:text-[2rem]";
 
 function Header() {
   return (
@@ -51,11 +51,9 @@ function Hero() {
       <div className={`${wrap} grid gap-6 pb-9 pt-6 sm:pt-8 lg:grid-cols-[1.5fr_1fr] lg:items-end lg:gap-12 lg:pb-10`}>
         <h1
           id="hero-title"
-          className="font-thought text-[clamp(2.6rem,9.5vw,5.75rem)] leading-[1.12] tracking-[-0.06em] text-ink"
+          className="font-bold text-[2rem] leading-[1.2] tracking-[-0.04em] sm:text-[3rem] lg:text-[3.75rem] text-ink"
         >
-          “잘될 것
-          <br />
-          같은데?”
+          “잘될 것 같은데?”
         </h1>
         <div className="lg:pb-3">
           <p className="max-w-md text-lg leading-relaxed text-ink-soft">
@@ -96,7 +94,7 @@ function RealQuestions() {
           {PICKS.map((code) => (
             <li key={code} className="border-b border-line first:border-t">
               <a href={links.company("d" + code)} className="group block py-5">
-                <span className="block font-thought text-xl leading-snug tracking-[-0.03em] text-ink group-hover:text-blue sm:text-2xl">
+                <span className="block font-bold text-[1.0625rem] leading-snug tracking-[-0.02em] text-ink group-hover:text-blue sm:text-xl">
                   {questions[code].question}
                 </span>
                 <span className="mt-1.5 block text-[0.95rem] text-muted">{companyName(code)}</span>
@@ -181,7 +179,7 @@ function Closing() {
   return (
     <footer className="bg-blue-tint text-ink">
       <div className={`${wrap} py-14 sm:py-20`}>
-        <p className="font-thought text-[1.75rem] leading-snug tracking-[-0.04em] sm:text-[2.5rem]">
+        <p className="font-bold text-[1.375rem] leading-snug tracking-[-0.03em] sm:text-[2.125rem]">
           요즘 잘될 것 같은 회사, 있나요?
         </p>
         <a

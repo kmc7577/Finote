@@ -64,7 +64,7 @@ export function Title({ children, focusKey, dense }: { children: ReactNode; focu
       ref={ref}
       tabIndex={-1}
       id="q-title"
-      className={cx("font-thought text-[1.65rem] leading-snug tracking-[-0.04em] text-ink outline-none sm:text-[2.25rem]", dense && "short:text-[1.35rem]")}
+      className={cx("font-bold text-[1.375rem] leading-snug tracking-[-0.03em] text-ink outline-none sm:text-[1.875rem]", dense && "short:text-[1.25rem]")}
     >
       {children}
     </h1>

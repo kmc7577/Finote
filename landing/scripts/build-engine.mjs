@@ -67,7 +67,6 @@ const face = (name) => ({
 fs.writeFileSync(path.join(out, "report-fonts.json"), JSON.stringify({
   license: fs.readFileSync(path.join(assets, "FONT-LICENSE.txt"), "utf8"),
   body: face("finote-notes"),
-  heading: face("finote-headline"),
 }));
 
 // Keep the pinned valuation scripts out of the legacy window and script manifest.

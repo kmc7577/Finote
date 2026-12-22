@@ -66,7 +66,7 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   function heading(s: string) {
     if (y > 90) y += 10;
     need(120);
-    p.text(L, y, s, 15, INK, { serif: true, bold: true });
+    p.text(L, y, s, 15, INK, { bold: true });
     y += 20;
   }
   function para(s: string, o: { size?: number; color?: Color; x?: number; w?: number; after?: number; bullet?: boolean; url?: string } = {}) {
@@ -141,11 +141,11 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   // ── 1쪽: 요약 ──
   p.addPage();
   const sideW = 142, mx = L + sideW + 20, mw = R - mx;
-  const nameLines = p.wrap(input.name, 20, sideW - 24, true);
+  const nameLines = p.wrap(input.name, 20, sideW - 24);
   const panelH = 214 + nameLines.length * 25;
   p.rect(L, 30, sideW, panelH, BLUE);
   let sy = 62;
-  for (const s of nameLines) { p.text(L + 12, sy, s, 20, WHITE, { serif: true, bold: true }); sy += 25; }
+  for (const s of nameLines) { p.text(L + 12, sy, s, 20, WHITE, { bold: true }); sy += 25; }
   p.text(L + 12, sy - 4, input.code, 11, WHITE); sy += 26;
   const stat = (k: string, v: string, size = 11) => { p.text(L + 12, sy, k, 8.2, WHITE); p.text(L + 12, sy + 6 + size, v, size, WHITE, { bold: true }); sy += size + 26; };
   stat("내 답대로 본 한 주의 가치", won(value), 17);
@@ -176,7 +176,7 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   p.text(mx + 8, 43, "나루 간단분석 상세 리포트", 9, WHITE);
   y = 80;
   const up = Math.abs(gap) < 0.005 ? "그대로예요" : gap > 0 ? "높아져요" : "낮아져요";
-  for (const s of p.wrap(`내 생각대로면 한 주의 가치가 ${up}`, 19, mw, true)) { p.text(mx, y, s, 19, INK, { serif: true, bold: true }); y += 26; }
+  for (const s of p.wrap(`내 생각대로면 한 주의 가치가 ${up}`, 19, mw)) { p.text(mx, y, s, 19, INK, { bold: true }); y += 26; }
   y += 2;
   const sized = effects.map((e, i) => ({ e, q: qs[i], a: Math.abs(e.value ?? 0) })).sort((a, b) => b.a - a.a);
   const topOne = sized[0]?.a > 0 && (!sized[1] || sized[1].a < sized[0].a * 0.99) ? sized[0] : null;

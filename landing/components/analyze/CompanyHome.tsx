@@ -76,7 +76,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
 
   return (
     <>
-      <h1 className="font-thought text-[2rem] leading-snug tracking-[-0.05em] text-ink sm:text-[3rem]">
+      <h1 className="font-bold text-[1.5rem] leading-snug tracking-[-0.03em] text-ink sm:text-[2.25rem]">
         어느 회사가 잘될 것 같아요?
       </h1>
       <label htmlFor="company-search" className="mt-3 block text-lg leading-relaxed text-ink-soft">
@@ -151,7 +151,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
               {picks.map(c => (
                 <li key={c.id} className="border-b border-line">
                   <a href={"#" + c.id} className="group flex h-full scroll-mt-20 flex-col py-5">
-                    <span className="font-thought text-xl leading-snug tracking-[-0.03em] text-ink group-hover:text-blue">{firsts[c.code].question}</span>
+                    <span className="font-bold text-[1.0625rem] leading-snug tracking-[-0.02em] text-ink group-hover:text-blue">{firsts[c.code].question}</span>
                     <span className="mt-1.5 text-[0.95rem] text-muted">{c.name}</span>
                   </a>
                 </li>

@@ -1,19 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Gowun_Batang, IBM_Plex_Sans_KR } from "next/font/google";
+import { IBM_Plex_Sans_KR } from "next/font/google";
 import "./globals.css";
 
+// 제목, 질문, 숫자를 모두 이 고딕체 하나로 쓰고 굵기와 크기로만 구분한다.
 // 빌드할 때 글꼴 파일을 받아 함께 내보낸다. 방문자 브라우저는 구글 서버에 따로 접속하지 않는다.
 const plex = IBM_Plex_Sans_KR({
   weight: ["400", "500", "600", "700"],
   variable: "--font-plex",
-  display: "swap",
-  preload: false,
-});
-
-// 생각과 질문은 부드러운 바탕체, 계산한 숫자와 안내는 고딕으로 나눠 쓴다.
-const batang = Gowun_Batang({
-  weight: ["700"],
-  variable: "--font-batang",
   display: "swap",
   preload: false,
 });
@@ -31,7 +24,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" suppressHydrationWarning className={`${plex.variable} ${batang.variable} antialiased`}>
+    <html lang="ko" suppressHydrationWarning className={`${plex.variable} antialiased`}>
       <body className="min-h-dvh font-sans">{children}</body>
     </html>
   );

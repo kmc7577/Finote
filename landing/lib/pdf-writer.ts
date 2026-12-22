@@ -1,7 +1,7 @@
 // 글자를 고르고 복사할 수 있는 A4 PDF를 브라우저 안에서 만든다.
 // 파일 구조와 글꼴 넣는 방식은 기존 앱의 dist/finote-report-pdf.js를 따른다.
 export type Face = { font: Uint8Array; metrics: Uint8Array; length: number };
-export type Fonts = { body: Face; heading: Face };
+export type Fonts = { body: Face };
 export type Color = readonly [number, number, number];
 export const rgb = (hex: string): Color =>
   [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as unknown as Color;
@@ -27,48 +27,45 @@ export const PAGE_W = 595.28, PAGE_H = 841.89;
 type Page = { ops: string[]; links: { rect: number[]; url: string }[] };
 
 export function createPdf(fonts: Fonts) {
-  const body = glyphs(fonts.body.metrics), head = glyphs(fonts.heading.metrics);
-  const usedBody: Glyphs = new Map(), usedHead: Glyphs = new Map();
+  const body = glyphs(fonts.body.metrics);
+  const used: Glyphs = new Map();
   const missing = new Set<string>();
   const pages: Page[] = [];
   let cur: Page = { ops: [], links: [] };
 
   const chars = (s: string) => [...s.normalize("NFC")];
-  const canHead = (s: string) => chars(s).every((c) => head.has(c.codePointAt(0)!));
   const glyph = (m: Glyphs, c: string) => m.get(c.codePointAt(0)!) ?? m.get(63)!;
-  function width(s: string, size: number, serif = false) {
-    const m = serif && canHead(s) ? head : body;
-    return chars(s).reduce((n, c) => n + (glyph(m, c)[1] * size) / 1000, 0);
+  function width(s: string, size: number) {
+    return chars(s).reduce((n, c) => n + (glyph(body, c)[1] * size) / 1000, 0);
   }
-  function wrap(s: string, size: number, max: number, serif = false) {
+  function wrap(s: string, size: number, max: number) {
     const out: string[] = [];
     for (const row of s.split("\n")) {
       let line = "";
       for (const word of row.trim().split(/\s+/)) {
         const next = line ? line + " " + word : word;
-        if (width(next, size, serif) <= max) { line = next; continue; }
+        if (width(next, size) <= max) { line = next; continue; }
         if (line) out.push(line);
         line = "";
         for (const c of word) {
-          if (line && width(line + c, size, serif) > max) { out.push(line); line = c; } else line += c;
+          if (line && width(line + c, size) > max) { out.push(line); line = c; } else line += c;
         }
       }
       out.push(line);
     }
     return out;
   }
-  function text(x: number, y: number, s: string, size: number, color: Color, o: { bold?: boolean; serif?: boolean; right?: boolean } = {}) {
+  function text(x: number, y: number, s: string, size: number, color: Color, o: { bold?: boolean; right?: boolean } = {}) {
     if (!s) return;
-    const serif = !!o.serif && canHead(s), m = serif ? head : body, used = serif ? usedHead : usedBody;
-    if (o.right) x -= width(s, size, o.serif);
+    if (o.right) x -= width(s, size);
     const code = chars(s).map((c) => {
-      const k = m.has(c.codePointAt(0)!) ? c.codePointAt(0)! : 63;
+      const k = body.has(c.codePointAt(0)!) ? c.codePointAt(0)! : 63;
       if (k === 63 && c !== "?") missing.add(c);
-      used.set(k, m.get(k)!);
+      used.set(k, body.get(k)!);
       return hex(k);
     }).join("");
-    const c = color.map(num).join(" "), bold = o.bold && !serif;
-    cur.ops.push(`q ${c} rg ${c} RG ${bold ? num(size * 0.028) + " w " : ""}BT /${serif ? "F2" : "F1"} ${size} Tf ${bold ? 2 : 0} Tr 1 0 0 1 ${num(x)} ${num(PAGE_H - y)} Tm <${code}> Tj ET Q`);
+    const c = color.map(num).join(" "), bold = o.bold;
+    cur.ops.push(`q ${c} rg ${c} RG ${bold ? num(size * 0.028) + " w " : ""}BT /F1 ${size} Tf ${bold ? 2 : 0} Tr 1 0 0 1 ${num(x)} ${num(PAGE_H - y)} Tm <${code}> Tj ET Q`);
   }
   const rect = (x: number, y: number, w: number, h: number, c: Color) =>
     cur.ops.push(`q ${c.map(num).join(" ")} rg ${num(x)} ${num(PAGE_H - y - h)} ${num(w)} ${num(h)} re f Q`);
@@ -87,8 +84,8 @@ export function createPdf(fonts: Fonts) {
     const add = (s: string | Uint8Array) => set(reserve(), s);
     const stream = (b: Uint8Array, attrs = "") => add(join([enc(`<< /Length ${b.length} ${attrs} >>\nstream\n`), b, enc("\nendstream")]));
     const root = reserve(), tree = reserve();
-    const addFont = (name: string, face: Face, used: Glyphs, serif: boolean) => {
-      if (!used.size) used.set(63, glyph(serif ? head : body, "?"));
+    const addFont = (name: string, face: Face, used: Glyphs) => {
+      if (!used.size) used.set(63, glyph(body, "?"));
       const file = stream(face.font, `/Filter /FlateDecode /Length1 ${face.length}`);
       const list = [...used].sort((a, b) => a[0] - b[0]);
       const map = new Uint8Array((list.at(-1)![0] + 1) * 2), view = new DataView(map.buffer);
@@ -100,15 +97,15 @@ export function createPdf(fonts: Fonts) {
       }
       cmap += "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend";
       const gid = stream(map), uni = stream(enc(cmap));
-      const desc = add(`<< /Type /FontDescriptor /FontName /${name} /Flags ${serif ? 6 : 4} /FontBBox [-1100 -1100 3100 2920] /ItalicAngle 0 /Ascent 1160 /Descent -288 /CapHeight 720 /StemV ${serif ? 119 : 80} /FontFile2 ${file} 0 R >>`);
+      const desc = add(`<< /Type /FontDescriptor /FontName /${name} /Flags 4 /FontBBox [-1100 -1100 3100 2920] /ItalicAngle 0 /Ascent 1160 /Descent -288 /CapHeight 720 /StemV 80 /FontFile2 ${file} 0 R >>`);
       const cid = add(`<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${desc} 0 R /DW 1000 /W [${list.map(([u, [, w]]) => `${u} [${w}]`).join(" ")}] /CIDToGIDMap ${gid} 0 R >>`);
       return add(`<< /Type /Font /Subtype /Type0 /BaseFont /${name} /Encoding /Identity-H /DescendantFonts [${cid} 0 R] /ToUnicode ${uni} 0 R >>`);
     };
-    const f1 = addFont("NaruNotes", fonts.body, usedBody, false), f2 = addFont("NaruHeadline", fonts.heading, usedHead, true);
+    const f1 = addFont("NaruNotes", fonts.body, used);
     const kids = pages.map((p) => {
       const content = stream(enc(p.ops.join("\n")));
       const annots = p.links.map((l) => add(`<< /Type /Annot /Subtype /Link /Rect [${l.rect.map(num).join(" ")}] /Border [0 0 0] /A << /S /URI /URI (${l.url.replace(/[\\()]/g, (c) => "\\" + c)}) >> >>`));
-      return add(`<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${content} 0 R ${annots.length ? `/Annots [${annots.map((a) => a + " 0 R").join(" ")}]` : ""} >>`);
+      return add(`<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 ${f1} 0 R >> >> /Contents ${content} 0 R ${annots.length ? `/Annots [${annots.map((a) => a + " 0 R").join(" ")}]` : ""} >>`);
     });
     set(root, `<< /Type /Catalog /Pages ${tree} 0 R /Lang (ko-KR) /ViewerPreferences << /DisplayDocTitle true >> >>`);
     set(tree, `<< /Type /Pages /Kids [${kids.map((k) => k + " 0 R").join(" ")}] /Count ${kids.length} >>`);

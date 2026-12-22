@@ -13,7 +13,7 @@ function loadFonts() {
     .then((r) => { if (!r.ok) throw Error(); return r.json(); })
     .then((d) => {
       const face = (f: { font: string; metrics: string; length: number }) => ({ font: bytes(f.font), metrics: bytes(f.metrics), length: f.length });
-      return { body: face(d.body), heading: face(d.heading) };
+      return { body: face(d.body) };
     })
     .catch((e) => { fonts = null; throw e; }));
 }

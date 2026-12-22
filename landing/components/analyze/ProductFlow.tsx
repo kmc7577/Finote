@@ -258,7 +258,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
   const alone = widest>0 && sizes.every((v,i)=>i===top||Math.abs(v)<widest*0.99);
   const now = byValue?r.valuation.value:r.opWon, from = byValue?base.valuation.value:base.opWon;
   const impacts = <section className="mt-10">
-    <h2 className="font-thought text-2xl tracking-[-0.03em] text-ink">내 답이 만든 차이</h2>
+    <h2 className="font-bold text-xl tracking-[-0.02em] text-ink sm:text-2xl">내 답이 만든 차이</h2>
     <p className="mt-2 max-w-3xl leading-relaxed text-ink-soft">
       {alone && <>{byValue?"한 주의 가치를":"영업이익을"} 가장 크게 움직인 답은 <b className="text-ink">{qs[top].product}의 {qs[top].driver}</b>{copula(qs[top].driver)}. </>}
       그 답만 ‘비슷할 것 같아요’로 되돌렸을 때와 비교한 값이에요. 폭을 바꾸면 바로 다시 계산해요.
@@ -334,7 +334,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
   </details>;
 
   const feedback = <section className="mt-10" aria-labelledby="hard-title">
-    <h2 id="hard-title" className="font-thought text-2xl tracking-[-0.03em] text-ink">이번 분석에서 가장 답하기 어려웠던 질문은 무엇인가요?</h2>
+    <h2 id="hard-title" className="font-bold text-xl tracking-[-0.02em] text-ink sm:text-2xl">이번 분석에서 가장 답하기 어려웠던 질문은 무엇인가요?</h2>
     <p className="mt-2 text-[0.95rem] text-muted">고르지 않아도 돼요. 계산에는 쓰지 않고, 아직 나루로 보내거나 저장하지 않아요.</p>
     <div role="group" aria-labelledby="hard-title" className="mt-4 border-t border-line">
       {[...qs.map(item=>({id:item.id,text:item.question})),{id:"none",text:"어려운 질문은 없었어요"}].map(o=>{
@@ -361,7 +361,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     {others}
     {impacts}
     <section className="mt-10">
-      <h2 className="font-thought text-2xl tracking-[-0.03em] text-ink">가치 계산에 쓴 실적 전망</h2>
+      <h2 className="font-bold text-xl tracking-[-0.02em] text-ink sm:text-2xl">가치 계산에 쓴 실적 전망</h2>
       {summary}
     </section>
     <Details summary="계산 근거와 한계">

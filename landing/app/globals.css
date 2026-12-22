@@ -23,7 +23,6 @@
   --color-down-tint: #eaf1ff;
 
   --font-sans: var(--font-plex), "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
-  --font-thought: var(--font-batang), "Nanum Myeongjo", "AppleMyungjo", serif;
 }
 
 /* 세로가 짧은 휴대폰. 질문 화면의 여백과 제목을 줄여 보기 일곱 개가 한 번에 보이게 한다 */
