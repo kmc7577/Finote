@@ -1,7 +1,7 @@
 name: NARU FSC stock range
 on:
   push:
-    branches: [codex/fsc-stock-range-contingency]
+    branches: [codex/fsc-stock-range-segments]
     paths: [.github/workflows/fsc-stock-range.yml]
 permissions:
   contents: read
@@ -14,26 +14,26 @@ jobs:
       max-parallel: 5
       matrix:
         include:
-          - batch: full-0401
+          - batch: full-0411
             start: '20211222'
             stop: '20261222'
-            codes: '036640,038680,039240,039740,039830'
-          - batch: full-0402
+            codes: '040420'
+          - batch: full-0412
             start: '20211222'
             stop: '20261222'
-            codes: '040420,041510,042700,044380,045340'
-          - batch: full-0403
+            codes: '041510'
+          - batch: full-0413
             start: '20211222'
             stop: '20261222'
-            codes: '048470,048770,048870,050110,050120'
-          - batch: full-0404
+            codes: '042700'
+          - batch: full-0414
             start: '20211222'
             stop: '20261222'
-            codes: '050960,051380,051390,051900,051910'
-          - batch: full-0405
+            codes: '044380'
+          - batch: full-0415
             start: '20211222'
             stop: '20261222'
-            codes: '057680,058470,058820,059210,063080'
+            codes: '045340'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -45,8 +45,12 @@ jobs:
           NARU_START: ${{ matrix.start }}
           NARU_STOP: ${{ matrix.stop }}
         run: |
+          status=0
           python3 -B tools/market/collect_stock_range.py --db "$RUNNER_TEMP/stock-range.sqlite" \
-            --start "$NARU_START" --stop "$NARU_STOP" --codes "$NARU_CODES"
+            --start "$NARU_START" --stop "20240601" --codes "$NARU_CODES" || status=$?
+          python3 -B tools/market/collect_stock_range.py --db "$RUNNER_TEMP/stock-range.sqlite" \
+            --start "20240601" --stop "$NARU_STOP" --codes "$NARU_CODES" || status=$?
+          exit "$status"
       - name: Encrypt stock observations
         if: always()
         env:
