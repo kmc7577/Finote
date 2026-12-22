@@ -14,22 +14,14 @@ jobs:
       max-parallel: 5
       matrix:
         include:
-          - batch: retry-01-20240101-069510
+          - batch: retry-01-20240101-072020
             start: '20240101'
             stop: '20241001'
-            codes: '069510'
-          - batch: retry-01-20241001-069510
+            codes: '072020'
+          - batch: retry-01-20241001-072020
             start: '20241001'
             stop: '20250701'
-            codes: '069510'
-          - batch: retry-01-20250701-069510
-            start: '20250701'
-            stop: '20260401'
-            codes: '069510'
-          - batch: retry-01-20260401-069510
-            start: '20260401'
-            stop: '20261201'
-            codes: '069510'
+            codes: '072020'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
