@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 // 기존 앱(dist/)의 계산 코드를 새 사이트로 그대로 옮긴다. 손으로 고치지 않는다.
 // - dist/index.html이 읽는 스크립트를 같은 순서로 public/engine/에 복사한다.
 // - app.js는 앞쪽 정의 부분만 잘라 app-core.js로 만든다(화면을 그리고 이벤트를 거는 뒷부분은 뺀다).
@@ -65,3 +66,19 @@ for (const file of scripts) fs.accessSync(path.join(out, file));
 fs.writeFileSync(path.join(out, "projection-worker.js"),
   "importScripts(..." + JSON.stringify(scripts) + ");\n" +
   fs.readFileSync(path.join(source, "worker.js"), "utf8"));
+
+// Only publish reviewed inputs. Unlisted files never enter the web export.
+const inputs = path.resolve(here, "../q31");
+const catalog = JSON.parse(fs.readFileSync(path.join(inputs, "catalog.json"), "utf8"));
+const products = path.join(out, "products");
+fs.mkdirSync(products);
+for (const [code, entry] of Object.entries(catalog)) {
+  if (!/^\d{6}$/.test(code)) throw Error("잘못된 종목코드");
+  const bytes = fs.readFileSync(path.join(inputs, code + ".json"));
+  const digest = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+  const data = JSON.parse(bytes);
+  if (digest !== entry.digest || data.code !== code || data.name !== entry.name ||
+      data.questions.length !== entry.questions || !data.questions.every(q => q.active))
+    throw Error("검토한 입력과 다른 자료 " + code);
+  fs.writeFileSync(path.join(products, code + "-" + digest + ".json"), bytes);
+}
