@@ -32,13 +32,21 @@ const FinoteProjection=(()=>{
   const growth=is(x.growth)&&x.growth>-100?x.growth/100:null;
   const incomeGrowth=actual.financial&&is(x.netGrowth)&&x.netGrowth>=-100&&plus(actual.net)?x.netGrowth/100:null;
   const ongoing=x.targetOnly===true && actual.annualDifference===true ? actual.continuingOnly : null;
-  const taxRate=ongoing ? ongoing.tax/ongoing.pre : plus(actual.pretax)&&is(actual.tax)&&zeroNear(actual.pretax-actual.tax,actual.net)&&f(actual.tax/actual.pretax,0,.6)?actual.tax/actual.pretax:null;
+  const fixedTax=x.targetOnly===true && actual.fixedCurrentTax===true && actual.annualDifference===true &&
+   actual.automatic===true && !actual.financial && is(actual.tax) && actual.tax>=0 &&
+   is(actual.pretax) && is(actual.net) && zeroNear(actual.pretax-actual.tax,actual.net);
+  const taxRate=fixedTax ? null : ongoing ? ongoing.tax/ongoing.pre : plus(actual.pretax)&&is(actual.tax)&&zeroNear(actual.pretax-actual.tax,actual.net)&&f(actual.tax/actual.pretax,0,.6)?actual.tax/actual.pretax:null;
   const cashTaxPct=taxRate;
   const netRef=is(actual.net)?100*actual.net/actual.sales:null;
   const netOption=settings.net??{}, given=netOption.choice;
   const other=taxRate!==null&&is(actual.op)?(ongoing?.pre??actual.pretax)-actual.op:null;
   let netDefault=null, engine=null;
-  if(incomeGrowth!==null){
+  if(fixedTax && is(predictedOp) && is(actual.op)){
+   engine='actual-bridge';
+   out.config.netDifference=actual.net-actual.op;
+   netDefault=predictedOp+out.config.netDifference;
+   out.netRule='당기 귀속 세금과 영업 외 차이를 금액으로 유지해요.';
+  }else if(incomeGrowth!==null){
    engine='financial-net-growth';netDefault=actual.net*(1+incomeGrowth)**(months/12);
    out.netRule='같은 범위의 공시 당기순이익에 선택한 연 변화율을 적용했어요. 매출이나 제조비 비율을 사용한 전망이 아니에요.';
   }else if(is(other)&&is(predictedOp)){
