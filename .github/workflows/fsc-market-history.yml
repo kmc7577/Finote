@@ -1,0 +1,72 @@
+name: NARU market history
+on:
+  push:
+    branches: [codex/fsc-market-history]
+    paths: [.github/workflows/fsc-market-history.yml]
+permissions:
+  contents: read
+concurrency: fsc-market-history
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Collect June 2025 snapshots
+        env:
+          FSC_STOCK_SERVICE_KEY: ${{ secrets.FSC_STOCK_SERVICE_KEY }}
+          FSC_LISTING_SERVICE_KEY: ${{ secrets.FSC_LISTING_SERVICE_KEY }}
+          NARU_CODES: '000020,000080,000100,000120,000270,000660,000890,000990,001060,001680,002350,002390,002960,003100,003160,003230,003490,003670,004170,004370,004430,005160,005180,005380,005490,005720,005930,006280,006400,006910,008250,009070,009150,009460,009470,010130,011150,011200,011210,011320,011780,012280,012330,012860,013720,014680,014830,015710,015760,015890,017670,018620,019210,021650,023000,023160,023530,024060,025820,026910,028260,030200,031820,031980,032350,032640,032750,032850,033100,033240,034020,034220,035420,035720,035900,036580,036640,038680,039240,039740,039830,040420,041510,042700,044380,045340,048470,048770,048870,050110,050120,050960,051380,051390,051900,051910,057680,058470,058820,059210,063080,063160,065130,065570,068270,069960,072130,072990,075180,078520,079430,079980,080220,082210,083310,083470,088910,089010,089030,090430,092200,092870,094170,094820,094840,098660,099220,101360,102950,104480,105330,108670,110790,111380,114810,115570,122450,123010,125020,128940,139480,148150,161580,163280,181710,183190,185750,189690,192820,194700,198440,200780,206640,213500,214150,217590,218410,222040,239610,247540,251270,253450,259960,263770,267290,267790,271560,272450,273640,298050,303360,311320,317870,322000,323350,323410,337930,342870,348350,357550,361610,376290,397810,403850,413630,415380,419540,420570,424980,429270,445180,448280,452450,453860,462860,471820,474650,475430,475560,479960'
+        run: |
+          python3 -B tools/market/collector.py --live --db "$RUNNER_TEMP/history.sqlite" \
+            --start 2025-06-01 --end 2025-06-30 --codes "$NARU_CODES" --services stock listing
+      - name: Summarize and encrypt the collection
+        if: always()
+        env:
+          NARU_RECIPIENT: |
+            -----BEGIN PGP PUBLIC KEY BLOCK-----
+            
+            mDMEayo+hBYJKwYBBAHaRw8BAQdALPx0YW47O8DIcvI655CH4og4vIFSq7HHFYjU
+            o+E4g6O0E05BUlUgbWFya2V0IGFyY2hpdmWIkAQTFgoAOBYhBG/+MF6McrVhq8mN
+            st8NB7y13RAFBQJrKj6EAhsDBQsJCAcCBhUKCQgLAgQWAgMBAh4BAheAAAoJEN8N
+            B7y13RAFzNUA/0s3ixVIYFMdVBuqN31q/EH4GtdxmuEle2dbr+exkQL3AP9Hyauc
+            zvEZB+jHFhNtDyQ+ZJXcj4VP0/RSs0Q2KEHBB7g4BGsqPoQSCisGAQQBl1UBBQEB
+            B0BwDCVONRRpfZmkh1z/rXkEoG+PDSvc7qmI1CbfUMT3dAMBCAeIeAQYFgoAIBYh
+            BG/+MF6McrVhq8mNst8NB7y13RAFBQJrKj6EAhsMAAoJEN8NB7y13RAF6FgA/ioR
+            ljOjEFFwa6Lpv45quey6AgVoaCAQAJNrcNFwdcDMAP0XgCAdB3S6/3J7j/siGcTV
+            KiPkk7IePXzWa828A5OlDw==
+            =bDff
+            -----END PGP PUBLIC KEY BLOCK-----
+        run: |
+          test -s "$RUNNER_TEMP/history.sqlite"
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, os, sqlite3
+          from collections import Counter
+          from pathlib import Path
+
+          path = Path(os.environ['RUNNER_TEMP']) / 'history.sqlite'
+          with sqlite3.connect(path.as_uri() + '?mode=ro&immutable=1', uri=True) as db:
+              assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
+              days = Counter()
+              records = Counter()
+              for kind, state, payload in db.execute('SELECT kind,status,payload FROM snapshots'):
+                  days[kind, state] += 1
+                  records[kind] += len(json.loads(payload)['observations'])
+              print('Snapshots:', sorted(days.items()))
+              print('Observations:', sorted(records.items()))
+          PY
+          umask 077
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          printf '%s\n' "$NARU_RECIPIENT" | gpg --batch --import
+          gpg --batch --trust-model always --recipient 'NARU market archive' \
+            --output "$RUNNER_TEMP/history.sqlite.gpg" --encrypt "$RUNNER_TEMP/history.sqlite"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: naru-market-2025-06-encrypted
+          path: ${{ runner.temp }}/history.sqlite.gpg
+          if-no-files-found: error
+          retention-days: 7
