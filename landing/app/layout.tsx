@@ -31,7 +31,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" className={`${plex.variable} ${batang.variable} antialiased`}>
+    <html lang="ko" suppressHydrationWarning className={`${plex.variable} ${batang.variable} antialiased`}>
       <body className="min-h-dvh font-sans">{children}</body>
     </html>
   );

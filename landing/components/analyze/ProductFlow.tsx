@@ -1,16 +1,18 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ENGINE_BASE, evalGlobal, fmt, nextRequest, projectionWorker } from "@/lib/engine";
+import { ENGINE_BASE, fmt, nextRequest, projectionWorker } from "@/lib/engine";
 import { productFor } from "@/lib/product-catalog";
-import SamsungFlow, { SamsungOverview } from "./SamsungFlow";
-import GeneralFlow from "./GeneralFlow";
+import { SamsungOverview } from "./SamsungFlow";
 import River from "../River";
 import { AnswerScale } from "../AnswerScale";
 import { methodName, RATES, rateText, type Input, type Output, type Sensitivity } from "@/lib/report-types";
 import PdfButton from "./PdfButton";
 import { Btn, Details, EngineHtml, Footer, Note, Source, Title } from "./ui";
 
-type Props = {company:{id:string; code:string}; route:string; step:string; onCalculator:()=>void};
+type Props = {company:{id:string; code:string}; route:string; step:string};
+// 회사 소개의 매출 구성. 두 회사만 있고 빌드할 때 기존 앱의 함수로 만든다.
+type Overview = {html?:string; samsung?:{f:unknown; filing:unknown}};
+const OVERVIEWS = ["005930","271560"];
 
 // 답은 이 창(탭)에만 둔다. 새로고침하거나 뒤로 가도 남고, 창을 닫으면 사라진다.
 type Kept = {answers:Record<string,number>; method:string};
@@ -34,6 +36,7 @@ function keep(input:Input, kept:Kept) {
 export default function ProductFlow(props:Props) {
   const code = props.company.code;
   const [input,setInput] = useState<Input>();
+  const [overview,setOverview] = useState<Overview>();
   const [failed,setFailed] = useState(false);
   useEffect(()=>{
     const controller = new AbortController();
@@ -41,11 +44,17 @@ export default function ProductFlow(props:Props) {
     async function load() {
       const entry = productFor(code);
       if (!entry) throw Error();
+      // 질문을 받는 동안 계산 워커도 함께 준비한다. 실패는 Analysis가 다시 만들면서 알린다.
+      try { projectionWorker(code); } catch {}
+      // 소개 그림은 없어도 분석할 수 있으므로 실패해도 넘어간다.
+      const extra = OVERVIEWS.includes(code)
+        ? fetch(ENGINE_BASE+"overview/"+code+".json",{signal}).then(r=>r.ok?r.json():undefined).catch(()=>undefined) : undefined;
       const res = await fetch(ENGINE_BASE+"products/"+code+"-"+entry.digest+".json",{signal});
       if (!res.ok) throw Error();
       const data:Input = await res.json();
       if (data.code!==code || data.name!==entry.name || data.questions.length!==entry.questions) throw Error();
-      if (!signal.aborted) setInput(data);
+      const picture:Overview|undefined = await extra;
+      if (!signal.aborted) { setOverview(picture); setInput(data); }
     }
     load().catch(()=>{if(!signal.aborted) setFailed(true);});
     return ()=>controller.abort();
@@ -53,7 +62,7 @@ export default function ProductFlow(props:Props) {
   if(failed) return <div className="pt-8"><Note tone="warn">이 회사의 질문을 불러오지 못했어요. 새로고침해 주세요.</Note>
     <Btn onClick={()=>location.reload()}>다시 시도</Btn></div>;
   if(!input) return <p role="status" className="pt-8 text-ink-soft">질문을 불러오고 있어요.</p>;
-  return <Analysis {...props} input={input}/>;
+  return <Analysis {...props} input={input} overview={overview}/>;
 }
 const label = methodName;
 const won = (x:number|null) => x == null ? "계산 보류" : fmt.nf(x,0)+"원";
@@ -77,7 +86,7 @@ function Delta({value, perShare=false}:{value:number|null; perShare?:boolean}) {
   </span>;
 }
 
-function Analysis({company,input,route,step,onCalculator}:Props & {input:Input}) {
+function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Overview}) {
   const revenue = input.code==="323410" ? "영업수익" : "매출";
   const [first] = useState(()=>readKept(input));
   const [answers,setAnswers] = useState(first.answers);
@@ -91,10 +100,9 @@ function Analysis({company,input,route,step,onCalculator}:Props & {input:Input})
   const latest = useRef(0);
   const qs = input.questions.filter(q=>q.active);
   const n = qs.length;
-  const legacy = step==="old";
   // 답하지 않은 질문을 건너뛴 주소로 들어오면 아직 답하지 않은 첫 질문을 보여 준다.
   const missing = qs.findIndex(item=>answers[item.id]===undefined);
-  const wanted = legacy ? 0 : Math.min(Number(step)||0, n+2);
+  const wanted = Math.min(Number(step)||0, n+2);
   const page = missing<0 ? wanted : wanted>1 && missing===0 ? 0 : Math.min(wanted, missing+1);
   const q = qs[page-1];
   const address = (p:number|"old") => "#"+route+(p ? "/"+p : "");
@@ -113,7 +121,7 @@ function Analysis({company,input,route,step,onCalculator}:Props & {input:Input})
   }
   useEffect(()=>{
     let w:Worker;
-    try { w = projectionWorker(); } catch { queueMicrotask(()=>setError("계산 도구를 불러오지 못했어요.")); return; }
+    try { w = projectionWorker(input.code); } catch { queueMicrotask(()=>setError("계산 도구를 불러오지 못했어요.")); return; }
     const onMessage = ({data}:MessageEvent<Output>)=>{
       if(data.id!==latest.current) return;
       if(data.error) setError(data.error);
@@ -130,12 +138,12 @@ function Analysis({company,input,route,step,onCalculator}:Props & {input:Input})
     setAnswers(next);
     setMethod(selected);
     keep(input,{answers:next,method:selected});
-    projectionWorker().postMessage({id:latest.current=nextRequest(),answers:next,method:selected});
+    projectionWorker(input.code).postMessage({id:latest.current=nextRequest(),answers:next,method:selected});
   }
   // PDF를 누를 때만 계산한다. 화면 계산과 번호가 섞이지 않게 문자 id를 쓴다.
   function sensitivity(selected:string) {
     return new Promise<Sensitivity>((resolve,reject)=>{
-      const w = projectionWorker(), id = "pdf-"+nextRequest();
+      const w = projectionWorker(input.code), id = "pdf-"+nextRequest();
       const done = ({data}:MessageEvent<{id:string;error?:string;sensitivity?:Sensitivity}>)=>{
         if(data.id!==id) return;
         w.removeEventListener("message",done);
@@ -148,10 +156,6 @@ function Analysis({company,input,route,step,onCalculator}:Props & {input:Input})
   const impact = output?.effects[page-1];
   const back = <Btn variant="ghost" className="-ml-6" onClick={()=>go(page-1)}>이전</Btn>;
   const old = <Btn variant="ghost" className="-ml-6" onClick={()=>{location.hash = address("old");}}>기존 분석과 저장 기록 열기</Btn>;
-  if(legacy) return <div className="pt-8">
-    <Btn className="mb-4" onClick={()=>{location.hash = address(0);}}>제품별 분석으로 돌아가기</Btn>
-    {company.id==="ss"?<SamsungFlow onCalculator={onCalculator}/>:<GeneralFlow c={company} onCalculator={onCalculator}/>}
-  </div>;
   if(error) return <div className="pt-8"><Note tone="warn">{error} 새로고침하거나 기존 분석을 이용해 주세요.</Note>{old}</div>;
 
   // 강 그림. 평가법을 고르기 전에는 영업이익, 리포트에서는 한 주의 가치로 건넌다.
@@ -166,7 +170,7 @@ function Analysis({company,input,route,step,onCalculator}:Props & {input:Input})
   const sources = `금융감독원 OpenDART ${input.engineReceipts.some(id=>id!==input.receipt)?"사업·분기보고서":"사업보고서"}`;
   const asOf = input.engineEnd.replaceAll("-",".")+" 기준";
   const change = !drawn||!Object.keys(answers).length ? "" : Math.abs(drift)<1 ? "변화 없음" : (drift>0?"+":"−")+show(Math.abs(drift));
-  const river = <div className={"mx-[calc(50%-50vw)] "+(q?"mb-4 sm:mb-8":"mb-8 sm:mb-10")}>
+  const river = <div className={"mx-[calc(50%-50vw)] "+(q?"mb-4 short:mb-2.5 sm:mb-8":"mb-8 sm:mb-10")}>
     <River
       slim={q?{text:drawn?<><span className="text-white/90">영업이익</span> {show(start ?? null)} <span aria-hidden="true">→</span><span className="sr-only">에서</span> <b>{show(end ?? null)}</b>{change && <span className="ml-2 font-semibold">{change}</span>}</>:"계산 준비 중"}:undefined}
       at={at}
@@ -185,8 +189,8 @@ function Analysis({company,input,route,step,onCalculator}:Props & {input:Input})
     {river}
     <Title focusKey="intro">{input.name}, 어떤 회사예요?</Title>
     <p className="mt-3 max-w-3xl text-lg leading-relaxed text-ink-soft">{input.intro}</p>
-    {company.id==="ss" ? <SamsungOverview/> : input.code==="271560" ?
-      <div className="pt-5"><EngineHtml html={evalGlobal("salesOverview")(company,true)}/></div> : null}
+    {overview?.samsung ? <SamsungOverview {...overview.samsung}/> : overview?.html ?
+      <div className="pt-5"><EngineHtml html={overview.html}/></div> : null}
     <h2 className="mt-8 text-lg font-bold text-ink">이런 제품과 서비스를 물어볼게요</h2>
     <ul className="mt-3 border-t border-line">
       {[...new Set(qs.map(item=>item.product))].map(name=><li key={name} className="flex flex-wrap items-baseline justify-between gap-x-6 border-b border-line py-3">
@@ -200,9 +204,9 @@ function Analysis({company,input,route,step,onCalculator}:Props & {input:Input})
 
   if(q) return <>
     {river}
-    <p className="mb-2 font-semibold text-blue">질문 {n}개 중 {page}번째, {q.product}</p>
-    <Title focusKey={q.id}>{q.question}</Title>
-    <p className="mb-3 mt-2 max-w-3xl whitespace-pre-line sm:mb-5 sm:mt-3 leading-relaxed text-ink-soft sm:text-lg">{q.lead}</p>
+    <p className="mb-2 font-semibold text-blue short:mb-1">질문 {n}개 중 {page}번째, {q.product}</p>
+    <Title focusKey={q.id} dense>{q.question}</Title>
+    <p className="mb-3 mt-2 max-w-3xl whitespace-pre-line sm:mb-5 sm:mt-3 short:mb-2 short:mt-1 leading-relaxed text-ink-soft short:leading-normal sm:text-lg">{q.lead}</p>
     <AnswerScale label={q.question} notes={RATES.map(rateText)} choices={q.choices} picked={answers[q.id]}
       onPick={i=>calculate({...answers,[q.id]:i},method)}/>
     <div role="status" className="mt-3 min-h-14 text-lg text-ink">

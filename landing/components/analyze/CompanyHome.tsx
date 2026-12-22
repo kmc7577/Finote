@@ -1,17 +1,16 @@
 "use client";
 // 간단분석 첫 화면: 회사 고르기와 이어서 할 분석.
-import { useMemo, useRef, useState } from "react";
-import { evalGlobal, state } from "@/lib/engine";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { issuers, readSaved, type Issuer, type Saved } from "@/lib/company-list";
+import { ENGINE_BASE } from "@/lib/engine";
 import { productFor } from "@/lib/product-catalog";
 import type { First } from "@/lib/questions.server";
 import { PICKS } from "@/lib/picks";
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 const PAGE_SIZE = 20;
 const normalize = (value: string) => value.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
 
-function Item({ c, note, first }: { c: any; note?: string; first?: First }) {
+function Item({ c, note, first }: { c: Pick<Issuer, "id" | "name"> & Partial<Issuer>; note?: string; first?: First }) {
   return (
     <li className="min-w-0 border-b border-line">
       <a
@@ -27,12 +26,16 @@ function Item({ c, note, first }: { c: any; note?: string; first?: First }) {
 
 export default function CompanyHome({ firsts }: { firsts: Record<string, First> }) {
   const [q, setQ] = useState("");
-  const all: any[] = useMemo(() => evalGlobal("list")(), []);
-  const get = evalGlobal("get");
+  const [saved, setSaved] = useState<Saved>({ drafts: [], custom: [] });
+  // 기존 앱의 list()와 같은 순서: 자세한 자료가 있는 회사, 직접 넣은 회사, 나머지 상장사
+  const all = useMemo(() => {
+    const own = issuers.filter((c) => !c.id.startsWith("d"));
+    return [...own, ...saved.custom, ...issuers.filter((c) => c.id.startsWith("d"))];
+  }, [saved]);
   const search = useRef<HTMLInputElement>(null);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const products = useMemo(() => {
-    const distinct = new Map<string, typeof all[number]>();
+    const distinct = new Map<string, Issuer>();
     for (const c of all) {
       if (productFor(c.code) && (!distinct.has(c.code) || c.id === "ss")) distinct.set(c.code, c);
     }
@@ -51,17 +54,25 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
     setLimit(PAGE_SIZE);
   }
 
-  const s = state();
-  const drafts: any[] = [
-    ...(s.samsung?.draft && Object.keys(s.samsung.draft.answers ?? {}).length ? [get("ss")] : []),
-    ...Object.entries(s.questions ?? {})
-      .filter(([, d]: any) => Object.keys(d?.answers ?? {}).length)
-      .map(([id]) => get(id)),
-  ].filter(Boolean);
-  const savedCount = (id: string) => (id === "ss" ? (s.samsung?.saved?.length ?? 0) : (s.questionHistory?.[id]?.length ?? 0));
-
+  useEffect(() => {
+    // 화면 코드가 준비되기 전에 적은 글자도 찾는다.
+    let raw: string | null = null;
+    try { raw = localStorage.getItem("finote-preview-03"); } catch { /* 저장 공간이 막힌 브라우저 */ }
+    const at = requestAnimationFrame(() => {
+      const typed = search.current?.value;
+      if (typed) updateQuery(typed);
+      setSaved(readSaved(raw));
+    });
+    // 회사를 고르는 동안 모든 회사가 함께 쓰는 계산 코드를 미리 받아 둔다.
+    const link = document.createElement("link");
+    link.rel = "prefetch";
+    link.as = "script";
+    link.href = ENGINE_BASE + "projection-core.js";
+    const timer = setTimeout(() => document.head.append(link), 1000);
+    return () => { cancelAnimationFrame(at); clearTimeout(timer); link.remove(); };
+  }, []);
   const list = "grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3";
-  const picks = PICKS.map(code => products.find(c => c.code === code)).filter(Boolean);
+  const picks = PICKS.flatMap(code => products.find(c => c.code === code) ?? []);
 
   return (
     <>
@@ -76,11 +87,11 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
           <circle cx="10.7" cy="10.7" r="7.3" fill="none" stroke="currentColor" strokeWidth="2" />
           <path d="m16 16 5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
+        {/* 값은 입력칸이 갖는다. React가 값을 쥐면 준비되기 전에 적은 글자가 지워진다. */}
         <input
           ref={search}
           id="company-search"
           type="search"
-          value={q}
           onChange={(e) => updateQuery(e.target.value)}
           placeholder="예: 삼성전자, 005930"
           autoComplete="off"
@@ -91,7 +102,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
             type="button"
             aria-label="검색어 지우기"
             className="grid size-12 shrink-0 place-items-center rounded-full text-muted hover:bg-wash active:bg-blue-tint"
-            onClick={() => { updateQuery(""); search.current?.focus(); }}
+            onClick={() => { if (search.current) search.current.value = ""; updateQuery(""); search.current?.focus(); }}
           >
             <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true">
               <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -124,12 +135,12 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
         </>
       ) : (
         <>
-          {drafts.length > 0 && (
+          {saved.drafts.length > 0 && (
             <section className="mt-12">
               <h2 className="text-lg font-bold text-ink">이어서 할 분석</h2>
               <ul className={`mt-3 border-t border-line ${list}`}>
-                {drafts.map((c) => (
-                  <Item key={c.id} c={c} note={`작성 중, 저장한 분석 ${savedCount(c.id)}건`} />
+                {saved.drafts.map((c) => (
+                  <Item key={c.id} c={c} note={`작성 중, 저장한 분석 ${c.saved}건`} />
                 ))}
               </ul>
             </section>

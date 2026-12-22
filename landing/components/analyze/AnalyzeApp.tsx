@@ -1,7 +1,8 @@
 "use client";
 // 간단분석 화면 전체. 계산 코드를 불러온 뒤 주소의 #회사 를 보고 알맞은 흐름을 보여 준다.
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import Mark from "@/components/Mark";
+import { issuerFor } from "@/lib/company-list";
 import { fromAnalyze } from "@/lib/links";
 import { ENGINE_BASE, evalGlobal, focusCompany, g, isReady, loadEngine, subscribe } from "@/lib/engine";
 import CompanyHome from "./CompanyHome";
@@ -26,43 +27,54 @@ function readHash() {
   try { return decodeURIComponent(hash); } catch { return hash; }
 }
 
+function onRoute(changed: () => void) {
+  const onHash = () => {
+    g().__naruCalculator = false;
+    changed();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+  addEventListener("hashchange", onHash);
+  return () => removeEventListener("hashchange", onHash);
+}
+
 export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }) {
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   const [progress, setProgress] = useState<[number, number]>([0, 1]);
   const [error, setError] = useState("");
-  const [fullRoute, setRoute] = useState(() => (typeof window === "undefined" ? "" : readHash()));
+  const fullRoute = useSyncExternalStore(onRoute, readHash, () => "");
+
+  const [route, step] = splitStep(fullRoute);
+  const resume = route.startsWith("resume/");
+  const calculator = isReady() && !!g().__naruCalculator;
+  // 제품별 분석은 회사 이름표와 그 회사의 자료만으로 연다. 나머지 화면만 전체 계산 자료를 받는다.
+  const issuer = resume ? undefined : issuerFor(route);
+  const reviewed = issuer && productFor(issuer.code);
+  const old = !!reviewed && step === "old";
+  const product = !!reviewed && !old && !calculator;
+  const needEngine = !!route && !product;
+  const ready = !needEngine || isReady();
 
   useEffect(() => {
-    const onHash = () => {
-      g().__naruCalculator = false;
-      setRoute(readHash());
-      window.scrollTo({ top: 0, behavior: "instant" });
-    };
+    delete document.documentElement.dataset.route;
     // 뒤로 갈 때 브라우저가 앞 화면의 스크롤 위치로 옮기지 않고 늘 질문부터 보이게 한다.
     history.scrollRestoration = "manual";
-    addEventListener("hashchange", onHash);
     const off = subscribe(rerender);
-    loadEngine((d, t) => setProgress([d, t])).catch((e) => setError(String(e.message || e)));
     return () => {
-      removeEventListener("hashchange", onHash);
       history.scrollRestoration = "auto";
       off();
     };
   }, []);
+  useEffect(() => {
+    if (needEngine) loadEngine((d, t) => setProgress([d, t])).catch((e) => setError(String(e.message || e)));
+  }, [needEngine]);
 
-  const ready = isReady();
-  const [route, step] = splitStep(fullRoute);
-  const resume = route.startsWith("resume/");
-  let c: any = null;
-  if (ready && route) {
+  let c: any = product ? issuer : null;
+  if (needEngine && ready) {
     const id = evalGlobal("canonicalIssuer")(resume ? route.slice(7) : route);
     c = evalGlobal("get")(id);
     if (c && evalGlobal("state").current !== c.id) focusCompany(c.id);
   }
-  const calculator = ready && !!g().__naruCalculator;
   const openCalculator = () => rerender();
-  // 제품별 분석은 화면 너비를 꽉 채운 강 그림으로 시작하므로 위 여백과 회사 줄을 따로 둔다.
-  const product = c && !calculator && !resume && productFor(c.code);
 
   return (
     <>
@@ -105,9 +117,10 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
         </div>
       </header>
 
-      <main id="analyze-main" tabIndex={-1} className="scroll-mt-20 min-h-[70vh] overflow-x-clip pb-16">
+      <main id="analyze-main" tabIndex={-1} className="scroll-mt-20 min-h-dvh overflow-x-clip pb-16">
+        <p role="status" className="route-wait px-5 pt-8 text-center text-ink-soft">회사 자료를 여는 중이에요.</p>
         <div className={"@container mx-auto max-w-5xl px-5 sm:px-8 " + (product ? "" : "pt-8 sm:pt-12")}>
-          {error ? (
+          {error && needEngine ? (
             <Card>
               <h1 className="text-xl font-bold text-ink">계산 자료를 불러오지 못했어요</h1>
               <p className="mt-2 text-ink-soft">{error} 새로고침해 주세요.</p>
@@ -132,6 +145,7 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
             <CompanyHome firsts={firsts} />
           ) : (
             <>
+              {old && <Btn className="mb-4" onClick={() => { location.hash = "#" + route; }}>제품별 분석으로 돌아가기</Btn>}
               {!product && <CompanyBar c={c} />}
               {calculator ? (
                 <Card>
@@ -148,7 +162,7 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
                   <CalculatorSlot />
                 </Card>
               ) : product ? (
-                <ProductFlow key={c.id} company={c} route={route} step={step} onCalculator={openCalculator} />
+                <ProductFlow key={c.id} company={c} route={route} step={step} />
               ) : c.id === "ss" ? (
                 <SamsungFlow onCalculator={openCalculator} />
               ) : (

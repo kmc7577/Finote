@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 // - 계산기 화면이 쓰는 기존 CSS는 .engine 아래로 범위를 좁혀 engine.css 하나로 합친다.
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import postcss from "postcss";
 import prefixer from "postcss-prefix-selector";
 
@@ -76,20 +77,61 @@ fs.cpSync(path.join(source, "runtime"), workerDir, { recursive: true });
 fs.copyFileSync(path.join(source, "bootstrap.js"), path.join(workerDir, "bootstrap.js"));
 const scripts = JSON.parse(fs.readFileSync(path.join(source, "scripts.json"), "utf8"));
 for (const file of scripts) fs.accessSync(path.join(out, file));
-// 파일마다 서버를 오가면 느린 통신에서 몇 초씩 걸린다. 화면과 함께 쓰는 큰 자료만 따로 읽고(브라우저 캐시를 다시 쓴다)
-// 나머지 계산 코드는 원래 순서 그대로 한 파일로 묶는다.
-const bigData = scripts.filter((f) => f.startsWith("data/"));
-const code = [...scripts.filter((f) => !bigData.includes(f)).map((f) => path.join(out, f)), path.join(source, "worker.js")]
-  .map((f) => fs.readFileSync(f, "utf8"));
+// 제품별 분석은 고른 회사의 자료만 받는다.
+// - projection-core.js: 계산 코드와 모든 회사가 함께 쓰는 통계. 원래 순서 그대로 한 파일로 묶는다.
+// - company/종목코드.js: 그 회사의 공시 자료만 잘라 낸 워커. 이 파일이 core를 부른다.
+// - projection-worker.js: 전체 자료를 쓰는 워커. 잘라 낸 워커와 값이 같은지 대조하는 검사에서 쓴다.
+const perCompany = ["data/dart-archive.js", "data/segment-bulk.js", "data/audit-statements.js",
+  "q30/data/business-evidence.js", "q30/data/product-families.js"];
+const read = (f) => fs.readFileSync(path.join(out, f), "utf8");
+const code = [...scripts.filter((f) => !perCompany.includes(f)).map(read),
+  fs.readFileSync(path.join(source, "worker.js"), "utf8")];
+// 업종 평균 비율은 상장사 전체로 계산한다. 회사 하나의 자료만 있을 때는 빌드할 때 구한 값을 쓴다.
+const at = "let groups;", own = "let groups=self.naruIndustry;";
+if (code.filter((t) => t.includes(at)).length !== 1 || code.join("").split(at).length !== 2)
+  throw new Error("업종 평균을 구하는 코드가 바뀌었어요.");
+const core = code.map((t) => t.replace(at, own));
 // 한 파일로 묶으면 같은 이름의 함수가 서로를 덮어쓸 수 있다. 겹치면 빌드를 멈춘다.
+const names = (text) => [...text.matchAll(/^(?:async )?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
 const seen = new Set();
-for (const text of code)
-  for (const [, name] of text.matchAll(/^(?:async )?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm)) {
-    if (seen.has(name)) throw new Error("워커에 같은 이름이 두 번 나와요: " + name);
-    seen.add(name);
-  }
-fs.writeFileSync(path.join(out, "projection-worker.js"),
-  "'use strict';\nimportScripts(..." + JSON.stringify(bigData) + ");\n" + code.join("\n;\n"));
+for (const name of [...perCompany.map(read), ...core].flatMap(names)) {
+  if (seen.has(name)) throw new Error("워커에 같은 이름이 두 번 나와요: " + name);
+  seen.add(name);
+}
+fs.writeFileSync(path.join(out, "projection-core.js"), "'use strict';\n" + core.join("\n;\n"));
+const files = [...perCompany, "projection-core.js"];
+fs.writeFileSync(path.join(out, "projection-worker.js"), "importScripts(..." + JSON.stringify(files) + ");\n");
+
+// 자료를 자르기 위해 빌드할 때 한 번 실행한다.
+const context = (list) => {
+  const cx = vm.createContext({ URL, structuredClone, console, self: {}, location: { hash: "" } });
+  for (const f of list) vm.runInContext(read(f), cx, { filename: f });
+  return (text) => vm.runInContext(text, cx);
+};
+const full = context(files);
+const isCode = (k) => /^[0-9A-Z]{6}$/.test(k);
+// 종목코드로 된 표는 그 회사 줄만 남기고, 나머지 값은 그대로 둔다.
+const slice = (value, code) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const keys = Object.keys(value);
+  if (keys.length > 5 && keys.every(isCode)) return Object.hasOwn(value, code) ? { [code]: value[code] } : {};
+  return Object.fromEntries(keys.map((k) => [k, slice(value[k], code)]));
+};
+const tables = perCompany.flatMap((f) => names(read(f))).map((name) => [name, full(name)]);
+fs.mkdirSync(path.join(out, "company"));
+function writeCompany(code) {
+  const row = full("pubCompanies()").find((c) => c.code === code);
+  const group = full("projectionIndustry")(row);
+  const cut = tables.map(([name, value]) => {
+    let v = slice(value, code);
+    if (name === "FinoteDartArchive")
+      v = { ...v, dart: { ...v.dart, companies: value.dart.companies.filter((c) => c[0] === code) }, peers: {} };
+    return `const ${name}=${JSON.stringify(v)};\n`;
+  });
+  fs.writeFileSync(path.join(out, "company", code + ".js"), "'use strict';\n" + cut.join("") +
+    `self.naruIndustry=new Map([[${JSON.stringify(String(row.ksic ?? "").slice(0, 2))},${JSON.stringify(group)}]]);\n` +
+    'importScripts("../projection-core.js");\n');
+}
 
 // Only publish reviewed inputs. Unlisted files never enter the web export.
 const inputs = path.resolve(here, "../q31");
@@ -105,4 +147,26 @@ for (const [code, entry] of Object.entries(catalog)) {
       data.questions.length !== entry.questions || !data.questions.every(q => q.active))
     throw Error("검토한 입력과 다른 자료 " + code);
   fs.writeFileSync(path.join(products, code + "-" + digest + ".json"), bytes);
+  writeCompany(code);
 }
+
+// 첫 화면의 회사 목록. 계산 코드를 받지 않고도 이름과 종목코드로 찾을 수 있게 한다. 순서와 회사 수는 기존 앱의 list()와 같다.
+const industries = [];
+const issuers = [...full("companies").filter((c) => !c.demo), ...full("pubCompanies()")].map((c) => {
+  if (!industries.includes(c.industry)) industries.push(c.industry);
+  return [c.id, c.code, c.name, industries.indexOf(c.industry)];
+});
+fs.writeFileSync(path.resolve(here, "../lib/company-index.json"),
+  '{"industries":' + JSON.stringify(industries) + ',"issuers":[\n' + issuers.map((c) => JSON.stringify(c)).join(",\n") + "\n]}\n");
+
+// 회사 소개의 매출 구성 그림. 기존 앱의 함수가 만든 결과를 그대로 저장한다.
+const overview = path.join(out, "overview");
+fs.mkdirSync(overview);
+const view = context(["shared/engine.js", "finance.js", "data/latest-data.js", "latest.js", "estimate.js", "forecast-horizon.js",
+  "questions.js", "simple/samsung.js", "data/public-data.js", "data/dart-archive.js", "data/segment-bulk.js", "data/audit-statements.js",
+  "corporate-facts.js", "q30/bootstrap.js", "public.js", "company-evidence.js", "revenue-composition.js", "revenue-view.js"]);
+const samsung = view("({f:SamsungSimple.baseline(companies.find(c=>c.id==='ss'),FinoteLatestData.companies.ss),filing:SamsungSimple.filing})");
+const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+fs.writeFileSync(path.join(overview, "005930.json"), JSON.stringify({ samsung: {
+  f: pick(samsung.f, ["sales", "cost", "selling", "op", "receipt", "quarterSales"]), filing: pick(samsung.filing, ["current", "segments"]) } }));
+fs.writeFileSync(path.join(overview, "271560.json"), JSON.stringify({ html: view("salesOverview(pubCompanies().find(c=>c.code==='271560'),true)") }));

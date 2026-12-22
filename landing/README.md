@@ -26,6 +26,7 @@ node scripts/naru-q31-compare.cjs /path/to/naru-q291
 
 - `npm run dev`·`npm run build` 전에 `scripts/build-engine.mjs`가 `../dist`의 스크립트를 `public/engine/`으로 복사합니다(저장소에 넣지 않음). 질문 문구·보기·계산을 바꾸려면 `../dist` 쪽을 고치고 다시 빌드합니다.
 - 화면(React)은 `components/analyze/`에 새로 만들었습니다. `SamsungFlow.tsx`는 `dist/simple/samsung-view.js`, `GeneralFlow.tsx`는 `dist/question-view.js`의 흐름을 옮긴 것이라 질문 수나 순서가 바뀌면 이 두 파일도 맞춰야 합니다.
+- 같은 스크립트가 제품별 분석용 파일도 만듭니다. `public/engine/company/<종목코드>.js`는 그 회사의 자료만 담은 계산 워커이고, 모든 회사가 함께 쓰는 계산 코드는 `projection-core.js`입니다. 회사 찾기 화면은 이름표(`lib/company-index.json`, 저장소에 포함)만 쓰므로 전체 계산 자료를 받지 않습니다. 전체 자료를 담은 `projection-worker.js`는 대조 검사(`scripts/naru-q3*-compare.cjs`)에만 씁니다. 회사 소개의 매출 그림은 `engine/overview/`에 미리 저장합니다.
 - `lib/engine.ts`가 엔진을 불러오고 React와 연결합니다. 평가법 계산기 16개의 안쪽 화면은 엔진이 그리고, `public/engine/engine.css`(기존 CSS를 `.engine` 아래로 감싼 것)로 꾸밉니다.
 - 저장 키(`finote-preview-03` 등)는 바꾸지 않습니다. 바꾸면 이전에 저장한 분석을 읽지 못합니다.
 

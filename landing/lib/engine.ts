@@ -109,13 +109,16 @@ function loadScript(src: string) {
   });
 }
 
-// 제품별 분석의 계산 워커. 회사를 고르는 동안 미리 준비해 두고 모든 회사가 함께 쓴다.
+// 제품별 분석의 계산 워커. 회사마다 그 회사의 자료만 담은 워커를 하나씩 쓴다.
 let worker: Worker | null = null;
+let workerCode = "";
 let requests = 0;
 export const nextRequest = () => ++requests;
-export function projectionWorker() {
-  if (worker) return worker;
-  const w = new Worker(ENGINE_BASE + "projection-worker.js");
+export function projectionWorker(code: string) {
+  if (worker && workerCode === code) return worker;
+  worker?.terminate();
+  const w = new Worker(`${ENGINE_BASE}company/${code}.js`);
+  workerCode = code;
   // 불러오지 못한 워커는 버리고, 다음에 찾을 때 새로 만든다.
   w.addEventListener("error", () => {
     w.terminate();
@@ -139,7 +142,6 @@ export function loadEngine(onProgress?: (done: number, total: number) => void) {
     };
     ready = true;
     notify();
-    projectionWorker();
   })();
   return loading;
 }
@@ -163,10 +165,4 @@ export function focusCompany(id: string) {
   }
 }
 
-// 숫자 표기는 기존 앱의 함수를 그대로 쓴다.
-export const fmt = {
-  krw: (n: number) => evalGlobal("krw")(n) as string,
-  nf: (n: number, d = 0) => evalGlobal("nf")(n, d) as string,
-  signed: (n: number, d = 1, s = "%") => evalGlobal("signed")(n, d, s) as string,
-  cash: (n: number, prec = 2, plus = false) => evalGlobal("cash")(n, prec, plus) as string,
-};
+export { fmt } from "./format";

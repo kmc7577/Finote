@@ -26,6 +26,9 @@
   --font-thought: var(--font-batang), "Nanum Myeongjo", "AppleMyungjo", serif;
 }
 
+/* 세로가 짧은 휴대폰. 질문 화면의 여백과 제목을 줄여 보기 일곱 개가 한 번에 보이게 한다 */
+@custom-variant short (@media (max-width: 639.98px) and (max-height: 700px));
+
 html {
   color: var(--color-ink);
   background: var(--color-paper);
@@ -37,6 +40,17 @@ body {
   word-break: keep-all;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
+}
+
+/* 회사 주소로 바로 들어왔을 때, 화면 코드가 준비될 때까지 회사 찾기 화면 대신 안내를 보여 준다 */
+.route-wait {
+  display: none;
+}
+html[data-route] .route-wait {
+  display: block;
+}
+html[data-route] .route-wait ~ * {
+  display: none;
 }
 
 /* 휴대폰에서 아래에 고정된 막대가 키보드 초점을 가리지 않게 한다 */

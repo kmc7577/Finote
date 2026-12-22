@@ -589,7 +589,7 @@ function Composition({ f, filing }: { f: any; filing: any }) {
   );
 }
 
-export function SamsungOverview() {
-  const { f, filing } = engine();
+// 제품별 분석의 회사 소개. 계산 코드 대신 빌드할 때 저장한 값(engine/overview)을 받는다.
+export function SamsungOverview({ f, filing }: { f: any; filing: any }) {
   return <Composition f={f} filing={filing} />;
 }

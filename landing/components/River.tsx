@@ -39,13 +39,13 @@ export default function River({
   if (slim) {
     return (
       <div className="bg-blue text-white">
-        <div className="mx-auto max-w-5xl px-5 pb-2.5 pt-2 sm:px-8 sm:pb-4 sm:pt-3">
-          <div role="img" aria-label={summary} className="relative mx-4 h-9 sm:h-11">
+        <div className="mx-auto max-w-5xl px-5 pb-2.5 pt-2 short:pb-1.5 short:pt-1.5 sm:px-8 sm:pb-4 sm:pt-3">
+          <div role="img" aria-label={summary} className="relative mx-4 h-9 short:h-7 sm:h-11">
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
               <line x1="0" x2="100" y1="78" y2="78" stroke="#fff" strokeOpacity=".45" strokeWidth="2" vectorEffect="non-scaling-stroke" />
               <line x1="0" x2={x(at)} y1="78" y2="78" stroke="#fff" strokeWidth="3" vectorEffect="non-scaling-stroke" />
             </svg>
-            <svg viewBox="6.3 6.8 19.6 18.4" aria-hidden="true" className="absolute top-[82%] w-9 -translate-x-1/2 -translate-y-full transition-[left] duration-700 ease-out sm:w-11" style={{ left: `${x(at)}%` }}>
+            <svg viewBox="6.3 6.8 19.6 18.4" aria-hidden="true" className="absolute top-[82%] w-9 -translate-x-1/2 -translate-y-full transition-[left] duration-700 ease-out short:w-7 sm:w-11" style={{ left: `${x(at)}%` }}>
               <path d={BOAT} fill="#fff" stroke="var(--color-blue)" strokeWidth=".7" strokeLinejoin="round" paintOrder="stroke" />
             </svg>
           </div>

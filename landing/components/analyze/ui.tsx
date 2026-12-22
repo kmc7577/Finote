@@ -53,7 +53,7 @@ export function Stepper({ step, label }: { step: number; label?: string }) {
 }
 
 // 단계가 바뀌면 제목으로 초점을 옮겨 화면 읽기 프로그램이 새 내용을 읽게 한다.
-export function Title({ children, focusKey }: { children: ReactNode; focusKey?: string }) {
+export function Title({ children, focusKey, dense }: { children: ReactNode; focusKey?: string; dense?: boolean }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focusKey === undefined) return;
@@ -64,7 +64,7 @@ export function Title({ children, focusKey }: { children: ReactNode; focusKey?: 
       ref={ref}
       tabIndex={-1}
       id="q-title"
-      className="font-thought text-[1.65rem] leading-snug tracking-[-0.04em] text-ink outline-none sm:text-[2.25rem]"
+      className={cx("font-thought text-[1.65rem] leading-snug tracking-[-0.04em] text-ink outline-none sm:text-[2.25rem]", dense && "short:text-[1.35rem]")}
     >
       {children}
     </h1>
