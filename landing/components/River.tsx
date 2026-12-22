@@ -45,9 +45,6 @@ export default function River({
               <line x1="0" x2="100" y1="78" y2="78" stroke="#fff" strokeOpacity=".45" strokeWidth="2" vectorEffect="non-scaling-stroke" />
               <line x1="0" x2={x(at)} y1="78" y2="78" stroke="#fff" strokeWidth="3" vectorEffect="non-scaling-stroke" />
             </svg>
-            {levels.map((_, i) => (
-              <span key={i} aria-hidden="true" className={`absolute top-[78%] size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white ${i <= at ? "bg-white" : "bg-blue"}`} style={{ left: `${x(i)}%` }} />
-            ))}
             <svg viewBox="6.3 6.8 19.6 18.4" aria-hidden="true" className="absolute top-[82%] w-9 -translate-x-1/2 -translate-y-full transition-[left] duration-700 ease-out sm:w-11" style={{ left: `${x(at)}%` }}>
               <path d={BOAT} fill="#fff" stroke="var(--color-blue)" strokeWidth=".7" strokeLinejoin="round" paintOrder="stroke" />
             </svg>
@@ -72,14 +69,6 @@ export default function River({
                 <polyline points={line(0, at)} fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
               )}
             </svg>
-            {levels.map((v, i) => (
-              <span
-                key={i}
-                aria-hidden="true"
-                className={`absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white transition-[top] duration-500 ${i <= at ? "bg-white" : "bg-blue"}`}
-                style={{ left: `${x(i)}%`, top: `${y(v)}%` }}
-              />
-            ))}
             <svg
               viewBox="6.3 6.8 19.6 18.4"
               aria-hidden="true"
