@@ -6,43 +6,26 @@ on:
 permissions:
   contents: read
 jobs:
-  collect:
+  collect_month_fallback:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 1
       matrix:
         include:
-          - batch: retry-small-078340-20260721
-            start: '20260721'
-            stop: '20260831'
-            codes: '078340'
-          - batch: retry-small-457600-20240601
-            start: '20240601'
-            stop: '20240710'
-            codes: '457600'
-          - batch: retry-small-457600-20240710
-            start: '20240710'
-            stop: '20240819'
-            codes: '457600'
-          - batch: retry-small-457600-20240819
-            start: '20240819'
-            stop: '20240930'
-            codes: '457600'
+          - batch: "01"
+            plan: '{"20260731":["078340"]}'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Collect one stock history range per requested code
+      - name: Collect flagged missing month-ends by market date
         env:
           FSC_STOCK_SERVICE_KEY: ${{ secrets.FSC_STOCK_SERVICE_KEY }}
-          NARU_CODES: ${{ matrix.codes }}
-          NARU_START: ${{ matrix.start }}
-          NARU_STOP: ${{ matrix.stop }}
+          NARU_DATE_PLAN: ${{ matrix.plan }}
         run: |
-          timeout --kill-after=5s 115s python3 -B tools/market/collect_stock_range.py --db "$RUNNER_TEMP/stock-range.sqlite" \
-            --start "$NARU_START" --stop "$NARU_STOP" --codes "$NARU_CODES" --page-size 150
+          python3 -B tools/market/peer_date_probe.py --db "$RUNNER_TEMP/stock-range.sqlite" --plan "$NARU_DATE_PLAN"
       - name: Encrypt stock observations
         if: always()
         env:
@@ -71,7 +54,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: naru-q39-peer-stock-${{ matrix.batch }}-encrypted
+          name: naru-q39-peer-stock-month-fallback-${{ matrix.batch }}-encrypted
           path: ${{ runner.temp }}/history.sqlite.gpg
           if-no-files-found: error
           retention-days: 30
