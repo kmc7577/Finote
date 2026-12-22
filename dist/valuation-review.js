@@ -8,7 +8,9 @@ const FinoteReview=(()=>{
   const {data:d,result,init}=v;
   if(!p)return '실적 전망이 보류됐어요. 기준 실적과 변화율을 먼저 확인해 주세요.';
   const {base:b,model:x}=p;
+  if(p.peerSet&&'multiple' in d&&!(d.multiple>0))return '같은 기준의 비교기업 배수나 평가 입력이 더 필요해요.';
   if(finite(result.value)){
+   if(init.benchmark?.kind==='peer')return '같은 월말을 맞춘 비교기업 배수를 반영했어요. '+(init.benchmark.warning||'');
    if(id==='rim')return x.startingBook?.type==='verified'?'기초 순자산과 예상 이익·배당을 함께 반영해요.':'공시 자본과 주식 수 가정으로 한 주의 순자산을 추정했어요.';
    if(id==='pbr')return (init.benchmark?'업종 배수':'1배 예시')+'로 예상 순자산을 비교해요.';
    if(id==='ddm')return x.config.payoutCash!=null?'배당 금액을 고정해 실적만 바꿔도 값은 같아요.':'이익 중 배당으로 줄 비중을 적용해요.';

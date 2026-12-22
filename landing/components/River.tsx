@@ -58,7 +58,7 @@ export default function River({
     <div className="bg-blue text-white">
       <div className={`mx-auto grid ${hero ? "max-w-6xl" : "max-w-5xl"} grid-cols-[repeat(auto-fit,minmax(min(100%,7.5rem),1fr))] gap-x-6 gap-y-3 px-5 py-4 sm:px-8 md:grid-cols-[minmax(9rem,auto)_1fr_minmax(9rem,auto)] md:items-center md:gap-x-10 md:py-8`}>
         <ShoreText {...left} />
-        <div role="img" aria-label={summary} className="order-last col-span-full mt-1 px-4 md:order-none md:col-span-1 md:mt-0">
+        <div role="img" aria-label={summary} className="order-last col-span-full mt-7 px-4 md:order-none md:col-span-1 md:mt-0">
           <div className={`relative h-20 ${hero ? "md:h-44" : "md:h-36"}`}>
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
               <line x1="0" x2="100" y1="50" y2="50" stroke="#fff" strokeOpacity=".5" strokeDasharray="2 6" vectorEffect="non-scaling-stroke" />
