@@ -5,11 +5,13 @@ export function AnswerScale({
   onPick,
   label,
   compact = false,
+  notes,
 }: {
   choices: string[];
   picked?: number;
   onPick: (i: number) => void;
   label: string;
+  notes?: readonly string[]; // 보기마다 실제로 적용하는 폭
   compact?: boolean; // 짧은 보기: 좁은 화면에서도 가로로 둔다
 }) {
   return (
@@ -26,10 +28,10 @@ export function AnswerScale({
               className={`flex items-center justify-center gap-1.5 text-balance border-line px-2 text-center text-[0.95rem] font-semibold transition-colors focus-visible:-outline-offset-4 ${
                 compact
                   ? "min-h-16 border-l px-1 text-sm first:border-l-0 sm:text-[0.95rem]"
-                  : "min-h-12 border-t first:border-t-0 md:min-h-16 md:border-l md:border-t-0 md:first:border-l-0"
+                  : "min-h-11 border-t first:border-t-0 md:min-h-16 md:border-l md:border-t-0 md:first:border-l-0"
               } ${on ? "bg-blue text-white focus-visible:outline-white" : "bg-paper text-ink hover:bg-blue-tint active:bg-blue-tint"}`}
             >
-              {c}
+              <span className={notes ? "flex-1 md:flex-none" : ""}>{c}{notes && <span className={`ml-2 whitespace-nowrap font-normal md:ml-0 md:mt-0.5 md:block ${on ? "text-white" : "text-muted"}`}>{notes[i]}</span>}</span>
             </button>
           );
         })}

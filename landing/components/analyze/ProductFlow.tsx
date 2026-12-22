@@ -6,15 +6,10 @@ import SamsungFlow, { SamsungOverview } from "./SamsungFlow";
 import GeneralFlow from "./GeneralFlow";
 import River from "../River";
 import { AnswerScale } from "../AnswerScale";
+import { methodName, RATES, rateText, type Input, type Output, type Sensitivity } from "@/lib/report-types";
+import PdfButton from "./PdfButton";
 import { Btn, Details, EngineHtml, Footer, Note, Source, Title } from "./ui";
 
-type Input = {
-  name:string; code:string; receipt:string; intro:string; period:string; target_period:string;
-  recommended:string; recommendationReason:string; engineReceipts:string[]; engineEnd:string; caveat?:string;
-  cost:{rule:string; why:string; limit?:string};
-  questions:{active:boolean; id:string; product:string; driver:string; question:string;
-    lead:string; scope:string; choices:string[]}[];
-};
 type Props = {company:{id:string; code:string}; onCalculator:()=>void};
 
 // AnalyzeApp keys this component by issuer. Never display another company's response.
@@ -42,25 +37,7 @@ export default function ProductFlow(props:Props) {
   if(!input) return <p role="status" className="pt-8 text-ink-soft">질문을 불러오고 있어요.</p>;
   return <Analysis {...props} input={input}/>;
 }
-type Method = { id: string; usable: boolean; state: string; reason: string; value: number | null };
-type Report = {
-  answers:Record<string,{pct:number;status:string}>;
-  salesWon: number; opWon: number; netWon: number; eps: number; bps: number;
-  limitations?:string; method: string; assumptions: string[]; note: string;
-  valuation: { value: number; reason: string; steps: [string,number,string][]; warnings: string[] };
-};
-type Output = {
-  id: number; error?: string; methods: Method[]; report: Report; base: Report;
-  path: {op:number|null; value:number|null}[];
-  effects: {id:string; sales:number; op:number; value:number|null; scope:string}[];
-};
-const names: Record<string,string> = {
-  pbr:"순자산 기준 (PBR)", per:"이익 기준 (PER)", "per-normal":"평균 이익 기준 (정상화 PER)",
-  dcf:"현금흐름 할인 (DCF)", nav:"순자산가치 (NAV)", ddm:"배당 할인 (DDM)",
-  rim:"잔여이익 (RIM)", fcfe:"주주 현금흐름 (FCFE)", "reverse-dcf":"역산 DCF",
-  "ev-sales":"EV/Sales", "ev-ebitda":"EV/EBITDA", "ev-ebit":"EV/EBIT", pffo:"P/FFO",
-};
-const label = (id:string) => names[id] ?? id.toUpperCase();
+const label = methodName;
 const won = (x:number|null) => x == null ? "계산 보류" : fmt.nf(x,0)+"원";
 const money = (x:number) => fmt.krw(x/1e8);
 // 받침이 있으면 ‘이에요’, 없으면 ‘예요’
@@ -96,6 +73,7 @@ function Analysis({company,input,onCalculator}:Props & {input:Input}) {
   const [error,setError] = useState("");
   const worker = useRef<Worker|null>(null);
   const latest = useRef(0);
+  const latestPdf = useRef(0);
   const qs = input.questions.filter(q=>q.active);
   const n = qs.length;
   const q = qs[page-1];
@@ -121,6 +99,20 @@ function Analysis({company,input,onCalculator}:Props & {input:Input}) {
     setMethod(selected);
     worker.current?.postMessage({id:++latest.current,answers:next,method:selected});
   }
+  // PDF를 누를 때만 계산한다. 화면 계산과 번호가 섞이지 않게 문자 id를 쓴다.
+  function sensitivity(selected:string) {
+    return new Promise<Sensitivity>((resolve,reject)=>{
+      const w = worker.current, id = "pdf-"+(++latestPdf.current);
+      if(!w) return reject(Error("no worker"));
+      const done = ({data}:MessageEvent<{id:string;error?:string;sensitivity?:Sensitivity}>)=>{
+        if(data.id!==id) return;
+        w.removeEventListener("message",done);
+        if(data.sensitivity) resolve(data.sensitivity); else reject(Error(data.error));
+      };
+      w.addEventListener("message",done);
+      w.postMessage({id,answers,method:selected,sensitivity:true});
+    });
+  }
   const impact = output?.effects[page-1];
   const back = <Btn variant="ghost" className="-ml-6" onClick={()=>go(page-1)}>이전</Btn>;
   const old = <Btn variant="ghost" className="-ml-6" onClick={()=>setLegacy(true)}>기존 분석과 저장 기록 열기</Btn>;
@@ -141,8 +133,10 @@ function Analysis({company,input,onCalculator}:Props & {input:Input}) {
   const thing = byValue ? "한 주의 가치" : "영업이익";
   const sources = `금융감독원 OpenDART ${input.engineReceipts.some(id=>id!==input.receipt)?"사업·분기보고서":"사업보고서"}`;
   const asOf = input.engineEnd.replaceAll("-",".")+" 기준";
-  const river = <div className="mx-[calc(50%-50vw)] mb-8 sm:mb-10">
+  const change = !drawn||!Object.keys(answers).length ? "" : Math.abs(drift)<1 ? "변화 없음" : (drift>0?"+":"−")+show(Math.abs(drift));
+  const river = <div className={"mx-[calc(50%-50vw)] "+(q?"mb-4 sm:mb-8":"mb-8 sm:mb-10")}>
     <River
+      slim={q?{text:drawn?<><span className="text-ink-soft">영업이익</span> {show(start ?? null)} <span aria-hidden="true">→</span><span className="sr-only">에서</span> <b>{show(end ?? null)}</b>{change && <span className="ml-2 font-semibold">{change}</span>}</>:"계산 준비 중"}:undefined}
       at={at}
       scale={Math.abs(start ?? 0)*0.1}
       levels={[0,...(drawn ? drawn.path.map(p=>{const v=byValue?p.value:p.op;return v==null||start==null?0:v-start;}) : qs.map(()=>0))]}
@@ -176,9 +170,8 @@ function Analysis({company,input,onCalculator}:Props & {input:Input}) {
     {river}
     <p className="mb-2 font-semibold text-blue">질문 {n}개 중 {page}번째, {q.product}</p>
     <Title focusKey={q.id}>{q.question}</Title>
-    <p className="mb-5 mt-3 max-w-3xl whitespace-pre-line leading-relaxed text-ink-soft sm:text-lg">{q.lead}</p>
-    <p className="mb-3 text-[0.95rem] text-muted">조금은 5%, 많이는 10%로 계산해요. 회사 전망이 아니라 나루의 연습용 눈금이에요.</p>
-    <AnswerScale label={q.question} choices={q.choices} picked={answers[q.id]}
+    <p className="mb-3 mt-2 max-w-3xl whitespace-pre-line sm:mb-5 sm:mt-3 leading-relaxed text-ink-soft sm:text-lg">{q.lead}</p>
+    <AnswerScale label={q.question} notes={RATES.map(rateText)} choices={q.choices} picked={answers[q.id]}
       onPick={i=>calculate({...answers,[q.id]:i},method)}/>
     <div role="status" className="mt-3 min-h-14 text-lg text-ink">
       {impact && answers[q.id] !== undefined && (answers[q.id]>=5
@@ -186,6 +179,7 @@ function Analysis({company,input,onCalculator}:Props & {input:Input}) {
         : answers[q.id]===2 ? <p>지금 수준 그대로 계산해요.</p>
         : <p>이 답 하나로 {revenue} <b><Delta value={impact.sales}/></b>, 영업이익 <b><Delta value={impact.op}/></b> 달라져요.</p>)}
     </div>
+    <p className="mt-1 max-w-3xl text-[0.8125rem] leading-relaxed text-muted">5%와 10%는 회사 전망이 아니라 나루의 연습용 눈금이에요. {input.period} 영업이익 출처: OpenDART, {asOf}</p>
     <Details summary="내 답은 어디에 들어가나요?">
       <p>고른 폭은 아래 범위에 한 번만 적용해요.</p><p>{q.scope}</p>
     </Details>
@@ -217,7 +211,7 @@ function Analysis({company,input,onCalculator}:Props & {input:Input}) {
       })}
     </tbody>
   </table></div>
-    <p className="mt-2 text-[0.8125rem] text-muted">{input.period} 실적 출처: {sources}, {asOf}</p>
+    <p className="mt-2 text-[0.8125rem] text-muted">{input.period} 실적 출처: {sources}, {asOf}. 한 주당 순자산의 왼쪽 값은 모두 비슷하다고 볼 때의 전망이에요.</p>
   </>;
 
   // 답 하나하나가 만든 차이. 이 앱에서 가장 먼저 읽혀야 하는 내용이라 접지 않는다.
@@ -225,20 +219,26 @@ function Analysis({company,input,onCalculator}:Props & {input:Input}) {
   const widest = Math.max(...sizes.map(Math.abs));
   const top = sizes.findIndex(v=>Math.abs(v)===widest);
   const alone = widest>0 && sizes.every((v,i)=>i===top||Math.abs(v)<widest*0.99);
+  const now = byValue?r.valuation.value:r.opWon, from = byValue?base.valuation.value:base.opWon;
   const impacts = <section className="mt-10">
     <h2 className="font-thought text-2xl tracking-[-0.03em] text-ink">내 답이 만든 차이</h2>
     <p className="mt-2 max-w-3xl leading-relaxed text-ink-soft">
       {alone && <>{byValue?"한 주의 가치를":"영업이익을"} 가장 크게 움직인 답은 <b className="text-ink">{qs[top].product}의 {qs[top].driver}</b>{copula(qs[top].driver)}. </>}
-      그 답만 ‘비슷할 것 같아요’로 되돌렸을 때와 비교한 값이에요.
+      그 답만 ‘비슷할 것 같아요’로 되돌렸을 때와 비교한 값이에요. 폭을 바꾸면 바로 다시 계산해요.
     </p>
-    <ul className="mt-5 border-t border-line">{effects.map((e,i)=>{
-      const v=byValue?e.value:e.op, pct=r.answers[e.id].pct, choice=answers[e.id];
+    <div role="status" className="z-10 -mx-5 @min-[16rem]:sticky @min-[16rem]:top-16 mt-4 flex flex-wrap items-baseline gap-x-3 border-y border-line bg-paper px-5 py-3 sm:mx-0 sm:px-0">
+      <span className="text-[0.95rem] text-ink-soft">{byValue?"내 답대로 본 한 주의 가치":`${input.target_period} 영업이익 전망`}</span>
+      <b className="text-xl text-ink">{byValue?won(now):money(now)}</b>
+      {now===from?<span className="text-muted">기준과 같음</span>:<b><Delta value={now-from} perShare={byValue}/></b>}
+    </div>
+    <ul>{effects.map((e,i)=>{
+      const v=byValue?e.value:e.op, choice=answers[e.id];
       return <li key={e.id} className="border-b border-line py-4">
         <div className="grid items-center gap-x-8 gap-y-3 md:grid-cols-[1fr_1fr]">
           <div>
             <p className="font-semibold text-ink">{qs[i].question}</p>
             <p className="mt-0.5 text-[0.95rem] text-ink-soft">{qs[i].choices[choice]}
-              <span className="ml-2 text-muted">{choice>=5?"답하지 않아 지금 수준으로 둠":choice===2?"지금 수준 유지":(pct>0?"+":"−")+Math.abs(pct)+"% 적용"}</span></p>
+              <span className="ml-2 text-muted">{choice>=5?"답하지 않아 지금 수준으로 둠":choice===2?"지금 수준 유지":rateText(RATES[choice])+" 적용"}</span></p>
           </div>
           <div>
             <p className="text-lg font-bold"><span className="sr-only">{thing} </span>{v===0?<span className="font-medium text-muted">변화 없음</span>:<Delta value={v} perShare={byValue}/>}</p>
@@ -248,12 +248,16 @@ function Analysis({company,input,onCalculator}:Props & {input:Input}) {
             </div>
           </div>
         </div>
+        <div role="group" aria-label={`답 바꾸기: ${qs[i].question}`} className="mt-3 grid max-w-xl grid-cols-[repeat(auto-fit,minmax(3.25rem,1fr))] overflow-hidden rounded-xl border border-[#8b9ab8]">
+          {RATES.map((rate,k)=><button key={rate} type="button" aria-pressed={choice===k} aria-label={`${qs[i].choices[k]}, ${rateText(rate)}`}
+            onClick={()=>calculate({...answers,[e.id]:k},method)}
+            className={`min-h-11 border-l border-line text-[0.95rem] first:border-l-0 focus-visible:-outline-offset-4 ${choice===k?"bg-blue font-semibold text-white focus-visible:outline-white":"text-ink hover:bg-blue-tint"}`}>{rateText(rate)}</button>)}
+        </div>
         <details className="group mt-1">
           <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-[0.95rem] font-medium text-blue underline decoration-blue/30 underline-offset-4 [&::-webkit-details-marker]:hidden">{v?"왜 이만큼 달라졌나요?":"이 답 자세히 보기"}</summary>
           <div className="max-w-3xl space-y-2 pb-2 leading-relaxed text-ink-soft">
             <p>{revenue} <Delta value={e.sales}/>, 영업이익 <Delta value={e.op}/>{byValue && <>, 한 주의 가치 <Delta value={e.value} perShare/></>}</p>
             <p>{e.scope}</p>
-            <Btn onClick={()=>go(i+1)}>이 답 바꿔 보기</Btn>
           </div>
         </details>
       </li>;
@@ -316,6 +320,7 @@ function Analysis({company,input,onCalculator}:Props & {input:Input}) {
       {isRecommended?"이 회사에 추천하는 ":"직접 고른 "}<b>{label(r.method)}</b> 방법으로 계산했어요. {gap===0?<>모두 비슷하다고 볼 때와 같아요.</>:<>모두 비슷하다고 볼 때의 {won(base.valuation.value)}과 비교하면 <b><Delta value={gap} perShare/></b> 차이예요.</>}
     </p>
     <p className="mt-2 text-[0.95rem] leading-relaxed text-muted">내 가정에 따른 계산값이에요. 실제 주가를 예측하거나 거래를 권하는 정보가 아니에요.</p>
+    <PdfButton key={r.method+JSON.stringify(answers)} input={input} output={output} answers={answers} sensitivity={()=>sensitivity(r.method)}/>
     {others}
     {impacts}
     <section className="mt-10">
@@ -334,6 +339,6 @@ function Analysis({company,input,onCalculator}:Props & {input:Input}) {
       </Source></p>)}
     </Details>
     {feedback}
-    <Footer>{back}<Btn variant="primary" onClick={()=>go(1)}>답을 바꿔 다시 건너기</Btn></Footer>
+    <Footer>{back}<Btn variant="primary" onClick={()=>go(1)}>처음부터 다시 답하기</Btn></Footer>
   </>;
 }

@@ -56,6 +56,19 @@ const scoped = await postcss([
 fs.writeFileSync(path.join(out, "engine.css"), scoped.css);
 console.log(`engine: ${list.length}개 스크립트, CSS ${cssFiles.length}개 → public/engine`);
 
+// 상세 리포트 PDF에 넣을 글꼴. 누를 때만 받도록 파일 하나로 묶는다.
+const assets = path.join(dist, "report-assets");
+const face = (name) => ({
+  font: fs.readFileSync(path.join(assets, name + ".zfont")).toString("base64"),
+  metrics: fs.readFileSync(path.join(assets, name + "-metrics.bin")).toString("base64"),
+  length: Number(fs.readFileSync(path.join(assets, name + "-size.txt"), "utf8")),
+});
+fs.writeFileSync(path.join(out, "report-fonts.json"), JSON.stringify({
+  license: fs.readFileSync(path.join(assets, "FONT-LICENSE.txt"), "utf8"),
+  body: face("finote-notes"),
+  heading: face("finote-headline"),
+}));
+
 // Keep the pinned valuation scripts out of the legacy window and script manifest.
 const source = path.resolve(here, "../q30");
 const workerDir = path.join(out, "q30");

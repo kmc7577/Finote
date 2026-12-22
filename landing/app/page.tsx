@@ -179,18 +179,18 @@ function Principles() {
 
 function Closing() {
   return (
-    <footer className="bg-blue text-white">
+    <footer className="bg-river text-ink">
       <div className={`${wrap} py-14 sm:py-20`}>
         <p className="font-thought text-[1.75rem] leading-snug tracking-[-0.04em] sm:text-[2.5rem]">
           요즘 잘될 것 같은 회사, 있나요?
         </p>
         <a
           href={links.analyze}
-          className="mt-7 inline-flex min-h-13 items-center rounded-full bg-white px-7 text-lg font-semibold text-blue hover:bg-blue-tint focus-visible:outline-white"
+          className="mt-7 inline-flex min-h-13 items-center rounded-full bg-blue px-7 text-lg font-semibold text-white hover:bg-blue-deep"
         >
           그 회사로 시작하기
         </a>
-        <p className="mt-14 max-w-2xl text-sm leading-relaxed text-white/90">
+        <p className="mt-14 max-w-2xl text-sm leading-relaxed text-ink-soft">
           나루는 투자 권유가 아니에요. 화면의 예상 실적과 한 주의 가치는 사용자의 답과 앱의 가정으로 계산한 값이에요. 실적
           자료는 금융감독원 OpenDART 정기보고서에서 가져왔어요.
         </p>

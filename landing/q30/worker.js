@@ -1,7 +1,7 @@
 // Classic worker. No DOM, network requests for projections, or access to localStorage.
 let session, data, baseline;
 self.onmessage = ({data: request}) => {
-  const {input, answers, method, id} = request;
+  const {input, answers, method, id, sensitivity} = request;
   try {
     if (input) {
       const row = pubCompanies().find(c => c.code === input.code);
@@ -11,6 +11,16 @@ self.onmessage = ({data: request}) => {
       data = input;
       session = NaruQ28.open(company, data);
       baseline = session.project();
+    }
+    if (sensitivity) {
+      // 상세 PDF의 표: 질문 하나의 답만 다섯 보기로 바꿔 본 한 주의 가치
+      const rows = data.questions.filter(q => q.active).map(q => ({id:q.id,
+        values:[0,1,2,3,4].map(i => {
+          const step = session.project({...answers,[q.id]:i});
+          return step.projection ? session.evaluate(step, method).value ?? null : null;
+        })}));
+      self.postMessage({id, sensitivity:rows});
+      return;
     }
     const result = session.project(answers);
     if (!result.projection) throw Error(result.reason);
