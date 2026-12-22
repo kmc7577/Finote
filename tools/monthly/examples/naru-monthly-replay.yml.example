@@ -1,0 +1,36 @@
+name: NARU monthly private rehearsal
+on:
+  workflow_dispatch:
+  schedule:
+    # After the previous KST civil day and its delayed publications can be audited.
+    - cron: '30 23 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: naru-monthly-private-rehearsal
+  cancel-in-progress: false
+jobs:
+  replay:
+    runs-on: [self-hosted, naru-private]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check data on the private rehearsal runner
+        env:
+          NARU_PRIVATE_DIR: ${{ vars.NARU_PRIVATE_DIR }}
+          NARU_WEB_BUILD: ${{ vars.NARU_WEB_BUILD }}
+          PYTHONPATH: tools/market
+        run: |
+          set -euo pipefail
+          test -n "$NARU_PRIVATE_DIR"
+          test -n "$NARU_WEB_BUILD"
+          test -s "$NARU_PRIVATE_DIR/verified-through"
+          python3 -B tools/monthly/run_update.py \
+            --checkpoint "$NARU_PRIVATE_DIR/checkpoint.sqlite" \
+            --baseline "$NARU_PRIVATE_DIR/baseline.json" \
+            --days "$NARU_PRIVATE_DIR/normalized-days.json" \
+            --through "$(cat "$NARU_PRIVATE_DIR/verified-through")" \
+            --web-build "$NARU_WEB_BUILD" \
+            --bundle "$NARU_PRIVATE_DIR/site-validation/peer-aggregates.json"

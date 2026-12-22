@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+/*
+  나루 디자인 기본값
+  - 파랑은 넓은 면에서도 눈이 편하도록 채도를 낮췄다. 나머지 파랑은 같은 색의 채도와 밝기만 바꾼 값이다.
+  - 오르면 빨강, 내리면 파랑: 국내 증권 화면의 관례이자 기존 앱과 같은 규칙.
+*/
+@theme {
+  --color-ink: #172339;
+  --color-ink-soft: #3a4760;
+  --color-muted: #5a6780;
+  --color-line: #e3e8f1;
+  --color-line-soft: #edf1f7;
+  --color-paper: #ffffff;
+  --color-wash: #f6f8fc;
+  --color-blue: #2459e7;
+  --color-blue-deep: #1a45bf;
+  --color-blue-tint: #eaf1ff;
+  --color-mist: #eef3ff;
+  --color-up: #c8283a;
+  --color-up-tint: #fff0f1;
+  --color-down: #2459e7;
+  --color-down-tint: #eaf1ff;
+
+  --font-sans: var(--font-plex), "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+
+  /* 본문보다 한 단계 작은 설명 글씨 */
+  --text-note: 0.95rem;
+}
+
+/* 세로가 짧은 휴대폰. 질문 화면의 여백과 제목을 줄여 보기 일곱 개가 한 번에 보이게 한다 */
+@custom-variant short (@media (max-width: 639.98px) and (max-height: 700px));
+
+html {
+  color: var(--color-ink);
+  background: var(--color-paper);
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+/* 휴대폰에서는 본문을 한 단계 작게 쓴다. 입력칸은 16px보다 작으면 iPhone이 화면을 확대하므로 그대로 둔다 */
+@media (max-width: 639.98px) {
+  :root {
+    --text-lg: 1rem;
+    --text-base: 0.9375rem;
+    --text-note: 0.9rem;
+  }
+  body {
+    font-size: var(--text-base);
+  }
+  :is(input, textarea, select) {
+    font-size: 1rem !important;
+  }
+}
+
+body {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 회사 주소로 바로 들어왔을 때, 화면 코드가 준비될 때까지 회사 찾기 화면 대신 안내를 보여 준다 */
+.route-wait {
+  display: none;
+}
+html[data-route] .route-wait {
+  display: block;
+}
+html[data-route] .route-wait ~ * {
+  display: none;
+}
+
+/* 휴대폰에서 아래에 고정된 막대가 키보드 초점을 가리지 않게 한다 */
+@media (max-width: 639.98px) {
+  html:has(.step-bar) {
+    scroll-padding-block: 5rem 6.5rem;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 3px;
+}
+
+/* 감싼 상자가 포커스 테두리를 그리는 입력칸은 테두리를 두 번 그리지 않는다 */
+.ring-by-parent:focus-visible {
+  outline: none;
+}
+
+/* 단계가 바뀔 때 코드로 초점을 옮기는 제목에는 테두리를 그리지 않는다 */
+#q-title:focus-visible,
+#analyze-main:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* 계산 코드가 그리는 매출 막대는 브라우저 기본 초록색이라 나루 파랑으로 맞춘다 */
+.engine-inline meter::-webkit-meter-optimum-value {
+  background: var(--color-blue);
+}
+.engine-inline meter::-moz-meter-bar {
+  background: var(--color-blue);
+}
