@@ -105,11 +105,99 @@ const NaruQ28 = (() => {
     }
   }
 
+  // Only replace an undated annual fallback. The catalog amount and receipt still
+  // have to match. Both periods must be whole fiscal years, two years apart.
+  function fiscalHorizon(h,d) {
+    const f=d.fiscalWindow;
+    if(!f) return h;
+    const y=h.row[0], month=f.endMonth;
+    requireThat(h.kind==='annual' && h.dateKnown===false && h.end===y+'-12-31' &&
+      Number.isInteger(y) && Number.isInteger(month) && month>=1 && month<12 &&
+      h.receipts.includes(d.receipt) && d.receipt===f.receipt && f.scope===h.scope &&
+      typeof f.source==='string' && f.source.trim() && d.align,'결산 근거 오류');
+    const end=n=>new Date(Date.UTC(n,month,0)).toISOString().slice(0,10);
+    const start=new Date(Date.UTC(y-1,month,1)).toISOString().slice(0,10);
+    requireThat(f.start===start && d.engineEnd===end(y) && f.target===end(y+2) &&
+      d.verifiedStatement?.end===d.engineEnd && d.verifiedStatement?.common>0 &&
+      f.target.slice(0,4)==='2027','결산 기간 오류');
+    return {...h,end:d.engineEnd,target:f.target,dateKnown:true,months:24};
+  }
+
+  // Keep the historical row intact. Only the two future fiscal years use the
+  // stated operating add-back and current-period tax expense assumption.
+  function planningBase(b,h,d) {
+    const n=d.planning, v=d.verifiedStatement;
+    if(!n) return;
+    requireThat(h.kind==='annual' && h.dateKnown===true && h.months===24 &&
+      b.automatic===true && !b.financial && !v?.bridge && d.allocation==='ratio' &&
+      [v?.parentWon,v?.netWon,n.pretaxWon,n.taxWon,n.currentTaxWon,n.expenseWon,
+       n.operatingWon,n.expenseCeilingWon].every(finite) &&
+      n.pretaxWon-n.taxWon===v.netWon && n.currentTaxWon>=0 &&
+      n.expenseWon>=0 && n.expenseWon<=n.expenseCeilingWon &&
+      n.expenseCeilingWon<=won(b.sales)-n.operatingWon &&
+      n.operatingWon===d.op && Math.abs(won(b.op)-n.operatingWon)<=10000 &&
+      typeof n.source==='string' && n.source.trim() && typeof n.note==='string' &&
+      n.note.trim() && finite(b.parentRatio) && b.parentRatio>0,'미래 손익 조정 근거 오류');
+    if(finite(b.pretax)) requireThat(Math.abs(won(b.pretax)-n.pretaxWon)<=10000,'세전손익 대조 오류');
+    b.op=(n.operatingWon+n.expenseWon)/E;
+    b.pretax=(n.pretaxWon+n.expenseWon)/E;
+    b.tax=n.currentTaxWon/E;
+    b.net=b.pretax-b.tax;
+    b.parentNI=b.net*b.parentRatio;
+    b.annualDifference=true;
+    b.fixedCurrentTax=true;
+  }
+
+  // A September update and a paid common issue. The catalog filing remains
+  // the identity check, while the new filing is mandatory for the roll-forward.
+  function rollForward(h,b,d) {
+    const r=d.rollForward, issuance=r.additionalCommon>0;
+    requireThat(!d.fiscalWindow && !d.planning && !d.commonEvidence && !d.verifiedStatement &&
+      h.kind==='annual' && h.dateKnown && h.end==='2025-12-31' && h.scope===r.scope &&
+      h.receipts.includes(d.receipt) && r.end==='2026-09-30' && r.receipt!==d.receipt &&
+      r.receipts.length===2 && r.receipts.includes(r.receipt) && r.receipts.includes(d.receipt) &&
+      /^2026(10|11|12)\d{8}$/.test(r.receipt) && r.source?.trim() && !b.financial,'분기 출처 오류');
+    const rows=[r.annual,r.recent,r.previous];
+    requireThat(rows.every(a=>Array.isArray(a) && a.length===6 && a.every(Number.isSafeInteger) &&
+      a[0]>0 && a[2]-a[3]===a[4] && a[4]===a[5]) &&
+      [0,1,4].every((j,i)=>Math.abs(r.annual[j]-won(h.row[i+1]))<=10000),'연간·분기 합계 오류');
+    const amounts=[r.salesWon,r.opWon,r.pretaxWon,r.taxWon,r.netWon,r.parentWon];
+    requireThat(amounts.every((x,i)=>x===r.annual[i]+r.recent[i]-r.previous[i]) &&
+      d.sales===r.salesWon && d.op===r.opWon && d.parentWon===r.parentWon &&
+      r.taxWon>=0 && (issuance ? r.netWon<0 && r.pretaxWon<0 && r.dividendWon===0 :
+        r.netWon>0 && r.pretaxWon>0 && r.taxWon/r.pretaxWon<=.6 &&
+        r.dividendWon>=0 && r.dividendWon<=r.parentWon),'최근 네 분기 대조 오류');
+    const fees=r.issueFeesWon??0;
+    requireThat([r.common,r.issued,r.own,r.additionalCommon,r.equityWon,r.issuePriceWon,fees,
+        r.forecastCommon,r.adjustedEquityWon,r.proceedsWon].every(Number.isSafeInteger) &&
+      r.common>0 && r.own>=0 && r.issued-r.own===r.common && r.additionalCommon>=0 &&
+      r.common+r.additionalCommon===r.forecastCommon && r.equityWon>0 &&
+      r.proceedsWon===r.issuePriceWon*r.additionalCommon &&
+      fees>=0 && r.equityWon+r.proceedsWon-fees===r.adjustedEquityWon && r.shareNote?.trim() &&
+      (issuance ? r.issuePriceWon>0 && fees<r.proceedsWon &&
+      /^2026-(10|11|12)-[0-3]\d$/.test(r.paidDate) &&
+      Number.isFinite(Date.parse(r.paidDate)) && new Date(r.paidDate).toISOString().slice(0,10)===r.paidDate &&
+      r.paidDate<=r.asOf && r.asOf<='2026-12-31' : fees===0 && r.issuePriceWon===0 && r.paidDate==null),'납입 또는 자본 조정 오류');
+    Object.assign(b,{sales:r.salesWon/E,op:r.opWon/E,net:r.netWon/E,pretax:r.pretaxWon/E,
+      tax:r.taxWon/E,end:r.end,dateKnown:true,automatic:true,annualDifference:true,
+      da:null,capexPpe:null,capexIntangible:null,nwc:null,actualEPS:null,sameEpsWindow:false,
+      fixedCurrentTax:issuance});
+    d.verifiedStatement={...r,receipt:d.receipt,equityWon:r.adjustedEquityWon,quarterReceipt:r.receipt};
+    return {...h,kind:'ttm',end:r.end,months:15,receipts:r.receipts,row:[2026,b.sales,b.op,b.net]};
+  }
+
   function open(company, input) {
-    requireThat(typeof input.code==='string' && /^\d{6}$/.test(input.code) && company.code===input.code && ['Q2.8','Q2.9'].includes(input.version),'기업 또는 버전 오류');
+    requireThat(typeof input.code==='string' && /^\d{6}$/.test(input.code) && company.code===input.code && ['Q2.8','Q2.9','Q2.9.1'].includes(input.version),'기업 또는 버전 오류');
     const data=structuredClone(input);
-    const original=FinoteBusiness.prepare(company), {h}=original;
+    const original=FinoteBusiness.prepare(company), update=data.version==='Q2.9.1';
+    const dated=update ? fiscalHorizon(original.h,data) : original.h;
     const p={...original.p,base:{...original.p.base}};
+    const rolled=update && !!data.rollForward;
+    const h=rolled ? rollForward(dated,p.base,data) : dated;
+    if(h!==original.h) {
+      p.h=h;
+      Object.assign(p.base,{end:h.end,dateKnown:true,annualDifference:true});
+    }
     // Avoid replacing disclosed attributable profit with the balance-sheet equity fraction.
     if (finite(data.parentWon)) {
       const b=p.base;
@@ -135,12 +223,18 @@ const NaruQ28 = (() => {
       b.shareNote=b.epsShareNote='사업보고서 기말 유통 보통주 '+e.end.toLocaleString('ko-KR')+
         '주를 전망 기간 내내 유지해요. 과거 가중평균과 다를 수 있어요.';
     }
-    if(data.version==='Q2.9') reconcile(p.base,h,data);
-    const ctx={...original,p};
+    if(data.version!=='Q2.8') reconcile(p.base,h,data);
+    if(rolled) data.verifiedStatement=data.rollForward;
+    if(update) planningBase(p.base,h,data);
+    const ctx={...original,h,p};
     const questions=data.questions.filter(q=>q.active);
     groupAnswers(questions,{});
     const sales=won(h.row[1]), op=won(h.row[2]);
     const rule=data.cost;
+    const planned=update && !!data.planning;
+    const operating=planned ? won(p.base.op) : op;
+    if(planned && data.planning.expenseWon) requireThat(finite(rule.variableWon) && rule.rule==='linked' &&
+      rule.variableBaseWon===data.sales && !rule.groups,'조정 비용의 연동 범위 오류');
     const matches=h.scope===data.engineScope && h.end===data.engineEnd &&
       h.receipts.includes(data.receipt) && sales>0 && finite(op) &&
       finite(data.engineSalesWon) && finite(data.engineOpWon) && Math.abs(sales-data.engineSalesWon)<1 && Math.abs(op-data.engineOpWon)<1;
@@ -166,14 +260,22 @@ const NaruQ28 = (() => {
         if (!finite(increment)) return hold('해당 사업의 비용·계약 확인 필요');
         change+=increment;
       }
-      const scenario={...reference.scenario,sales:gross.salesWon/E,op:(op+change)/E,targetOnly:true,
+      const scenario={...reference.scenario,sales:gross.salesWon/E,op:(operating+change)/E,targetOnly:true,
         holdExceptionalBridge:data.holdExceptionalBridge===true};
       const x=FinoteProjection.derive(p.base,scenario,{});
-      if(data.version==='Q2.9' && (data.verifiedStatement?.common || data.verifiedStatement?.observedCommon)){
+      if(data.version!=='Q2.8' && (data.verifiedStatement?.common || data.verifiedStatement?.observedCommon)){
         x.sharesRule=p.base.shareNote;
         if(x.book) x.bookRule='공시 자본에 누적 지배주주 이익을 더하고 배당을 뺀 뒤, 전망에 적용한 주식 수로 나눠요. 별도 자본 변동은 반영하지 않아요.';
       }
-      if(data.version==='Q2.9'&&data.verifiedStatement?.dividendNote) x.payoutRule=data.verifiedStatement.dividendNote;
+      if(data.version!=='Q2.8'&&data.verifiedStatement?.dividendNote) x.payoutRule=data.verifiedStatement.dividendNote;
+      if(rolled && data.rollForward.additionalCommon>0) {
+        x.netRule='최근 네 분기의 영업 외 손익과 세금을 같은 금액으로 유지해요.';
+        x.bookRule='9월 말 자본에 납입된 신주대금을 한 번 더하고, 직전 1년 손익의 ¼과 목표 연도 손익을 반영해요.';
+      }
+      if(planned) {
+        requireThat(Math.abs(won(x.ni)-(won(p.base.net)+change))<.01,'당기세금 유지 대조 오류');
+        x.netRule=data.planning.note;
+      }
       return Object.freeze({...gross,token,opWon:won(scenario.op),netWon:won(x.ni),parentWon:won(x.parentNI),
         pretaxWon:won(x.netParts?.pretax ?? (finite(p.base.pretax) ? p.base.pretax+change/E : null)),commonWon:won(x.commonNI),
         eps:x.eps,bps:x.book?.bps??null,projection:{...p,model:x,r:scenario}});
@@ -182,6 +284,8 @@ const NaruQ28 = (() => {
       requireThat(result.token===token,'다른 분석의 전망');
       if(cache.has(result)) return cache.get(result);
       const list=FinoteReview.assess(company,result.projection || baseline).map(m=>{
+        if(rolled && !['pbr','nav'].includes(m.id)) return {...m,ready:false,value:null,
+          referenceOnly:false,state:'자료 부족',reason:'분기 기준 변경 후 해당 방법의 기간별 보정 입력을 확인하지 못했어요.'};
         const allowed=m.ready && m.unit==='원' && ['추천','사용 가능'].includes(m.state);
         const preferred=allowed && data.recommended===m.id && !!result.projection;
         return {...m,value:m.value??null,referenceOnly:!result.projection,
@@ -195,6 +299,7 @@ const NaruQ28 = (() => {
       if (!result.projection || !method) return {method,value:null,reason:result.reason||'추천 보류'};
       const entry=methods(result).find(m=>m.id===method);
       requireThat(entry,'평가법 오류');
+      if(rolled && !['pbr','nav'].includes(method)) return {method,value:null,state:entry.state,reason:entry.reason};
       const v=valuationPreview(company,method,result.projection);
       return {method,value:v.result.value??null,unit:entry.unit,reason:entry.reason,state:entry.state,
         inputs:v.data,steps:v.result.steps||[],warnings:v.result.warnings||[]};
@@ -202,7 +307,8 @@ const NaruQ28 = (() => {
     function report(result,method=data.recommended) {
       const valuation=evaluate(result,method), x=result.projection?.model;
       return {code:data.code,version:data.version,period:data.period,target:data.target_period,
-        basis:data.alignmentNote,...(data.version==='Q2.9'?{statement:data.verifiedStatement||null,limitations:data.caveat||null}:{}),company:data.name,scope:data.engineScope,engineReceipts:data.engineReceipts,receipt:data.receipt,method,valuation,answers:result.states,
+        basis:data.alignmentNote,...(update?{window:{end:h.end,target:h.target,months:h.months,aligned:!!data.align && matches},
+          planning:data.planning||null}:{}),...(data.version!=='Q2.8'?{statement:data.verifiedStatement||null,limitations:data.caveat||null}:{}),company:data.name,scope:data.engineScope,engineReceipts:data.engineReceipts,receipt:data.receipt,method,valuation,answers:result.states,
         allocation:data.allocation,businesses:result.steps,salesWon:result.salesWon,opWon:result.opWon,netWon:result.netWon,pretaxWon:result.pretaxWon,parentWon:result.parentWon,
         commonWon:result.commonWon,eps:result.eps,bps:result.bps,cost:rule,
         assumptions:[x?.sharesRule,x?.netRule,x?.bookRule,x?.payoutRule].filter(Boolean),
