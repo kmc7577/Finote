@@ -39,8 +39,74 @@ const NaruQ28 = (() => {
     return step.delta*(1-rule.variableWon/base);
   }
 
+  // Q2.9 opt-in. Work on the session's copy. Financial evidence never changes the catalog.
+  function reconcile(b,h,d) {
+    const v=d.verifiedStatement;
+    if(!v) return;
+    requireThat((v.issued==null && v.own==null || v.common!=null) &&
+      (v.parentWon==null || v.netWon!=null) &&
+      (d.parentWon==null || v.parentWon==null || Math.abs(v.parentWon-d.parentWon)<1),
+      '추가 근거의 필수값 또는 귀속 금액 오류');
+    requireThat(h.end===v.end && b.end===v.end && h.scope===v.scope &&
+      h.receipts.includes(v.receipt) && v.receipt===d.receipt &&
+      typeof v.source==='string' && v.source.trim().length>0,'추가 근거의 기간·범위·출처 오류');
+    if(v.netWon!=null) {
+      requireThat(finite(v.netWon) && finite(b.net) && Math.abs(won(b.net)-v.netWon)<=10000,'공시 순이익 대조 오류');
+      b.net=v.netWon/E;
+    }
+    if(v.parentWon!=null) {
+      requireThat(finite(v.parentWon) && finite(b.net) && b.net!==0,'귀속 이익 대조 오류');
+      b.parentNI=v.parentWon/E;
+      b.parentRatio=d.allocation==='fixedMinority'?null:b.parentNI/b.net;
+      requireThat(b.parentRatio===null?b.annualDifference===true:b.parentRatio>0&&b.parentRatio<=1.5,'지배주주 배분 오류');
+    }
+    if(v.common!=null || v.observedCommon!=null) {
+      const {issued,own,common,preferred=0,additionalCommon=0,splitFactor=1,preferredExtra=0}=v;
+      const observed=v.observedCommon!=null;
+      if(observed) {
+        requireThat([issued,own,common].every(n=>n==null) && Number.isSafeInteger(v.observedCommon) &&
+          v.observedCommon>0 && splitFactor===1 && !additionalCommon &&
+          typeof v.shareSource==='string' && v.shareSource.startsWith('https://') &&
+          /^\d{4}-\d{2}-\d{2}$/.test(v.observedOn) && v.observedOn>v.end,'후속 유통주식 수 근거 오류');
+      } else {
+        requireThat([issued,own,common].every(Number.isSafeInteger) && own>=0 &&
+          issued-own===common && common>0,'유통 수량 또는 배분 오류');
+      }
+      requireThat([preferred,additionalCommon,splitFactor].every(Number.isSafeInteger)
+        && preferred>=0 && additionalCommon>=0 && splitFactor>0 &&
+        finite(preferredExtra) && preferredExtra>=0 && (!preferredExtra||preferred>0),'유통 수량 또는 배분 오류');
+      const ordinary=observed?v.observedCommon:(common+additionalCommon)*splitFactor, units=ordinary+preferred;
+      const equity=v.equityWon??b.book?.parent;
+      requireThat(Number.isSafeInteger(units)&&finite(equity)&&equity>0,'자본 또는 환산 분모 오류');
+      if(preferred) requireThat(v.equalResidual===true && splitFactor===1,'우선주 잔여 권리 확인 필요');
+      b.automatic=true;b.dateKnown=true;
+      b.book={type:'verified',common:ordinary,preferred,total:units,asOf:v.end,parent:equity,bps:equity/units,source:v.source};
+      b.units=units;b.verifiedEndingCommon=ordinary;b.weightedCommon=ordinary;
+      b.equivalentEPS=false;b.singleClass=preferred===0;b.ordinaryRatio=ordinary/units;
+      b.commonFraction=ordinary/units;
+      b.forecastPreferenceWon=preferredExtra*preferred;
+      b.shareNote=b.epsShareNote='전망 기간 보통주 '+ordinary.toLocaleString('ko-KR')+'주와 우선주 '+
+        preferred.toLocaleString('ko-KR')+'주 유지 가정. '+(v.shareNote||'기준일 이후 추가 변동 제외.');
+    }
+    if(v.dividendWon!=null){
+      requireThat(finite(v.dividendWon)&&v.dividendWon>=0&&!(b.confirmedDividends||[]).length,'배당 중복 또는 금액 오류');
+      b.annualParentDividend=v.dividendWon/E;
+      b.dividendBaseParentNI=b.parentNI;
+      b.knownCommonDps=null;
+      b.dividendLabel=v.dividendNote||'공시한 배당 총액 유지 가정';
+    }
+    if(v.bridge){
+      const z=v.bridge;
+      requireThat([z.pretaxWon,z.taxWon,z.discontinuedWon].every(finite) && finite(v.netWon) &&
+        Math.abs(z.pretaxWon-z.taxWon+z.discontinuedWon-v.netWon)<1 &&
+        z.pretaxWon>0 && z.taxWon>=0 && z.taxWon/z.pretaxWon<=.6 &&
+        b.annualDifference && !b.financial && b.automatic,'계속영업 공시 대조 오류');
+      b.continuingOnly={pre:z.pretaxWon/E,tax:z.taxWon/E};
+    }
+  }
+
   function open(company, input) {
-    requireThat(typeof input.code==='string' && /^\d{6}$/.test(input.code) && company.code===input.code && input.version==='Q2.8','기업 또는 버전 오류');
+    requireThat(typeof input.code==='string' && /^\d{6}$/.test(input.code) && company.code===input.code && ['Q2.8','Q2.9'].includes(input.version),'기업 또는 버전 오류');
     const data=structuredClone(input);
     const original=FinoteBusiness.prepare(company), {h}=original;
     const p={...original.p,base:{...original.p.base}};
@@ -69,6 +135,7 @@ const NaruQ28 = (() => {
       b.shareNote=b.epsShareNote='사업보고서 기말 유통 보통주 '+e.end.toLocaleString('ko-KR')+
         '주를 전망 기간 내내 유지해요. 과거 가중평균과 다를 수 있어요.';
     }
+    if(data.version==='Q2.9') reconcile(p.base,h,data);
     const ctx={...original,p};
     const questions=data.questions.filter(q=>q.active);
     groupAnswers(questions,{});
@@ -102,6 +169,11 @@ const NaruQ28 = (() => {
       const scenario={...reference.scenario,sales:gross.salesWon/E,op:(op+change)/E,targetOnly:true,
         holdExceptionalBridge:data.holdExceptionalBridge===true};
       const x=FinoteProjection.derive(p.base,scenario,{});
+      if(data.version==='Q2.9' && (data.verifiedStatement?.common || data.verifiedStatement?.observedCommon)){
+        x.sharesRule=p.base.shareNote;
+        if(x.book) x.bookRule='공시 자본에 누적 지배주주 이익을 더하고 배당을 뺀 뒤, 전망에 적용한 주식 수로 나눠요. 별도 자본 변동은 반영하지 않아요.';
+      }
+      if(data.version==='Q2.9'&&data.verifiedStatement?.dividendNote) x.payoutRule=data.verifiedStatement.dividendNote;
       return Object.freeze({...gross,token,opWon:won(scenario.op),netWon:won(x.ni),parentWon:won(x.parentNI),
         pretaxWon:won(x.netParts?.pretax ?? (finite(p.base.pretax) ? p.base.pretax+change/E : null)),commonWon:won(x.commonNI),
         eps:x.eps,bps:x.book?.bps??null,projection:{...p,model:x,r:scenario}});
@@ -130,7 +202,7 @@ const NaruQ28 = (() => {
     function report(result,method=data.recommended) {
       const valuation=evaluate(result,method), x=result.projection?.model;
       return {code:data.code,version:data.version,period:data.period,target:data.target_period,
-        basis:data.alignmentNote,company:data.name,scope:data.engineScope,engineReceipts:data.engineReceipts,receipt:data.receipt,method,valuation,answers:result.states,
+        basis:data.alignmentNote,...(data.version==='Q2.9'?{statement:data.verifiedStatement||null,limitations:data.caveat||null}:{}),company:data.name,scope:data.engineScope,engineReceipts:data.engineReceipts,receipt:data.receipt,method,valuation,answers:result.states,
         allocation:data.allocation,businesses:result.steps,salesWon:result.salesWon,opWon:result.opWon,netWon:result.netWon,pretaxWon:result.pretaxWon,parentWon:result.parentWon,
         commonWon:result.commonWon,eps:result.eps,bps:result.bps,cost:rule,
         assumptions:[x?.sharesRule,x?.netRule,x?.bookRule,x?.payoutRule].filter(Boolean),

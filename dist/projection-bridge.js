@@ -31,11 +31,12 @@ const FinoteProjection=(()=>{
   if(!plus(actual.sales)||!plus(forecastSales)||!f(months,.001,48))return out;
   const growth=is(x.growth)&&x.growth>-100?x.growth/100:null;
   const incomeGrowth=actual.financial&&is(x.netGrowth)&&x.netGrowth>=-100&&plus(actual.net)?x.netGrowth/100:null;
-  const taxRate=plus(actual.pretax)&&is(actual.tax)&&zeroNear(actual.pretax-actual.tax,actual.net)&&f(actual.tax/actual.pretax,0,.6)?actual.tax/actual.pretax:null;
+  const ongoing=x.targetOnly===true && actual.annualDifference===true ? actual.continuingOnly : null;
+  const taxRate=ongoing ? ongoing.tax/ongoing.pre : plus(actual.pretax)&&is(actual.tax)&&zeroNear(actual.pretax-actual.tax,actual.net)&&f(actual.tax/actual.pretax,0,.6)?actual.tax/actual.pretax:null;
   const cashTaxPct=taxRate;
   const netRef=is(actual.net)?100*actual.net/actual.sales:null;
   const netOption=settings.net??{}, given=netOption.choice;
-  const other=taxRate!==null&&is(actual.op)?actual.pretax-actual.op:null;
+  const other=taxRate!==null&&is(actual.op)?(ongoing?.pre??actual.pretax)-actual.op:null;
   let netDefault=null, engine=null;
   if(incomeGrowth!==null){
    engine='financial-net-growth';netDefault=actual.net*(1+incomeGrowth)**(months/12);
@@ -44,6 +45,7 @@ const FinoteProjection=(()=>{
    engine='tax';
    netDefault=(predictedOp+other)-retaining(predictedOp+other,taxRate);
    out.netRule='확인된 공시의 영업 외 손익 총액과 세율을 유지한다고 봤어요. 세전 적자에는 세금 환급을 넣지 않았어요.';
+   if(ongoing)out.netRule+=' 중단영업은 기준 실적에만 남기고 목표 연도에는 계속영업만 반영해요.';
    out.config.nonop=other;out.config.taxRate=taxRate*100;
   }else if(is(actual.op)&&is(actual.net)&&is(predictedOp)&&f((actual.net-actual.op)/actual.sales,-.35,.35)){
    engine='actual-bridge';
@@ -107,7 +109,9 @@ const FinoteProjection=(()=>{
    out.parentNI=actual.parentNI+(out.ni-actual.net);
    out.netRule+=' 자회사 다른 주주 몫은 공시 금액 그대로 두고 순이익 변화만 지배주주 몫에 더했어요.';
   }
-  if(ordinary!==null&&is(out.parentNI))out.commonNI=out.parentNI*ordinary;
+  const preference=is(actual.forecastPreferenceWon)?actual.forecastPreferenceWon/z:0;
+  const commonPart=n=>(n-Math.min(Math.max(0,n),preference))*ordinary;
+  if(ordinary!==null&&is(out.parentNI))out.commonNI=commonPart(out.parentNI);
   if(is(out.commonNI)&&w)out.eps=out.commonNI*z/w;
   else if(is(out.parentNI)&&plus(actual.parentNI)&&plus(actual.actualEPS)&&actual.sameEpsWindow===true){
    out.eps=actual.actualEPS*(out.parentNI/actual.parentNI);
@@ -166,7 +170,7 @@ const FinoteProjection=(()=>{
     const net=last?out.ni:actual.net;
     const parent=last?out.parentNI:is(actual.parentNI)?actual.parentNI:is(net)&&ratio!==null?net*ratio:null;
     return {sales:last?forecastSales:actual.sales,op:last?predictedOp:actual.op,net,parent,
-     common:is(parent)&&ordinary!==null?parent*ordinary:null};
+     common:is(parent)&&ordinary!==null?commonPart(parent):null};
    }
    if(growth===null)return null;
    const scale=(1+growth)**(t/12),s=plus(x.segmentBase)&&x.segmentBase<actual.sales?actual.sales-x.segmentBase+x.segmentBase*scale:actual.sales*scale,
