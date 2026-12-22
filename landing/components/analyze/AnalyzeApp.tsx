@@ -105,7 +105,7 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
           {c && (
             <a
               href="#"
-              className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-[0.95rem] font-medium text-ink-soft hover:bg-blue-tint hover:text-blue"
+              className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-note font-medium text-ink-soft hover:bg-blue-tint hover:text-blue"
             >
               <svg viewBox="0 0 24 24" className="size-4" aria-hidden="true">
                 <circle cx="10.7" cy="10.7" r="7.3" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -152,7 +152,7 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
                   <button
                     type="button"
                     onClick={() => g().render()}
-                    className="mb-4 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[0.95rem] font-medium text-ink-soft hover:bg-wash"
+                    className="mb-4 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-note font-medium text-ink-soft hover:bg-wash"
                   >
                     <svg viewBox="0 0 24 24" className="size-4" aria-hidden="true">
                       <path d="m15 6-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />

@@ -97,7 +97,7 @@ function RealQuestions() {
                 <span className="block font-bold text-[1.0625rem] leading-snug tracking-[-0.02em] text-ink group-hover:text-blue sm:text-xl">
                   {questions[code].question}
                 </span>
-                <span className="mt-1.5 block text-[0.95rem] text-muted">{companyName(code)}</span>
+                <span className="mt-1.5 block text-note text-muted">{companyName(code)}</span>
               </a>
             </li>
           ))}

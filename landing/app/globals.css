@@ -23,6 +23,9 @@
   --color-down-tint: #eaf1ff;
 
   --font-sans: var(--font-plex), "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+
+  /* 본문보다 한 단계 작은 설명 글씨 */
+  --text-note: 0.95rem;
 }
 
 /* 세로가 짧은 휴대폰. 질문 화면의 여백과 제목을 줄여 보기 일곱 개가 한 번에 보이게 한다 */
@@ -33,6 +36,21 @@ html {
   background: var(--color-paper);
   -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
+}
+
+/* 휴대폰에서는 본문을 한 단계 작게 쓴다. 입력칸은 16px보다 작으면 iPhone이 화면을 확대하므로 그대로 둔다 */
+@media (max-width: 639.98px) {
+  :root {
+    --text-lg: 1rem;
+    --text-base: 0.9375rem;
+    --text-note: 0.9rem;
+  }
+  body {
+    font-size: var(--text-base);
+  }
+  :is(input, textarea, select) {
+    font-size: 1rem !important;
+  }
 }
 
 body {

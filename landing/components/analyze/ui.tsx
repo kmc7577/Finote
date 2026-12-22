@@ -126,7 +126,7 @@ export function Choice({
       aria-pressed={!!selected}
       onClick={onClick}
       className={cx(
-        "flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-center text-[0.95rem] font-medium transition-colors",
+        "flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-center text-note font-medium transition-colors",
         selected
           ? "border-blue bg-blue-tint text-blue"
           : tone === "quiet"
@@ -149,13 +149,13 @@ export function Choice({
 export function Details({ summary, children, open }: { summary: ReactNode; children: ReactNode; open?: boolean }) {
   return (
     <details className="group mt-4 border-y border-line py-3 [&+&]:mt-0 [&+&]:border-t-0" open={open}>
-      <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-[0.95rem] font-semibold text-ink-soft marker:hidden">
+      <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-note font-semibold text-ink-soft marker:hidden">
         <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-blue transition-transform group-open:rotate-90" aria-hidden="true">
           <path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         {summary}
       </summary>
-      <div className="mt-3 space-y-2 text-[0.95rem] leading-relaxed text-ink-soft">{children}</div>
+      <div className="mt-3 space-y-2 text-note leading-relaxed text-ink-soft">{children}</div>
     </details>
   );
 }
@@ -169,7 +169,7 @@ export function Note({ children, tone = "info" }: { children: ReactNode; tone?: 
     <div
       role="status"
       className={cx(
-        "mt-4 rounded-2xl px-4 py-3 text-[0.95rem] leading-relaxed",
+        "mt-4 rounded-2xl px-4 py-3 text-note leading-relaxed",
         tone === "info" ? "bg-blue-tint text-ink" : "bg-[#fff7e8] text-[#6b4b00]",
       )}
     >

@@ -73,8 +73,8 @@ export default function AnswerDemo() {
         <div className="mt-6 grid gap-8 md:grid-cols-2 md:gap-12">
           {QUESTIONS.map((q, k) => (
             <div key={q.name}>
-              <h2 className="font-bold text-lg leading-snug tracking-[-0.02em] text-ink sm:text-xl">{q.text}</h2>
-              <p className="mb-4 mt-1.5 text-[0.95rem] text-muted">{q.hint}</p>
+              <h2 className="font-bold text-[1.0625rem] leading-snug tracking-[-0.02em] text-ink sm:text-xl">{q.text}</h2>
+              <p className="mb-4 mt-1.5 text-note text-muted">{q.hint}</p>
               <AnswerScale
                 compact
                 label={q.text}

@@ -44,7 +44,7 @@ export function ReportView({
           {blocks.map(([name, ...rows], index) => (
             <section key={String(name) + index} className="border-t border-line pt-5 first:border-0 first:pt-0">
               <h2 className="text-lg font-bold text-ink">{name}</h2>
-              <div className="mt-2 space-y-1.5 text-[0.95rem] leading-relaxed text-ink-soft">
+              <div className="mt-2 space-y-1.5 text-note leading-relaxed text-ink-soft">
                 {rows.filter(Boolean).map((v, i) => (
                   <p key={i} className="break-words">
                     {isSource(String(v)) ? (

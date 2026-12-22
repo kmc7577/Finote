@@ -152,7 +152,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
                 <li key={c.id} className="border-b border-line">
                   <a href={"#" + c.id} className="group flex h-full scroll-mt-20 flex-col py-5">
                     <span className="font-bold text-[1.0625rem] leading-snug tracking-[-0.02em] text-ink group-hover:text-blue">{firsts[c.code].question}</span>
-                    <span className="mt-1.5 text-[0.95rem] text-muted">{c.name}</span>
+                    <span className="mt-1.5 text-note text-muted">{c.name}</span>
                   </a>
                 </li>
               ))}

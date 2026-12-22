@@ -195,10 +195,10 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     <ul className="mt-3 border-t border-line">
       {[...new Set(qs.map(item=>item.product))].map(name=><li key={name} className="flex flex-wrap items-baseline justify-between gap-x-6 border-b border-line py-3">
         <b className="font-semibold text-ink">{name}</b>
-        <span className="text-[0.95rem] text-muted">{qs.filter(item=>item.product===name).map(item=>item.driver).join(", ")}</span>
+        <span className="text-note text-muted">{qs.filter(item=>item.product===name).map(item=>item.driver).join(", ")}</span>
       </li>)}
     </ul>
-    <p className="mt-4 text-[0.95rem] text-muted">질문은 {n}개예요. 답변은 이 창을 닫기 전까지만 남아 있어요.</p>
+    <p className="mt-4 text-note text-muted">질문은 {n}개예요. 답변은 이 창을 닫기 전까지만 남아 있어요.</p>
     <Footer>{old}<Btn variant="primary" disabled={!output} onClick={()=>go(1)}>{output?"답하러 가기":"계산 준비 중"}</Btn></Footer>
   </>;
 
@@ -229,7 +229,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
   if(!shown) return <>{river}<p role="status">같은 전망으로 다시 계산하고 있어요.</p></>;
 
   const {report:r,base,methods,effects}=shown;
-  const summary = <><div className="mt-4 overflow-x-auto"><table className="w-full min-w-[17.5rem] table-fixed text-right text-[0.95rem] sm:text-base">
+  const summary = <><div className="mt-4 overflow-x-auto"><table className="w-full min-w-[17.5rem] table-fixed text-right text-note sm:text-base">
     <thead className="text-sm text-muted">
       <tr className="border-b border-ink/60">
         <th scope="col" className="w-[28%] py-2 text-left font-medium">실적</th>
@@ -264,7 +264,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
       그 답만 ‘비슷할 것 같아요’로 되돌렸을 때와 비교한 값이에요. 폭을 바꾸면 바로 다시 계산해요.
     </p>
     <div role="status" className="z-10 -mx-5 @min-[16rem]:sticky @min-[16rem]:top-16 mt-4 flex flex-wrap items-baseline gap-x-3 border-y border-line bg-paper px-5 py-3 sm:mx-0 sm:px-0">
-      <span className="text-[0.95rem] text-ink-soft">{byValue?"내 답대로 본 한 주의 가치":`${input.target_period} 영업이익 전망`}</span>
+      <span className="text-note text-ink-soft">{byValue?"내 답대로 본 한 주의 가치":`${input.target_period} 영업이익 전망`}</span>
       <b className="text-xl text-ink">{byValue?won(now):money(now)}</b>
       {now===from?<span className="text-muted">기준과 같음</span>:<b><Delta value={now-from} perShare={byValue}/></b>}
     </div>
@@ -274,7 +274,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
         <div className="grid items-center gap-x-8 gap-y-3 md:grid-cols-[1fr_1fr]">
           <div>
             <p className="font-semibold text-ink">{qs[i].question}</p>
-            <p className="mt-0.5 text-[0.95rem] text-ink-soft">{qs[i].choices[choice]}
+            <p className="mt-0.5 text-note text-ink-soft">{qs[i].choices[choice]}
               <span className="ml-2 text-muted">{choice>=5?"답하지 않아 지금 수준으로 둠":choice===2?"지금 수준 유지":rateText(RATES[choice])+" 적용"}</span></p>
           </div>
           <div>
@@ -288,10 +288,10 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
         <div role="group" aria-label={`답 바꾸기: ${qs[i].question}`} className="mt-3 grid max-w-xl grid-cols-[repeat(auto-fit,minmax(3.25rem,1fr))] overflow-hidden rounded-xl border border-[#8b9ab8]">
           {RATES.map((rate,k)=><button key={rate} type="button" aria-pressed={choice===k} aria-label={`${qs[i].choices[k]}, ${rateText(rate)}`}
             onClick={()=>calculate({...answers,[e.id]:k},method)}
-            className={`min-h-11 border-l border-line text-[0.95rem] first:border-l-0 focus-visible:-outline-offset-4 ${choice===k?"bg-blue font-semibold text-white focus-visible:outline-white":"text-ink hover:bg-blue-tint"}`}>{rateText(rate)}</button>)}
+            className={`min-h-11 border-l border-line text-note first:border-l-0 focus-visible:-outline-offset-4 ${choice===k?"bg-blue font-semibold text-white focus-visible:outline-white":"text-ink hover:bg-blue-tint"}`}>{rateText(rate)}</button>)}
         </div>
         <details className="group mt-1">
-          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-[0.95rem] font-medium text-blue underline decoration-blue/30 underline-offset-4 [&::-webkit-details-marker]:hidden">{v?"왜 이만큼 달라졌나요?":"이 답 자세히 보기"}</summary>
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-note font-medium text-blue underline decoration-blue/30 underline-offset-4 [&::-webkit-details-marker]:hidden">{v?"왜 이만큼 달라졌나요?":"이 답 자세히 보기"}</summary>
           <div className="max-w-3xl space-y-2 pb-2 leading-relaxed text-ink-soft">
             <p>{revenue} <Delta value={e.sales}/>, 영업이익 <Delta value={e.op}/>{byValue && <>, 한 주의 가치 <Delta value={e.value} perShare/></>}</p>
             <p>{e.scope}</p>
@@ -327,7 +327,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
         <b className="ml-auto text-lg">{won(m.value)}</b>
       </button>;
     })}</div>
-    <div className="max-w-3xl space-y-2 py-4 text-[0.95rem] leading-relaxed text-ink-soft">
+    <div className="max-w-3xl space-y-2 py-4 text-note leading-relaxed text-ink-soft">
       <p className="font-semibold text-ink">고를 수 없는 평가법</p>
       {methods.filter(m=>!m.usable).map(m=><p key={m.id}><b>{label(m.id)}, {m.state}.</b> {m.reason.replaceAll("Finote","나루")}</p>)}
     </div>
@@ -335,7 +335,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
 
   const feedback = <section className="mt-10" aria-labelledby="hard-title">
     <h2 id="hard-title" className="font-bold text-xl tracking-[-0.02em] text-ink sm:text-2xl">이번 분석에서 가장 답하기 어려웠던 질문은 무엇인가요?</h2>
-    <p className="mt-2 text-[0.95rem] text-muted">고르지 않아도 돼요. 계산에는 쓰지 않고, 아직 나루로 보내거나 저장하지 않아요.</p>
+    <p className="mt-2 text-note text-muted">고르지 않아도 돼요. 계산에는 쓰지 않고, 아직 나루로 보내거나 저장하지 않아요.</p>
     <div role="group" aria-labelledby="hard-title" className="mt-4 border-t border-line">
       {[...qs.map(item=>({id:item.id,text:item.question})),{id:"none",text:"어려운 질문은 없었어요"}].map(o=>{
         const on=hard===o.id;
@@ -356,7 +356,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     <p className="mt-3 max-w-3xl text-lg leading-relaxed text-ink-soft">
       {isRecommended?"이 회사에 추천하는 ":"직접 고른 "}<b>{label(r.method)}</b> 방법으로 계산했어요. {gap===0?<>모두 비슷하다고 볼 때와 같아요.</>:<>모두 비슷하다고 볼 때의 {won(base.valuation.value)}과 비교하면 <b><Delta value={gap} perShare/></b> 차이예요.</>}
     </p>
-    <p className="mt-2 text-[0.95rem] leading-relaxed text-muted">내 가정에 따른 계산값이에요. 실제 주가를 예측하거나 거래를 권하는 정보가 아니에요.</p>
+    <p className="mt-2 text-note leading-relaxed text-muted">내 가정에 따른 계산값이에요. 실제 주가를 예측하거나 거래를 권하는 정보가 아니에요.</p>
     <PdfButton key={r.method+JSON.stringify(answers)} input={input} output={output} answers={answers} sensitivity={()=>sensitivity(r.method)}/>
     {others}
     {impacts}

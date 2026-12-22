@@ -72,7 +72,7 @@ export function CompareTable({
 }) {
   return (
     <div className="mt-5 overflow-x-auto rounded-2xl border border-line">
-      <table className="w-full min-w-[30rem] border-collapse text-[0.95rem]">
+      <table className="w-full min-w-[30rem] border-collapse text-note">
         <caption className="bg-wash px-4 py-2.5 text-left text-sm font-medium text-muted">{caption}</caption>
         <thead>
           <tr className="border-b border-line text-sm text-muted">
@@ -103,14 +103,14 @@ export function BusinessLine({ c }: { c: any }) {
   const pieces = !p && g().FinoteRevenueComposition.match(c);
   if (p)
     return (
-      <p className="mt-3 text-[0.95rem] leading-relaxed text-ink-soft">
+      <p className="mt-3 text-note leading-relaxed text-ink-soft">
         <b className="font-semibold text-ink">하는 일</b> · {p.items.join(" · ")}{" "}
         <span className="text-sm text-muted">공시 기준: {p.period}</span>
       </p>
     );
   if (pieces && pieces.kind !== "reported-geography")
     return (
-      <p className="mt-3 text-[0.95rem] leading-relaxed text-ink-soft">
+      <p className="mt-3 text-note leading-relaxed text-ink-soft">
         <b className="font-semibold text-ink">공시에 나온 매출 항목</b> ·{" "}
         {pieces.rows
           .filter((z: any) => z.amount > 0)
@@ -122,7 +122,7 @@ export function BusinessLine({ c }: { c: any }) {
       </p>
     );
   return (
-    <p className="mt-3 text-[0.95rem] leading-relaxed text-ink-soft">
+    <p className="mt-3 text-note leading-relaxed text-ink-soft">
       {E.noProducts}{" "}
       {fallback && (
         <a className="text-blue underline" href={fallback.url} target="_blank" rel="noopener noreferrer">

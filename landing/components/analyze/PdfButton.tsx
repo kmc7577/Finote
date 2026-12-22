@@ -37,7 +37,7 @@ export default function PdfButton({ input, output, answers, sensitivity }: {
   return (
     <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
       <Btn disabled={!output || state === "busy"} onClick={make}>{state === "busy" ? "PDF 만드는 중" : "상세 리포트 PDF 받기"}</Btn>
-      <p role="status" className="text-[0.95rem] text-muted">
+      <p role="status" className="text-note text-muted">
         {state === "saved" ? "PDF를 저장했어요."
           : state === "unavailable" ? "이 창에서는 파일을 저장할 수 없어요. 나루 웹사이트에서 받아 주세요."
           : state === "error" ? "PDF를 만들지 못했어요. 다시 눌러 주세요."

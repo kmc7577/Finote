@@ -375,7 +375,7 @@ export default function GeneralFlow({ c, onCalculator }: { c: any; onCalculator:
       r = Q.baseRow(c, d);
     if (d.horizon)
       return (
-        <p className="mt-3 text-[0.95rem] leading-relaxed text-ink-soft">
+        <p className="mt-3 text-note leading-relaxed text-ink-soft">
           {H.reason(d.horizon)} {d.focus === "net" ? "당기순이익" : "매출"} <b className="text-ink">{fmt.krw(d.focus === "net" ? r[3] : r[1])}</b> ·{" "}
           {H.period(d.horizon)} 이후 2027년 말의 연간 수준을 비교해요.{" "}
           {d.horizon.receipts.map((v: string, n: number) => (
@@ -457,7 +457,7 @@ export default function GeneralFlow({ c, onCalculator }: { c: any; onCalculator:
         <p className="mb-1 text-sm text-muted">{corporate?.label ?? names(c)[m.at]}</p>
         <Title focusKey={"ask-" + m.at}>{question}</Title>
         {m.at === "sales" && <BusinessLine c={c} />}
-        {help && <p className="mt-2 text-[0.95rem] leading-relaxed text-muted">{help}</p>}
+        {help && <p className="mt-2 text-note leading-relaxed text-muted">{help}</p>}
         {m.segment && (
           <p className="mt-3 text-ink-soft">
             {m.segment.end} · {m.segment.name} {fmt.krw(m.segment.base)} · <Source href={m.segment.url}>사업별 공시</Source>
@@ -508,7 +508,7 @@ export default function GeneralFlow({ c, onCalculator }: { c: any; onCalculator:
         <>
           <Stepper step={4} />
           <Title focusKey="methods">어떤 기준으로 한 주의 가치를 볼까요?</Title>
-          <p className="mt-3 text-[0.95rem] leading-relaxed text-muted">
+          <p className="mt-3 text-note leading-relaxed text-muted">
             3단계 전망을 그대로 써서 계산해요. 카드를 누르면 그 방법이 무엇을 기준으로 한 주의 가치를 구하는지, 내 답이 어디에 들어가는지 보여 줘요.
           </p>
           <div className="mt-6">
@@ -588,7 +588,7 @@ export default function GeneralFlow({ c, onCalculator }: { c: any; onCalculator:
         <Title focusKey={"result-" + reset}>{reset ? title(reset) + "이 그대로라면?" : "내 답으로 본 " + c.name}</Title>
         {h && !reset && <ForecastHeadline c={c} override={{ d, m, r }} />}
         <div className="mt-5 overflow-x-auto rounded-2xl border border-line">
-          <table className="w-full min-w-[30rem] border-collapse text-[0.95rem]">
+          <table className="w-full min-w-[30rem] border-collapse text-note">
             <thead>
               <tr className="border-b border-line bg-wash text-sm text-muted">
                 <th scope="col" className="px-4 py-2.5 text-left font-medium">항목</th>

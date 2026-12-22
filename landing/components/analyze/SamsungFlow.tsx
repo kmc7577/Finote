@@ -319,7 +319,7 @@ export default function SamsungFlow({ onCalculator }: { onCalculator: () => void
         <Stepper step={2} />
         <Title focusKey="sales">{g().FinoteCompanyEvidence.title(company, Number(f.target.slice(0, 4)), true)}</Title>
         <BusinessLine c={company} />
-        <p className="mt-2 text-[0.95rem] leading-relaxed text-muted">
+        <p className="mt-2 text-note leading-relaxed text-muted">
           {g().FinoteCompanyEvidence.definition} {f.end ?? "기준일 미확인"}부터 {f.target}까지{f.months ? ` ${f.months}개월` : ""}이에요.
         </p>
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5" role="group" aria-labelledby="q-title">
@@ -410,7 +410,7 @@ export default function SamsungFlow({ onCalculator }: { onCalculator: () => void
         <>
           <Stepper step={4} />
           <Title focusKey="result">어떤 기준으로 한 주의 가치를 볼까요?</Title>
-          <p className="mt-3 text-[0.95rem] leading-relaxed text-muted">
+          <p className="mt-3 text-note leading-relaxed text-muted">
             3단계 전망을 그대로 써서 계산해요. 카드를 누르면 그 방법이 무엇을 기준으로 한 주의 가치를 구하는지, 내 답이 어디에 들어가는지 보여 줘요.
           </p>
           <div className="mt-6">

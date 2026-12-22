@@ -49,7 +49,7 @@ export default function River({
               <path d={BOAT} fill="#fff" stroke="var(--color-blue)" strokeWidth=".7" strokeLinejoin="round" paintOrder="stroke" />
             </svg>
           </div>
-          <div className="mt-1 text-[0.95rem] leading-snug">{slim.text}</div>
+          <div className="mt-1 text-note leading-snug">{slim.text}</div>
         </div>
       </div>
     );
