@@ -54,3 +54,14 @@ const scoped = await postcss([
 ]).process(css, { from: undefined });
 fs.writeFileSync(path.join(out, "engine.css"), scoped.css);
 console.log(`engine: ${list.length}개 스크립트, CSS ${cssFiles.length}개 → public/engine`);
+
+// Keep the pinned valuation scripts out of the legacy window and script manifest.
+const source = path.resolve(here, "../q30");
+const workerDir = path.join(out, "q30");
+fs.cpSync(path.join(source, "runtime"), workerDir, { recursive: true });
+fs.copyFileSync(path.join(source, "bootstrap.js"), path.join(workerDir, "bootstrap.js"));
+const scripts = JSON.parse(fs.readFileSync(path.join(source, "scripts.json"), "utf8"));
+for (const file of scripts) fs.accessSync(path.join(out, file));
+fs.writeFileSync(path.join(out, "projection-worker.js"),
+  "importScripts(..." + JSON.stringify(scripts) + ");\n" +
+  fs.readFileSync(path.join(source, "worker.js"), "utf8"));

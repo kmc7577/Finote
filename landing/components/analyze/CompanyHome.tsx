@@ -29,7 +29,7 @@ export default function CompanyHome() {
   const Item = ({ c, note }: { c: any; note?: string }) => (
     <li className="min-w-0">
       <a
-        href={"#" + c.id}
+        href={(note?.startsWith("작성 중") ? "#resume/" : "#") + c.id}
         className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-paper px-4 py-3 transition-colors hover:border-blue/50 hover:bg-wash"
       >
         <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-tint text-xs font-bold text-blue">

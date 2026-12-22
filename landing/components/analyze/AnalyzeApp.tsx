@@ -8,6 +8,7 @@ import CompanyHome from "./CompanyHome";
 import GeneralFlow from "./GeneralFlow";
 import { CalculatorSlot } from "./Methods";
 import SamsungFlow from "./SamsungFlow";
+import ProductFlow, { pilotFor } from "./ProductFlow";
 import { Btn, Card } from "./ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -36,9 +37,10 @@ export default function AnalyzeApp() {
   }, []);
 
   const ready = isReady();
+  const resume = route.startsWith("resume/");
   let c: any = null;
   if (ready && route) {
-    const id = evalGlobal("canonicalIssuer")(route);
+    const id = evalGlobal("canonicalIssuer")(resume ? route.slice(7) : route);
     c = evalGlobal("get")(id);
     if (c && evalGlobal("state").current !== c.id) focusCompany(c.id);
   }
@@ -118,6 +120,8 @@ export default function AnalyzeApp() {
                   </button>
                   <CalculatorSlot />
                 </Card>
+              ) : !resume && pilotFor(c.code) ? (
+                <ProductFlow key={c.id} company={c} input={pilotFor(c.code)!} onCalculator={openCalculator} />
               ) : c.id === "ss" ? (
                 <SamsungFlow onCalculator={openCalculator} />
               ) : (
@@ -129,7 +133,7 @@ export default function AnalyzeApp() {
       </main>
       <footer className="border-t border-line px-5 py-10 sm:px-8">
         <div className="mx-auto flex max-w-5xl flex-col gap-2 text-sm text-muted sm:flex-row sm:justify-between">
-          <p className="font-semibold text-ink">나루 · 분석 기록은 이 브라우저에만 저장돼요.</p>
+          <p className="font-semibold text-ink">나루 · 기존 분석 기록은 이 브라우저에만 저장돼요.</p>
           <p className="max-w-xl sm:text-right">
             나루는 투자 권유가 아니에요. 예상 실적과 한 주의 가치는 사용자의 답과 앱의 가정으로 계산한 값이에요. 실적 자료 출처: 금융감독원 OpenDART 정기보고서
           </p>
