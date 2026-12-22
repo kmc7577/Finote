@@ -22,16 +22,18 @@ class NoRedirect(request.HTTPRedirectHandler):
 def digest(rows):
     return hashlib.sha256(json.dumps(sorted(rows,key=lambda r:r['basDt']),sort_keys=True,ensure_ascii=False).encode()).hexdigest()
 
-def read(code,start,end,isin_filter=False):
+def read(code,start,end,variant):
     rows = {}
     total = None
-    size = 100 if isin_filter else 2000
+    size = 100 if (start,end)==('20260901','20261201') else 2000
     for page in range(1,10):
         args = dict(serviceKey=os.environ['FSC_LISTING_SERVICE_KEY'],srtnCd=code,
                     beginBasDt=start,endBasDt=end,numOfRows=size,pageNo=page,resultType='xml')
-        if isin_filter:
+        if variant=='isin':
             del args['srtnCd']
             args['isinCd']=PILOT_ISIN[code]
+        elif variant=='prefix':
+            args['srtnCd']='A'+code
         failure='timeout'
         for delay in (0.2,2,4):
             time.sleep(delay)
@@ -83,21 +85,29 @@ def main():
         raise SystemExit('missing FSC listing secret')
     codes=a.codes.split(',')
     expected=json.loads(a.pilot)
-    for code in PILOT:
-        try:
-            rows=read(code,'20260901','20261201')
-        except (ValueError,ET.ParseError) as exc:
-            print('Retry pilot using ISIN',code,str(exc) if isinstance(exc,ValueError) else 'XML',flush=True)
-            rows=read(code,'20260901','20261201',isin_filter=True)
-        print('Pilot',code,len(rows),'match',digest(rows)==expected[code],flush=True)
-        if len(rows)!=61 or digest(rows)!=expected[code]:
-            raise SystemExit('listing range mismatch')
+    variant=None
+    for candidate in ('prefix','isin','code'):
+        matches=[]
+        for code in PILOT:
+            try:
+                rows=read(code,'20260901','20261201',candidate)
+                match=len(rows)==61 and digest(rows)==expected[code]
+                print('Pilot',candidate,code,len(rows),'match',match,flush=True)
+                matches.append(match)
+            except (ValueError,ET.ParseError):
+                print('Pilot',candidate,code,'response rejected',flush=True)
+                break
+        if matches==[True,True]:
+            variant=candidate
+            break
+    if variant is None:
+        raise SystemExit('listing range mismatch')
     if os.environ.get('NARU_LISTING_PILOT_ONLY')=='1':
         return
     os.umask(0o077)
     def collect(code):
         try:
-            return code,read(code,'20211222','20261222'),None
+            return code,read(code,'20211222','20261222',variant),None
         except Exception as exc:
             return code,None,type(exc).__name__
     with sqlite3.connect(a.db) as db, ThreadPoolExecutor(5) as pool:
