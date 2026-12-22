@@ -14,33 +14,21 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - batch: retry-tight-078340-20260721
+          - batch: retry-small-078340-20260721
             start: '20260721'
             stop: '20260831'
             codes: '078340'
-          - batch: retry-tight-078340-20260831
-            start: '20260831'
-            stop: '20261014'
-            codes: '078340'
-          - batch: retry-tight-457600-20240601
+          - batch: retry-small-457600-20240601
             start: '20240601'
-            stop: '20240730'
+            stop: '20240710'
             codes: '457600'
-          - batch: retry-tight-457600-20240730
-            start: '20240730'
+          - batch: retry-small-457600-20240710
+            start: '20240710'
+            stop: '20240819'
+            codes: '457600'
+          - batch: retry-small-457600-20240819
+            start: '20240819'
             stop: '20240930'
-            codes: '457600'
-          - batch: retry-tight-457600-20240930
-            start: '20240930'
-            stop: '20241128'
-            codes: '457600'
-          - batch: retry-tight-457600-20241128
-            start: '20241128'
-            stop: '20250203'
-            codes: '457600'
-          - batch: retry-tight-457600-20250203
-            start: '20250203'
-            stop: '20250401'
             codes: '457600'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -54,7 +42,7 @@ jobs:
           NARU_STOP: ${{ matrix.stop }}
         run: |
           timeout --kill-after=5s 115s python3 -B tools/market/collect_stock_range.py --db "$RUNNER_TEMP/stock-range.sqlite" \
-            --start "$NARU_START" --stop "$NARU_STOP" --codes "$NARU_CODES"
+            --start "$NARU_START" --stop "$NARU_STOP" --codes "$NARU_CODES" --page-size 150
       - name: Encrypt stock observations
         if: always()
         env:
