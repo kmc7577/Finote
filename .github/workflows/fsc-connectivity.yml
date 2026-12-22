@@ -1,0 +1,42 @@
+name: NARU FSC connectivity
+on:
+  push:
+    branches: [codex/fsc-connectivity]
+    paths: [.github/workflows/fsc-connectivity.yml]
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check API gateways without credentials
+        shell: python
+        run: |
+          import os, re, time, urllib.request, urllib.error
+          paths = {
+              '주식시세': 'GetStockSecuritiesInfoService_V3/getStockPriceInfo_V3',
+              '상장종목': 'GetKrxListedInfoService_V3/getItemInfo_V3',
+          }
+          lines = ['인증키 없는 연결 검사 · 인증 및 자료 수집은 미검증', '']
+          failed = False
+          for label, path in paths.items():
+              url = 'https://apis.data.go.kr/1160100/' + path + '?numOfRows=1'
+              start = time.monotonic()
+              try:
+                  try:
+                      response = urllib.request.urlopen(url, timeout=15)
+                  except urllib.error.HTTPError as error:
+                      response = error
+                  with response:
+                      body = response.read(4096).decode('utf-8', 'replace')
+                      auth = bool(re.search(r'service[_ ]?key|unauthorized|인증키|인증 키', body, re.I))
+                      status = f'HTTP {response.status} · ' + ('인증 관련 응답' if auth else '응답 유형 확인 필요')
+                      failed |= response.status >= 500 or not auth
+              except (OSError, ValueError) as error:
+                  status = type(error).__name__
+                  failed = True
+              lines.append(f'- {label} · {status} · {time.monotonic()-start:.2f}s')
+          print(*lines, sep='\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              print(*lines, sep='\n', file=summary)
+          raise SystemExit(int(failed))
