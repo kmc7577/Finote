@@ -13,6 +13,8 @@ const eslintConfig = defineConfig([
     "build/**",
     // 기존 앱에서 빌드 때 복사하는 계산 엔진 (저장소에 넣지 않음)
     "public/engine/**",
+    "q30/runtime/**", // #44 원본 스크립트
+    "q30/bootstrap.js",
     "next-env.d.ts",
   ]),
 ]);

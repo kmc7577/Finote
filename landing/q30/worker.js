@@ -1,0 +1,30 @@
+// Classic worker. No DOM, network requests for projections, or access to localStorage.
+let session, data, baseline;
+self.onmessage = ({data: request}) => {
+  const {input, answers, method, id} = request;
+  try {
+    if (input) {
+      const row = pubCompanies().find(c => c.code === input.code);
+      const company = companies.find(c => c.code === input.code && !c.demo) || row;
+      if (!row || row.dart.rcept !== input.receipt || company.name !== input.name)
+        throw Error("기업과 공시 정보를 확인해 주세요.");
+      data = input;
+      session = NaruQ28.open(company, data);
+      baseline = session.project();
+    }
+    const result = session.project(answers);
+    if (!result.projection) throw Error(result.reason);
+    const methods = session.methods(result);
+    const usable = m => m.ready && m.unit === "원" && !m.referenceOnly &&
+      ["추천", "사용 가능"].includes(m.state);
+    const chosen = methods.find(m => m.id === method && usable(m)) ||
+      methods.find(m => m.state === "추천" && usable(m));
+    if (!chosen) throw Error("이 답변으로 계산 가능한 추천 방법이 없어요.");
+    const report = session.report(result, chosen.id);
+    const effects = data.questions.filter(q => q.active).map(q => session.effect(result,q.id,chosen.id));
+    self.postMessage({id, report, effects, methods:methods.map(m=>({...m, usable:usable(m)})),
+      base:session.report(baseline,chosen.id)});
+  } catch (e) {
+    self.postMessage({id, error:e.message});
+  }
+};

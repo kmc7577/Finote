@@ -588,3 +588,8 @@ function Composition({ f, filing }: { f: any; filing: any }) {
     </div>
   );
 }
+
+export function SamsungOverview() {
+  const { f, filing } = engine();
+  return <Composition f={f} filing={filing} />;
+}
