@@ -8,92 +8,20 @@ permissions:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 36
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       max-parallel: 5
       matrix:
         include:
-          - batch: full-01
-            start: '20211222'
-            stop: '20261201'
-            codes: '000440,002320,002700,002920,003220,003350,003620,003650,003680'
-          - batch: full-02
-            start: '20211222'
-            stop: '20261201'
-            codes: '003830,004140,004310,004360,004380,004980,005070,005290,005680'
-          - batch: full-03
-            start: '20211222'
-            stop: '20261201'
-            codes: '006090,007370,008370,008420,008830,009140,009180,009200,009240'
-          - batch: full-04
-            start: '20211222'
-            stop: '20261201'
-            codes: '009730,011070,011080,011090,012620,012800,014620,014990,017180'
-          - batch: full-05
-            start: '20211222'
-            stop: '20261201'
-            codes: '017480,017510,017900,018250,018680,020400,023800,023810,024120'
-          - batch: full-06
-            start: '20211222'
-            stop: '20261201'
-            codes: '024840,024910,025560,025750,026940,027710,027740,027970,032580'
-          - batch: full-07
-            start: '20211222'
-            stop: '20261201'
-            codes: '032620,033920,034230,034590,035290,036190,036200,036570,036620'
-          - batch: full-08
-            start: '20211222'
-            stop: '20261201'
-            codes: '036690,037070,038110,038500,039010,039030,041650,041920,042500'
-          - batch: full-09
-            start: '20211222'
-            stop: '20261201'
-            codes: '043650,044960,045510,046390,049630,051600,052460,053050,053060'
-          - batch: full-10
-            start: '20211222'
-            stop: '20261201'
-            codes: '053260,053450,054040,061250,062040,065500,066360,066970,068050'
-          - batch: full-11
-            start: '20211222'
-            stop: '20261201'
-            codes: '071850,073240,074600,078340,080520,080580,081150,083450,084870'
-          - batch: full-12
-            start: '20211222'
-            stop: '20261201'
-            codes: '086450,086710,088280,089590,089600,089790,089890,091700,091810'
-          - batch: full-13
-            start: '20211222'
-            stop: '20261201'
-            codes: '094970,095340,095910,096240,097520,098120,099750,102460,102710'
-          - batch: full-14
-            start: '20211222'
-            stop: '20261201'
-            codes: '106190,111770,117580,126720,129260,136480,140520,147760,147830'
-          - batch: full-15
-            start: '20211222'
-            stop: '20261201'
-            codes: '149980,162300,171010,173130,183300,187220,190510,194370,196450'
-          - batch: full-16
-            start: '20211222'
-            stop: '20261201'
-            codes: '199820,200880,203450,212560,214420,232140,234340,237880,241710'
-          - batch: full-17
-            start: '20211222'
-            stop: '20261201'
-            codes: '241840,249420,250930,251120,251630,253590,253840,256150,263750'
-          - batch: full-18
-            start: '20211222'
-            stop: '20261201'
-            codes: '263860,264900,265520,265560,265740,267260,270870,272290,280360'
-          - batch: full-19
-            start: '20211222'
-            stop: '20261201'
-            codes: '289930,290270,290550,290740,293480,293490,294570,298540,300720'
-          - batch: full-20
-            start: '20211222'
-            stop: '20261201'
-            codes: '303030,308100,309930,310870,317530,318010,330350,333620,335810'
+          - batch: pilot-quarter-013870-20251201
+            start: '20251201'
+            stop: '20260301'
+            codes: '013870'
+          - batch: pilot-quarter-013870-20260301
+            start: '20260301'
+            stop: '20260601'
+            codes: '013870'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -136,6 +64,52 @@ jobs:
         if: always()
         with:
           name: naru-q39-peer-stock-${{ matrix.batch }}-encrypted
+          path: ${{ runner.temp }}/history.sqlite.gpg
+          if-no-files-found: error
+          retention-days: 30
+
+  verify_date_filter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Collect six missing monthly samples by date
+        env:
+          FSC_STOCK_SERVICE_KEY: ${{ secrets.FSC_STOCK_SERVICE_KEY }}
+        run: |
+          python3 -B tools/market/peer_date_probe.py --db "$RUNNER_TEMP/stock-range.sqlite" \
+            --codes '013870' --days '20251230,20260130,20260227,20260331,20260430,20260529'
+      - name: Encrypt stock observations
+        if: always()
+        env:
+          NARU_RECIPIENT: |
+            -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+            mDMEayo+hBYJKwYBBAHaRw8BAQdALPx0YW47O8DIcvI655CH4og4vIFSq7HHFYjU
+            o+E4g6O0E05BUlUgbWFya2V0IGFyY2hpdmWIkAQTFgoAOBYhBG/+MF6McrVhq8mN
+            st8NB7y13RAFBQJrKj6EAhsDBQsJCAcCBhUKCQgLAgQWAgMBAh4BAheAAAoJEN8N
+            B7y13RAFzNUA/0s3ixVIYFMdVBuqN31q/EH4GtdxmuEle2dbr+exkQL3AP9Hyauc
+            zvEZB+jHFhNtDyQ+ZJXcj4VP0/RSs0Q2KEHBB7g4BGsqPoQSCisGAQQBl1UBBQEB
+            B0BwDCVONRRpfZmkh1z/rXkEoG+PDSvc7qmI1CbfUMT3dAMBCAeIeAQYFgoAIBYh
+            BG/+MF6McrVhq8mNst8NB7y13RAFBQJrKj6EAhsMAAoJEN8NB7y13RAF6FgA/ioR
+            ljOjEFFwa6Lpv45quey6AgVoaCAQAJNrcNFwdcDMAP0XgCAdB3S6/3J7j/siGcTV
+            KiPkk7IePXzWa828A5OlDw==
+            =bDff
+            -----END PGP PUBLIC KEY BLOCK-----
+        run: |
+          test -s "$RUNNER_TEMP/stock-range.sqlite"
+          umask 077
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          printf '%s\n' "$NARU_RECIPIENT" | gpg --batch --import
+          gpg --batch --trust-model always --recipient 'NARU market archive' \
+            --output "$RUNNER_TEMP/history.sqlite.gpg" --encrypt "$RUNNER_TEMP/stock-range.sqlite"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: naru-q39-peer-stock-pilot-gap-date-probe-encrypted
           path: ${{ runner.temp }}/history.sqlite.gpg
           if-no-files-found: error
           retention-days: 30
