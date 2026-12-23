@@ -9,7 +9,11 @@ export default function ReportStory({ input, output }: { input: Input; output: O
       <p className="mt-1 text-ink-soft">{story.detail}</p>
       {story.unresolved && <p className="mt-2 text-ink-soft">{story.unresolved}</p>}
       <button type="button" className="mt-2 min-h-11 text-left font-semibold text-blue underline underline-offset-4"
-        onClick={() => document.getElementById("impact-" + story.focusId)?.focus()}>
+        onClick={() => {
+          const list = document.getElementById("impact-list");
+          if (list instanceof HTMLDetailsElement) list.open = true;
+          document.getElementById("impact-" + story.focusId)?.focus();
+        }}>
         답을 바꿔 차이 확인하기 <span aria-hidden="true">↓</span>
       </button>
     </div>

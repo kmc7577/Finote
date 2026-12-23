@@ -3,6 +3,7 @@ export type Question = {
   lead: string; scope: string; choices: string[];
 };
 export type Input = {
+  engineScope: string; engineSalesWon: number; engineOpWon: number;
   peerProfile?: PeerProfile;
   name: string; code: string; receipt: string; intro: string; period: string; target_period: string;
   recommended: string; recommendationReason: string; engineReceipts: string[]; engineEnd: string; caveat?: string;

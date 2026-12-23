@@ -504,8 +504,8 @@ function Composition({ f, filing }: { f: any; filing: any }) {
   const nf = fmt.nf;
   const hundred = f.sales > 0 && (
     <section className="rounded-2xl bg-wash p-4 sm:p-5">
-      <h2 className="text-base font-bold text-ink">매출 100원 중</h2>
-      <p className="text-sm text-muted">2025년 10월~2026년 9월 · 최근 4개 분기 연결</p>
+      <h2 className="text-base font-bold text-ink">매출에서 비용과 이익이 차지하는 비중</h2>
+      <p className="text-sm text-muted">2025년 10월~2026년 9월 · 최근 4개 분기 연결 · OpenDART</p>
       <div className="mt-4 flex h-4 overflow-hidden rounded-full" aria-hidden="true">
         {[f.cost, f.selling, f.op].map((v: number, i: number) => (
           <i key={i} className={["bg-blue", "bg-blue/35", "bg-[#0bb49b]"][i]} style={{ width: `${(100 * v) / f.sales}%` }} />
@@ -522,7 +522,7 @@ function Composition({ f, filing }: { f: any; filing: any }) {
               <i className={`size-2.5 rounded-full ${color}`} aria-hidden="true" />
               {name}
             </dt>
-            <dd className="mt-0.5 text-lg font-bold text-ink tabular-nums">{nf((100 * (v as number)) / f.sales, 1)}원</dd>
+            <dd className="mt-0.5 text-lg font-bold text-ink tabular-nums">{nf((100 * (v as number)) / f.sales, 1)}%</dd>
           </div>
         ))}
       </dl>
@@ -544,7 +544,7 @@ function Composition({ f, filing }: { f: any; filing: any }) {
       {ok && (
         <section className="rounded-2xl bg-wash p-4 sm:p-5">
           <h2 className="text-base font-bold text-ink">사업부별 매출 구성</h2>
-          <p className="text-sm text-muted">2026년 1~3분기 · 내부거래 조정 전</p>
+          <p className="text-sm text-muted">2026년 1~3분기 · 내부거래 조정 전 · OpenDART</p>
           <div className="mt-4 flex flex-wrap items-center gap-5">
             <div className="relative size-36 shrink-0">
               <svg viewBox="0 0 120 120" className="size-full -rotate-90" aria-hidden="true">
@@ -565,7 +565,7 @@ function Composition({ f, filing }: { f: any; filing: any }) {
               </svg>
               <span className="absolute inset-0 grid place-content-center text-center text-xs text-muted">
                 부문 합계
-                <b className="text-sm text-ink">{money(total)}</b>
+                <b className="text-sm text-ink">100%</b>
               </span>
             </div>
             <ul className="min-w-40 flex-1 space-y-1.5 text-sm">
@@ -578,10 +578,7 @@ function Composition({ f, filing }: { f: any; filing: any }) {
               ))}
             </ul>
           </div>
-          <p className="mt-4 flex flex-wrap justify-between gap-2 border-t border-line pt-3 text-sm">
-            <span className="text-muted">내부거래 조정 등 {money(adjustment)}</span>
-            <b className="text-ink">연결 매출 {money(total + adjustment)}</b>
-          </p>
+          <p className="mt-4 border-t border-line pt-3 text-sm text-muted">회사 안에서 주고받은 매출을 빼기 전 네 부문 합계를 100%로 봤어요.</p>
         </section>
       )}
       {hundred}
