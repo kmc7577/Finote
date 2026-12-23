@@ -1,0 +1,256 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import {
+  backupLimit, changeEntry, compatible, decodeLibrary, draftKey, encodeLibrary, libraryKey,
+  mergeLibrary, newId, readLibrary, snapshot, type Analysis, type Entry,
+} from "@/lib/analysis-library";
+import { issuers } from "@/lib/company-list";
+import { ENGINE_BASE, fmt } from "@/lib/engine";
+import { productFor } from "@/lib/product-catalog";
+import { methodName, type Input, type Output } from "@/lib/report-types";
+import { saveFile } from "@/lib/save-file";
+import { Btn, Note, Title } from "./ui";
+
+export { draftKey };
+const link = "inline-flex min-h-11 items-center font-semibold text-blue underline underline-offset-4";
+const action = "min-h-11 cursor-pointer py-2 font-semibold text-blue";
+const storageError = "저장하지 못했어요. 브라우저 저장 권한과 남은 공간을 확인해 주세요.";
+
+function Memo({value, setValue}:{value:string; setValue:(v:string)=>void}) {
+  return <label className="block">
+    <span className="font-semibold text-ink">내 메모</span>
+    <textarea className="mt-2 block w-full min-w-0 rounded-xl border border-muted bg-paper p-3 text-base text-ink"
+      rows={3} maxLength={2000} value={value} onChange={e=>setValue(e.target.value)}
+      placeholder="그렇게 생각한 이유나 다음에 확인할 점을 적어 보세요."/>
+  </label>;
+}
+
+function StoreForm({code,name,analysis}:{code:string; name:string; analysis?:Analysis|null}) {
+  const [note,setNote] = useState("");
+  const [saved,setSaved] = useState("");
+  const [error,setError] = useState("");
+  const signature = JSON.stringify([analysis,note]);
+  const done = saved===signature;
+  function submit() {
+    try {
+      if (!mergeLibrary(localStorage,[{code,name,id:newId(),savedAt:Date.now(),note,analysis:analysis??null}])) throw Error();
+      setSaved(signature);
+      setError("");
+    } catch { setError(storageError); }
+  }
+  return <div className="max-w-2xl">
+    <Memo value={note} setValue={setNote}/>
+    <p className="mt-2 text-note leading-relaxed text-ink-soft">
+      {analysis!==null?"메모를 비워도 답과 결과를 저장할 수 있어요. ":""}이 브라우저에만 남아요.
+    </p>
+    <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+      <Btn variant="primary" className="max-w-full" disabled={analysis===undefined || done || (!analysis && !note.trim())} onClick={submit}>
+        {analysis===null?"메모 저장":"분석 저장"}
+      </Btn>
+      <a href="#library" className={link}>내 분석 열기</a>
+    </div>
+    <p role="status" className="mt-2 text-ink-soft">{error || (done?"보관함에 저장했어요.":"")}</p>
+  </div>;
+}
+
+export function CompanyNote({code,name}:{code:string;name:string}) {
+  return <details className="mt-4 border-t border-line pt-1 [overflow-wrap:anywhere]">
+    <summary className={action}>회사 메모 남기기</summary>
+    <StoreForm code={code} name={name} analysis={null}/>
+  </details>;
+}
+
+export function SaveAnalysis({input,output,answers,choice}:{
+  input:Input; output?:Output; answers:Record<string,number>; choice:string;
+}) {
+  const product = productFor(input.code);
+  const analysis = output && product && output.choice===choice ? snapshot(input,product.digest,answers,output) : undefined;
+  return <section className="mt-6 max-w-2xl rounded-2xl bg-blue-tint p-4 [overflow-wrap:anywhere] sm:p-5">
+    <h2 className="mb-3 text-lg font-bold text-ink">이번 분석 남기기</h2>
+    <StoreForm code={input.code} name={input.name} analysis={analysis}/>
+  </section>;
+}
+
+// 저장 시점의 숫자와 지금 자료로 다시 계산한 결과가 일치할 때만 새 사본을 연다.
+// 분석 중인 화면의 워커를 교체하거나 그 화면의 답을 덮어쓰지 않는다.
+async function reopen(item:Entry, signal:AbortSignal) {
+  const a=item.analysis, product=productFor(item.code);
+  const issuer=issuers.find(c=>c.code===item.code);
+  if (!a || !issuer || !product || a.product!==product.digest) throw Error();
+  const response=await fetch(ENGINE_BASE+"products/"+item.code+"-"+product.digest+".json",{signal,cache:"no-cache"});
+  if (!response.ok) throw Error();
+  const input:Input=await response.json();
+  if (!compatible(item,input,product.digest) || signal.aborted) throw Error();
+  const {answers,method,choice,receipt,digest}=a;
+  const worker=new Worker(ENGINE_BASE+"company/"+item.code+".js");
+  try {
+    const output=await new Promise<Output>((resolve,reject)=>{
+      const timeout=setTimeout(reject,15000);
+      const stop=()=>{clearTimeout(timeout);reject();};
+      signal.addEventListener("abort",stop,{once:true});
+      worker.onerror=stop;
+      worker.onmessage=({data})=>{ clearTimeout(timeout); resolve(data); };
+      worker.postMessage({id:1,input,answers,method,choice});
+    });
+    if (signal.aborted || output.error) throw Error();
+    const check=snapshot(input,product.digest,answers,output);
+    if (check.method!==a.method || check.choice!==choice || check.comparison!==a.comparison ||
+      check.value!==a.value || check.sales!==a.sales || check.op!==a.op || check.net!==a.net || check.reason!==a.reason) throw Error();
+  } finally { worker.terminate(); }
+  const route="saved/"+newId()+"/"+issuer.id;
+  sessionStorage.setItem(draftKey(input,route),JSON.stringify({answers,method,choice,receipt,digest}));
+  location.hash=route+"/"+(Object.keys(answers).length+3);
+}
+
+function SavedResult({analysis:a,code}:{analysis:Analysis;code:string}) {
+  return <>
+    <p className="mt-2 text-ink-soft">{a.target} 전망 · {methodName(a.method)}</p>
+    <p className="text-lg font-bold text-ink">예상 한 주 가치 {a.value===null?"계산 보류":fmt.nf(a.value)+"원"}</p>
+    {a.value===null && <p className="mt-1 text-ink-soft">{a.reason}</p>}
+    <details className="mt-1">
+      <summary className={action}>저장 당시의 답과 실적 보기</summary>
+      <p>{a.period} 기준 · {a.target} 전망</p>
+      <p>{code==="323410"?"영업수익":"매출"} {fmt.krw(a.sales/1e8)} · 영업이익 {fmt.krw(a.op/1e8)} · 순이익 {fmt.krw(a.net/1e8)}</p>
+      <ul className="my-3 list-disc space-y-1 pl-5">
+        {a.labels.map((answer,i)=><li key={i}>{answer}</li>)}
+        {a.comparison && <li>비교기업 선택 · {a.comparison}</li>}
+      </ul>
+      {a.value!==null && a.reason && <p>{a.reason}</p>}
+      <p className="text-note text-muted">금융감독원 OpenDART 자료와 내 답, 나루의 가정으로 계산했어요.</p>
+    </details>
+  </>;
+}
+
+function RecordRow({item,refresh}:{item:Entry;refresh:()=>void}) {
+  const [mode,setMode]=useState<"edit"|"delete"|"open"|null>(null);
+  const [text,setText]=useState(item.note);
+  const original=useRef(item);
+  const [message,setMessage]=useState("");
+  const request=useRef<AbortController|null>(null);
+  useEffect(()=>()=>request.current?.abort(),[]);
+  async function open() {
+    const controller=new AbortController();
+    request.current=controller;
+    setMode("open");
+    setMessage("저장 당시의 자료와 결과를 확인하고 있어요.");
+    try { await reopen(item,controller.signal); }
+    catch {
+      if (!controller.signal.aborted) {
+        setMode(null);
+        setMessage("같은 자료와 결과를 확인하지 못했거나 이 탭에 사본을 만들 수 없어요. 저장한 답과 결과는 여기에서 볼 수 있어요.");
+      }
+    }
+  }
+  function commit(note:string|null) {
+    try {
+      changeEntry(localStorage,original.current,note);
+      setMode(null);
+      setMessage("메모를 저장했어요.");
+      refresh();
+    } catch { setMessage("기록이 바뀌었거나 저장 공간을 쓸 수 없어요. 메모를 따로 복사한 뒤 새로고침해 주세요."); }
+  }
+  return <li className="border-b border-line py-6">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <h2 className="text-xl font-bold text-ink">{item.name}{!item.analysis && " 메모"}</h2>
+      <time className="text-note text-muted">{new Date(item.savedAt).toLocaleString("ko-KR")}</time>
+    </div>
+    {item.analysis && <SavedResult analysis={item.analysis} code={item.code}/>}
+    {mode==="edit" ? <div className="mt-3"><Memo value={text} setValue={setText}/></div> :
+      item.note && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-wash p-4">{item.note}</p>}
+    {mode==="delete" && <p className="mt-4">이 기록을 지우면 되돌릴 수 없어요. 삭제할까요?</p>}
+    <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+      {!mode ? <>
+        {item.analysis ? <Btn variant="primary" onClick={open}>분석 다시 열기</Btn> :
+          <a className={link} href={"#"+(issuers.find(c=>c.code===item.code)?.id??"")}>회사 보기</a>}
+        <button className={action} onClick={()=>{original.current=item;setText(item.note);setMode("edit");setMessage("");}}>{item.note?"메모 수정":"메모 추가"}</button>
+        <button className="min-h-11 min-w-11 text-ink-soft" onClick={()=>{original.current=item;setMode("delete");setMessage("");}}>삭제</button>
+      </> : <>
+        {mode==="edit" && <Btn variant="primary" disabled={!item.analysis&&!text.trim()} onClick={()=>commit(text)}>메모 저장</Btn>}
+        {mode==="delete" && <Btn variant="dark" onClick={()=>commit(null)}>기록 삭제</Btn>}
+        <Btn onClick={()=>{request.current?.abort();setMode(null);setMessage("");}}>취소</Btn>
+      </>}
+    </div>
+    <p role="status" className="mt-2 text-note text-ink-soft">{message}</p>
+  </li>;
+}
+
+function Backup({rows,refresh}:{rows:Entry[];refresh:()=>void}) {
+  const [pending,setPending]=useState<Entry[]>();
+  const [message,setMessage]=useState("");
+  const [busy,setBusy]=useState(false);
+  const file=useRef<HTMLInputElement>(null);
+  async function download() {
+    try {
+      const raw=encodeLibrary(readLibrary(localStorage));
+      const status=await saveFile("naru-"+new Date().toISOString().slice(0,10)+".json",new Blob([raw],{type:"application/json"}));
+      setMessage(status==="saved"?"백업 파일 저장을 요청했어요.":"백업 파일을 저장하지 못했어요.");
+    } catch { setMessage("보관함을 백업하지 못했어요. 저장 공간을 확인해 주세요."); }
+  }
+  async function preview(source:File) {
+    setBusy(true);
+    setPending(undefined);
+    setMessage("");
+    try {
+      if (source.size>backupLimit) throw Error();
+      const entries=decodeLibrary(await source.text());
+      if (!entries.length) throw Error();
+      setPending(entries);
+    } catch { setMessage("이 보관함의 백업인지 확인해 주세요. 비어 있거나 손상된 파일, 다른 버전, 8MB가 넘는 파일은 복원할 수 없어요."); }
+    finally { setBusy(false); }
+  }
+  function restore() {
+    if (!pending) return;
+    try {
+      const count=mergeLibrary(localStorage,pending);
+      setMessage(count+"건을 복원했어요. 같은 기록 "+(pending.length-count)+"건은 기존 내용을 유지했어요.");
+      setPending(undefined);
+      refresh();
+    } catch { setMessage(storageError); }
+  }
+  return <details className="mt-5 border-y border-line py-1">
+    <summary className={action}>백업과 복원</summary>
+    <div className="space-y-3 pb-4">
+      <p>이 보관함의 분석과 메모만 JSON 파일에 담아요. 파일을 열면 누구나 읽을 수 있어요. 직접 만든 백업만 골라 주세요.</p>
+      <div className="flex flex-wrap gap-2">
+        <Btn disabled={!rows.length} onClick={download}>백업 받기</Btn>
+        <Btn disabled={busy} onClick={()=>file.current?.click()}>복원할 파일 고르기</Btn>
+        <input type="file" hidden accept=".json,application/json" ref={file} onChange={e=>{
+          const source=e.target.files?.[0];
+          e.target.value="";
+          if (source) void preview(source);
+        }}/>
+      </div>
+      {pending && <>
+        <p>파일에 기록이 {pending.length}건 있어요. 같은 기록은 그대로 두고 새 기록만 추가할까요?</p>
+        <div className="flex flex-wrap gap-2"><Btn variant="primary" onClick={restore}>복원하기</Btn><Btn onClick={()=>setPending(undefined)}>취소</Btn></div>
+      </>}
+      <p role="status">{message}</p>
+    </div>
+  </details>;
+}
+
+function load() {
+  try { return readLibrary(localStorage).sort((a,b)=>b.savedAt-a.savedAt); }
+  catch { return null; }
+}
+
+export function Library() {
+  const [rows,setRows]=useState(load);
+  const refresh=()=>setRows(load());
+  useEffect(()=>{
+    const sync=(event:StorageEvent)=>{ if (!event.key || event.key===libraryKey) refresh(); };
+    window.addEventListener("storage",sync);
+    return ()=>window.removeEventListener("storage",sync);
+  },[]);
+  return <div className="mx-auto max-w-3xl leading-relaxed text-ink-soft [overflow-wrap:anywhere] [&_button]:max-w-full">
+    <Title focusKey="library">내 분석과 메모</Title>
+    <p className="mt-3">저장한 분석과 회사 메모는 이 브라우저에만 남아요. 분석을 다시 열면 사본에서 답을 바꿔 볼 수 있어요.</p>
+    <a href="#" className={link}>회사 고르기</a>
+    {rows===null ? <Note tone="warn">보관함을 읽을 수 없어요. 저장 권한이나 기록 형식을 확인해 주세요. 기존 내용은 그대로 두었어요.</Note> : <>
+      <Backup rows={rows} refresh={refresh}/>
+      {!rows.length ? <Note>아직 저장한 기록이 없어요. 회사 소개에서 메모를 남기거나 리포트에서 분석을 저장해 보세요.</Note> :
+        <ul>{rows.map(item=><RecordRow key={item.id} item={item} refresh={refresh}/>)}</ul>}
+    </>}
+  </div>;
+}

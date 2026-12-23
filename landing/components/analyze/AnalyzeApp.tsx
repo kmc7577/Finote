@@ -7,6 +7,9 @@ import CompanyLogo from "@/components/CompanyLogo";
 import { logosOn } from "@/lib/logo";
 import { fromAnalyze } from "@/lib/links";
 import { ENGINE_BASE, evalGlobal, focusCompany, g, isReady, loadEngine, subscribe } from "@/lib/engine";
+import { Library, CompanyNote } from "./Library";
+import Learn from "./Learn";
+import CompanyInsights from "./CompanyInsights";
 import CompanyHome from "./CompanyHome";
 import GeneralFlow from "./GeneralFlow";
 import { CalculatorSlot } from "./Methods";
@@ -49,11 +52,14 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
   const resume = route.startsWith("resume/");
   const calculator = isReady() && !!g().__naruCalculator;
   // 제품별 분석은 회사 이름표와 그 회사의 자료만으로 연다. 나머지 화면만 전체 계산 자료를 받는다.
-  const issuer = resume ? undefined : issuerFor(route);
+  const menu = route === "library" || route === "learn";
+  const saved = route.match(/^saved\/[^/]+\/([^/]+)$/);
+  const issuer = resume || menu ? undefined : issuerFor(saved?.[1] ?? route);
   const reviewed = issuer && productFor(issuer.code);
   const old = !!reviewed && step === "old";
   const product = !!reviewed && !old && !calculator;
-  const needEngine = !!route && !product;
+  const profile = !!issuer && !reviewed && !step && !saved && !calculator;
+  const needEngine = !!route && !menu && !profile && !product;
   const ready = !needEngine || isReady();
 
   useEffect(() => {
@@ -70,7 +76,7 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
     if (needEngine) loadEngine((d, t) => setProgress([d, t])).catch((e) => setError(String(e.message || e)));
   }, [needEngine]);
 
-  let c: any = product ? issuer : null;
+  let c: any = (product || profile) ? issuer : null;
   if (needEngine && ready) {
     const id = evalGlobal("canonicalIssuer")(resume ? route.slice(7) : route);
     c = evalGlobal("get")(id);
@@ -104,6 +110,10 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
               {c.name} <span className="ml-1 hidden text-sm font-normal text-muted sm:inline">{c.code}</span>
             </p>
           )}
+          {!c && <nav aria-label="분석 메뉴" className="ml-auto flex flex-wrap gap-x-3 text-sm sm:gap-x-6 sm:text-base font-semibold text-ink-soft">
+            {[["","기업분석"],["learn","배우기"],["library","내 분석"]].map(([id,name])=>
+              <a key={id} href={"#"+id} aria-current={route===id?"page":undefined} className="py-3 aria-[current]:text-blue hover:text-blue">{name}</a>)}
+          </nav>}
           {c && (
             <a
               href="#"
@@ -137,6 +147,15 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
                 {progress[0]} / {progress[1]}
               </p>
             </Card>
+          ) : route === "library" ? <Library /> : route === "learn" ? <Learn /> : profile && issuer ? (
+            <>
+              <CompanyBar c={issuer}/>
+              <h1 className="mb-3 text-2xl font-bold">{issuer.name}의 실적 흐름</h1>
+              <p className="mb-4 text-ink-soft">이 회사는 아직 제품별 질문을 준비 중이에요. 지난 실적을 살펴보거나 기존 방식으로 분석할 수 있어요.</p>
+              <Btn variant="primary" onClick={()=>{location.hash=route+"/old";}}>기존 간단분석 시작</Btn>
+              <CompanyInsights key={issuer.code} code={issuer.code}/>
+              <CompanyNote key={issuer.code+"-note"} code={issuer.code} name={issuer.name}/>
+            </>
           ) : route && !c ? (
             <Card>
               <h1 className="text-xl font-bold text-ink">회사를 찾지 못했어요</h1>
@@ -164,7 +183,7 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
                   <CalculatorSlot />
                 </Card>
               ) : product ? (
-                <ProductFlow key={c.id} company={c} route={route} step={step} />
+                <ProductFlow key={route} company={c} route={route} step={step} />
               ) : c.id === "ss" ? (
                 <SamsungFlow onCalculator={openCalculator} />
               ) : (
@@ -176,7 +195,9 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
       </main>
       <footer className="border-t border-line py-10">
         <div className="mx-auto flex max-w-5xl px-5 sm:px-8 flex-col gap-2 text-sm text-muted sm:flex-row sm:justify-between">
-          <p className="font-semibold text-ink">저장한 분석은 이 브라우저에만 남아요.</p>
+          <div><nav aria-label="바로 가기" className="mb-3 flex flex-wrap gap-x-4 font-semibold text-blue">
+            <a className="py-2" href="#">기업분석</a><a className="py-2" href="#learn">배우기</a><a className="py-2" href="#library">내 분석</a>
+          </nav><p>저장한 분석은 이 브라우저에만 남아요.</p></div>
           <p className="max-w-xl sm:text-right">
             나루는 투자 권유가 아니에요. 예상 실적과 한 주의 가치는 사용자의 답과 앱의 가정으로 계산한 값이에요. 실적 자료 출처: 금융감독원 OpenDART 정기보고서
             {logosOn && (

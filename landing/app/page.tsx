@@ -32,24 +32,16 @@ const h2 = "font-bold text-[1.375rem] leading-snug tracking-[-0.03em] text-ink s
 
 function Header() {
   return (
-    <header className={`${wrap} flex h-16 items-center justify-between`}>
+    <header className={`${wrap} flex flex-wrap gap-x-3 min-h-16 items-center justify-between`}>
       <span className="flex items-center gap-2 text-[1.35rem] font-bold tracking-[-0.04em] text-ink">
         <Mark className="size-7" />
         나루
       </span>
-      <nav aria-label="주요 메뉴" className="-mr-3 flex items-center sm:gap-2">
-        <a
-          href="#name"
-          className="inline-flex min-h-11 items-center rounded-full px-3 font-semibold text-ink-soft hover:bg-blue-tint"
-        >
-          나루 이야기
-        </a>
-        <a
-          href={links.analyze}
-          className="inline-flex min-h-11 items-center rounded-full px-3 font-semibold text-blue hover:bg-blue-tint"
-        >
-          회사 고르기
-        </a>
+      <nav aria-label="주요 메뉴" className="flex flex-wrap items-center gap-x-3 text-sm font-semibold text-ink-soft sm:gap-x-6 sm:text-base">
+        <a href="#name" className="hidden py-3 hover:text-blue sm:block">나루 이야기</a>
+        <a href={links.analyze} className="py-3 text-blue">기업분석</a>
+        <a href={links.company("learn")} className="py-3 hover:text-blue">배우기</a>
+        <a href={links.company("library")} className="py-3 hover:text-blue">내 분석</a>
       </nav>
     </header>
   );

@@ -3,26 +3,32 @@ import { useEffect, useRef, useState } from "react";
 import { ENGINE_BASE, fmt, nextRequest, projectionWorker } from "@/lib/engine";
 import { productFor } from "@/lib/product-catalog";
 import { SamsungOverview } from "./SamsungFlow";
+import CompanyInsights from "./CompanyInsights";
+import BusinessLens from "./BusinessLens";
+import Feedback from "./Feedback";
+import ReportStory from "./ReportStory";
+import { MethodHint } from "./Learn";
+import { CompanyNote, SaveAnalysis, draftKey } from "./Library";
 import River from "../River";
 import CompanyLogo from "../CompanyLogo";
 import { AnswerScale } from "../AnswerScale";
 import { methodName, RATES, rateText, type Input, type Output, type Sensitivity } from "@/lib/report-types";
 import { PeerChoice, PeerResult } from "./PeerChoice";
 import PdfButton from "./PdfButton";
-import { Btn, Details, EngineHtml, Footer, Note, Source, Title } from "./ui";
+import { Btn, Details, Footer, Note, Source, Title } from "./ui";
 
 type Props = {company:{id:string; code:string}; route:string; step:string};
-// 회사 소개의 매출 구성. 두 회사만 있고 빌드할 때 기존 앱의 함수로 만든다.
-type Overview = {html?:string; samsung?:{f:unknown; filing:unknown}};
-const OVERVIEWS = ["005930","271560"];
+// 회사 소개의 매출 구성. 삼성전자만 있고 빌드할 때 기존 앱의 함수로 만든다.
+type Overview = {samsung?:{f:unknown; filing:unknown}};
+const OVERVIEWS = ["005930"];
 
 // 답은 이 창(탭)에만 둔다. 새로고침하거나 뒤로 가도 남고, 창을 닫으면 사라진다.
 type Kept = {answers:Record<string,number>; method:string; choice:string; digest?:string};
-const keepKey = (input:Input) => "naru-product-"+input.code;
-function readKept(input:Input):Kept {
+
+function readKept(input:Input, route:string):Kept {
   const none:Kept = {answers:{}, method:input.recommended, choice:"default"};
   try {
-    const kept = JSON.parse(sessionStorage.getItem(keepKey(input)) ?? "null");
+    const kept = JSON.parse(sessionStorage.getItem(draftKey(input,route)) ?? "null");
     if(!kept || kept.receipt!==input.receipt) return none;
     const ids = new Set(input.questions.filter(q=>q.active).map(q=>q.id));
     const answers = Object.fromEntries(Object.entries(kept.answers as Record<string,number>)
@@ -33,8 +39,8 @@ function readKept(input:Input):Kept {
     return {answers,method,choice:valid?kept.choice:"default"};
   } catch { return none; }
 }
-function keep(input:Input, kept:Kept) {
-  try { sessionStorage.setItem(keepKey(input), JSON.stringify({...kept,receipt:input.receipt,digest:input.peerProfile?.digest})); } catch { /* 저장이 막혀도 분석은 계속한다 */ }
+function keep(input:Input, route:string, kept:Kept) {
+  try { sessionStorage.setItem(draftKey(input,route), JSON.stringify({...kept,receipt:input.receipt,digest:input.peerProfile?.digest})); } catch { /* 저장이 막혀도 분석은 계속한다 */ }
 }
 
 // AnalyzeApp keys this component by issuer. Never display another company's response.
@@ -93,7 +99,7 @@ function Delta({value, perShare=false}:{value:number|null; perShare?:boolean}) {
 
 function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Overview}) {
   const revenue = input.code==="323410" ? "영업수익" : "매출";
-  const [first] = useState(()=>readKept(input));
+  const [first] = useState(()=>readKept(input,route));
   const [answers,setAnswers] = useState(first.answers);
   const [method, setMethod] = useState(first.method);
   const [choice,setChoice] = useState(first.choice);
@@ -144,7 +150,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     setOutput(undefined);
     setAnswers(next);
     setMethod(selected);
-    keep(input,{answers:next,method:selected,choice:pick});
+    keep(input,route,{answers:next,method:selected,choice:pick});
     projectionWorker(input.code).postMessage({id:latest.current=nextRequest(),answers:next,method:selected,choice:pick,explain:true});
   }
   // PDF를 누를 때만 계산한다. 화면 계산과 번호가 섞이지 않게 문자 id를 쓴다.
@@ -162,7 +168,8 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
   }
   const impact = output?.effects[page-1];
   const back = <Btn variant="ghost" className="-ml-6" onClick={()=>go(page-1)}>이전</Btn>;
-  const old = <Btn variant="ghost" className="-ml-6" onClick={()=>{location.hash = address("old");}}>기존 분석과 저장 기록 열기</Btn>;
+  const inputRoute=route.split("/").at(-1);
+  const old = <Btn variant="ghost" className="-ml-6" onClick={()=>{location.hash = "#"+inputRoute+"/old";}}>기존 분석과 저장 기록 열기</Btn>;
   if(error) return <div className="pt-8"><Note tone="warn">{error} 새로고침하거나 기존 분석을 이용해 주세요.</Note>{old}</div>;
 
   // 강 그림. 평가법을 고르기 전에는 영업이익, 리포트에서는 한 주의 가치로 건넌다.
@@ -199,26 +206,34 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     />
   </div>;
 
-  if(!page) return <>
-    {river}
-    <div className="flex items-center gap-3 sm:gap-4">
-      <CompanyLogo code={input.code} name={input.name} className="size-11 text-lg sm:size-14 sm:text-xl" />
-      <Title focusKey="intro">{input.name}, 어떤 회사예요?</Title>
+  if(!page) return <article className="pt-7 sm:pt-12">
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+        <CompanyLogo code={input.code} name={input.name} className="size-11 text-lg sm:size-14 sm:text-xl"/>
+        <div>
+          <p className="mb-1 text-sm font-semibold text-blue">기업분석 · {input.code}</p>
+          <Title focusKey="intro">{input.name}, 어떤 회사예요?</Title>
+        </div>
+      </div>
+      <Btn variant="primary" disabled={!output} onClick={()=>go(1)}>{output?"답하러 가기":"계산 준비 중"}</Btn>
     </div>
-    <p className="mt-3 max-w-3xl text-lg leading-relaxed text-ink-soft">{input.intro}</p>
-    {!input.intro.includes(input.period) && <p className="mt-2 text-note text-muted">{input.period} 실적을 기준으로 {input.target_period}을 예상해요.</p>}
-    {overview?.samsung ? <SamsungOverview {...overview.samsung}/> : overview?.html ?
-      <div className="pt-5"><EngineHtml html={overview.html}/></div> : null}
-    <h2 className="mt-8 text-lg font-bold text-ink">이런 제품과 서비스를 물어볼게요</h2>
-    <ul className="mt-3 border-t border-line">
-      {[...new Set(qs.map(item=>item.product))].map(name=><li key={name} className="flex flex-wrap items-baseline justify-between gap-x-6 border-b border-line py-3">
-        <b className="font-semibold text-ink">{name}</b>
-        <span className="text-note text-muted">{qs.filter(item=>item.product===name).map(item=>item.driver).join(", ")}</span>
-      </li>)}
-    </ul>
-    <p className="mt-4 text-note text-muted">실적 질문은 {n}개예요.{input.peerProfile?.methods[input.recommended] && " 그다음 비슷한 회사를 고르는 질문이 하나 있어요."} 답변은 이 창을 닫기 전까지만 남아 있어요.</p>
-    <Footer>{old}<Btn variant="primary" disabled={!output} onClick={()=>go(1)}>{output?"답하러 가기":"계산 준비 중"}</Btn></Footer>
-  </>;
+    <p className="mt-4 max-w-3xl text-lg leading-relaxed text-ink-soft">{input.intro}</p>
+    {!input.intro.includes("2027") && <div className="mt-5 flex flex-wrap gap-x-3 gap-y-1 text-note font-semibold text-muted">
+      <span>{input.period} 실적</span><span aria-hidden>→</span><span className="text-blue">{input.target_period} 전망</span>
+    </div>}
+    {overview?.samsung && <SamsungOverview {...overview.samsung}/>}
+    <BusinessLens input={input} output={output}/>
+    <CompanyInsights code={input.code}/>
+    <CompanyNote code={input.code} name={input.name}/>
+    <div className="mt-8 flex flex-wrap justify-between items-center gap-4 rounded-3xl bg-blue-tint p-6">
+     <div className="max-w-xl">
+      <h2 className="text-xl font-bold">이제 내 생각으로 계산해 볼까요?</h2>
+      <p className="mt-2 leading-relaxed text-ink-soft">실적 질문 {n}개{input.peerProfile?.methods[input.recommended]?"와 비교기업 질문 1개에 답해요.":"에 답해요."} 모르는 질문은 건너뛰어도 돼요. 나중에 다시 보려면 결과에서 분석을 저장해 주세요.</p>
+     </div>
+     <Btn variant="primary" disabled={!output} onClick={()=>go(1)}>간단분석 시작</Btn>
+    </div>
+    <div className="mt-3 flex flex-wrap justify-between items-center">{old}<a className="font-semibold text-blue py-3" href="#library">내 분석 보기</a></div>
+  </article>;
 
   if(q) return <>
     {river}
@@ -234,6 +249,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
         : <p>이 답 하나로 {revenue} <b><Delta value={impact.sales}/></b>, 영업이익 <b><Delta value={impact.op}/></b> 달라져요.</p>)}
     </div>
     <p className="mt-1 max-w-3xl text-[0.8125rem] leading-relaxed text-muted">5%와 10%는 나루에서 계산을 연습하기 위해 정한 폭이에요.</p>
+    <CompanyInsights key={q.id} code={input.code} compact/>
     <Details summary="내 답은 어디에 들어가나요?">
       <p>고른 폭은 아래 범위에 한 번만 적용해요.</p><p>{q.scope}</p>
     </Details>
@@ -333,6 +349,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     <section className="mt-8 max-w-3xl rounded-2xl bg-blue-tint p-5">
       <h2 className="text-lg font-bold">{method===input.recommended?"나루의 추천 방법":"선택한 방법"} · {label(method)}</h2>
       <p className="mt-2 leading-relaxed">{method===input.recommended?input.recommendationReason:"지금까지 답한 실적 전망을 이 방법에 적용해요."}</p>
+      <MethodHint id={method}/>
       {comp && <p className="mt-2 text-ink-soft">마지막으로 어떤 회사와 더 비슷한지 골라 보세요. 실적 전망은 그대로예요.</p>}
     </section>
     <Footer>{back}<Btn variant="primary" onClick={()=>go(comp?n+2:n+3)}>{comp?"비교기업 고르기":shown.blocked?"분석 결과 보기":"예상 한 주 가치 보기"}</Btn></Footer>
@@ -362,7 +379,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
 
   const feedback = <section className="mt-10" aria-labelledby="hard-title">
     <h2 id="hard-title" className="font-bold text-xl tracking-[-0.02em] text-ink sm:text-2xl">이번 분석에서 가장 답하기 어려웠던 질문은 무엇인가요?</h2>
-    <p className="mt-2 text-note text-muted">고르지 않아도 돼요. 계산에는 쓰지 않고, 아직 나루로 보내거나 저장하지 않아요.</p>
+    <p className="mt-2 text-note text-muted">선택 사항이에요. 의견을 저장하거나 복사할 수 있어요. 내 전망과 금액은 포함하지 않고 자동으로 전송하지 않아요.</p>
     <div role="group" aria-labelledby="hard-title" className="mt-4 border-t border-line">
       {[...qs.map(item=>({id:item.id,text:item.question})),...(choice!=="default"&&input.peerProfile?[{id:"peer",text:input.peerProfile.question}]:[]),{id:"none",text:"어려운 질문은 없었어요"}].map(o=>{
         const on=hard===o.id;
@@ -373,6 +390,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
         </button>;
       })}
     </div>
+    {hard && <Feedback key={hard} code={input.code} name={input.name} id={hard} question={hard==="peer"?input.peerProfile?.question??"":qs.find(x=>x.id===hard)?.question??""}/>}
   </section>;
 
   const isRecommended = methods.some(m=>m.id===r.method && m.state==="추천");
@@ -388,9 +406,13 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
       {isRecommended?"이 회사에 추천하는 ":"직접 고른 "}<b>{label(r.method)}</b> 방법으로 계산했어요. {gap==null?"기준 가정에서는 금액을 계산할 수 없어요.":gap===0?<>모두 비슷하다고 볼 때와 같아요.</>:<>모두 비슷하다고 볼 때의 {won(base.valuation.value)}과 비교하면 <b><Delta value={gap} perShare/></b> 차이예요.</>}
     </p>
     <p className="mt-2 text-note leading-relaxed text-muted">{input.target_period} 전망과 내 가정으로 계산했어요. {comp && "뱃길의 마지막 구간은 비교기업 선택으로 생긴 차이예요. "}실제 주가를 예측하거나 거래를 권하는 정보가 아니에요.</p>
-    {comp && <PeerResult input={input} comparison={comp} onChange={choose} edit={()=>go(n+2)}/>}
+
     {r.noDifference && <p className="mt-3 text-ink-soft">어느 비교기업을 선택해도 원 단위 결과가 같아 기본 비중을 적용했어요.</p>}
     </>}
+    <ReportStory input={input} output={shown}/>
+    {comp && <PeerResult input={input} comparison={comp} onChange={choose} edit={()=>go(n+2)}/>}
+    <MethodHint id={r.method}/>
+    <SaveAnalysis input={input} output={output} answers={answers} choice={choice}/>
     <PdfButton key={r.method+choice+JSON.stringify(answers)} input={input} output={output} answers={answers} sensitivity={()=>sensitivity(r.method)}/>
     {others}
     {impacts}

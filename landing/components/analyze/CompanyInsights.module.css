@@ -1,0 +1,117 @@
+.trend {
+  container-type: inline-size;
+  font-size: var(--text-base);
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+
+.period,
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  color: var(--color-ink-soft);
+}
+
+.period {
+  border-radius: 1.5rem;
+  background: var(--color-wash);
+}
+
+.period button,
+.metrics button {
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.period button {
+  border-radius: 1.5rem;
+  padding-inline: 0.875rem;
+}
+
+.period [aria-pressed="true"] {
+  background: var(--color-blue);
+  color: white;
+  font-weight: 700;
+}
+
+.metrics {
+  margin-top: 0.75rem;
+  box-shadow: inset 0 -1px var(--color-line);
+}
+
+.metrics button {
+  flex: 1 1 4.5em;
+  border-bottom: 3px solid transparent;
+  padding-block: 0.5rem;
+}
+
+.metrics [aria-pressed="true"] {
+  color: var(--color-blue-deep);
+  border-color: var(--color-blue);
+  font-weight: 700;
+}
+
+.metrics button:hover,
+.period button[aria-pressed="false"]:hover {
+  color: var(--color-blue-deep);
+  background: var(--color-wash);
+}
+
+.series {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: max-content 1fr 6em;
+  align-items: center;
+  gap: 0.375rem 0.5rem;
+}
+
+.track {
+  grid-area: 2 / 1 / 3 / -1;
+  height: 0.875rem;
+  position: relative;
+  background: var(--color-wash);
+  border-radius: 0.3rem;
+}
+
+.bar {
+  position: absolute;
+  inset-block: 0;
+  border-radius: inherit;
+  background: #6686cf;
+}
+
+.row:last-child .bar {
+  background: var(--color-blue);
+}
+
+.zero {
+  position: absolute;
+  inset-block: -0.2rem;
+  border-left: 1px solid var(--color-ink);
+}
+
+.source {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  margin-top: 0.75rem;
+}
+
+@container (min-width: 32rem) {
+  .row { grid-template-columns: max-content 1fr 8em 6em; }
+  .track { grid-area: auto; height: 1.25rem; }
+}
+
+@container (max-width: 16rem) {
+  .row { grid-template-columns: 1fr 1.5fr; }
+  .row > :last-child { grid-column: 1 / -1; }
+  .row > :last-child::before { content: "전년 대비 "; }
+  .row:first-child > :last-child::before { content: ""; }
+  .track { grid-row: 3; }
+  .metrics button { flex-basis: 100%; }
+}

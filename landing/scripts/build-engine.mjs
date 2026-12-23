@@ -187,3 +187,27 @@ const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 fs.writeFileSync(path.join(overview, "005930.json"), JSON.stringify({ samsung: {
   f: pick(samsung.f, ["sales", "cost", "selling", "op", "receipt", "quarterSales"]), filing: pick(samsung.filing, ["current", "segments"]) } }));
 fs.writeFileSync(path.join(overview, "271560.json"), JSON.stringify({ html: view("salesOverview(pubCompanies().find(c=>c.code==='271560'),true)") }));
+
+// 기업 소개와 질문의 과거 실적. 검색 단계에서 전체 재무 자료를 내려받지 않는다.
+// 공시한 연간 금액(억 원)과 같은 연도의 ECOS 영업이익률(%)만 사용한다.
+const insights = path.join(out, "insights");
+fs.mkdirSync(insights);
+const ecos = view("PUB.ecos");
+const composition = view("FinoteRevenueComposition");
+for (const company of view("pubCompanies()")) {
+  const { code, name, dart, rows, ksic } = company;
+  if (!isCode(code)) throw Error("과거 실적의 종목코드를 확인해 주세요.");
+  const mix = composition.match(company);
+  const breakdown = mix && mix.kind !== "gross" && mix.rows.every(row=>Number.isFinite(row.ratio))
+    ? { period:mix.period, scope:mix.scope, url:mix.url, kind:mix.kind, total:mix.totalEok,
+        rows:mix.rows.map(({name,amount,ratio})=>({name,amount,ratio})).sort((a,b)=>b.amount-a.amount) }
+    : null;
+  const industry = ecos.industries?.[company.ecos];
+  const opm = industry?.years?.[rows.at(-1)[0]]?.opm;
+  const sector = industry?.name && Number.isFinite(opm)
+    ? { name: industry.name, opm, date: ecos.extracted } : null;
+  fs.writeFileSync(path.join(insights, code + ".json"), JSON.stringify({
+    code, name, breakdown, scope: dart.fs, date: dart.extracted, rows, sector,
+    revenue: code === "035420" || /^(641|65|66)/.test(ksic) ? "영업수익" : "매출",
+  }));
+}

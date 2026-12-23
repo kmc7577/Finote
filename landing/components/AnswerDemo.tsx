@@ -90,7 +90,7 @@ export default function AnswerDemo() {
         </div>
         <p className="mt-6 max-w-3xl leading-relaxed text-ink" aria-live="polite">
           매출이 100억 원에서 <b>{eok(100 * both)}</b>, 한 주당 이익은 1,000원에서 <b>{(1000 * both).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}원</b>이 돼요.
-          여기에 같은 업종 평균 배수 15배를 곱하면 <b>{won(value)}</b>이에요.
+          여기에 연습용으로 정한 15배를 곱하면 <b>{won(value)}</b>이에요.
         </p>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
           ‘조금’은 5%, ‘많이’는 10%로 계산해요. 이익률 10%와 주식 100만 주는 그대로 뒀어요. 잘 모르겠다고 답한 질문은

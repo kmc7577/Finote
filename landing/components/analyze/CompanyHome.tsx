@@ -84,7 +84,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
         어느 회사가 잘될 것 같아요?
       </h1>
       <label htmlFor="company-search" className="mt-3 block text-lg leading-relaxed text-ink-soft">
-        회사 이름이나 종목코드를 적어 주세요.
+        회사 이름이나 종목코드로 찾아보세요. 지난 실적을 읽고 내 생각으로 한 주의 가치를 계산해 볼 수 있어요.
       </label>
       <div className="mt-6 flex h-16 max-w-2xl items-center gap-2 rounded-2xl border-2 border-blue bg-paper pl-4 pr-1 focus-within:ring-4 focus-within:ring-blue/25">
         <svg viewBox="0 0 24 24" className="size-6 shrink-0 text-blue" aria-hidden="true">
