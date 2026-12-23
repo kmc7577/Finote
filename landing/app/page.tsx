@@ -50,25 +50,24 @@ function Header() {
 function Hero() {
   return (
     <section aria-labelledby="hero-title">
-      <div className={`${wrap} grid gap-6 pb-9 pt-6 sm:pt-8 lg:grid-cols-[1.5fr_1fr] lg:items-end lg:gap-12 lg:pb-10`}>
-        <h1
-          id="hero-title"
-          className="font-bold text-[2rem] leading-[1.2] tracking-[-0.04em] sm:text-[3rem] lg:text-[3.75rem] text-ink"
-        >
-          “잘될 것 같은데?”
+      <div className={`${wrap} grid gap-4 pb-7 pt-5 sm:py-12 lg:grid-cols-[1.25fr_1fr] lg:items-center lg:gap-10`}>
+        <h1 id="hero-title" className="font-bold text-[clamp(1.625rem,8.6vw,2.5rem)] leading-[1.23] tracking-[-0.045em] sm:text-[2.75rem] xl:text-[3.5rem]">
+          기업의 가치,<br />
+          <span className="text-blue">나도 계산할 수 있어요</span>
         </h1>
-        <div className="lg:pb-3">
+        <div>
           <p className="max-w-md text-lg leading-relaxed text-ink-soft">
-            그 생각이 맞다면 회사 실적과 한 주의 가치는 얼마나, 왜 달라질까요? 아는 만큼만 답하면 나루가 계산해서 보여
-            줘요.
+            “이 과자, 더 많이 팔릴 것 같아.”<br />
+            일상에서 떠올린 생각이 회사의 이익과 한 주의 가치를 얼마나 바꾸는지 직접 확인해 보세요.
           </p>
-          <a
-            href={links.analyze}
-            className="mt-6 inline-flex min-h-13 items-center rounded-full bg-blue px-7 text-lg font-semibold text-white hover:bg-blue-deep"
-          >
-            내가 아는 회사로 해 보기
-          </a>
-          <p className="mt-3 text-sm text-muted">가입 없이 바로 쓸 수 있어요.</p>
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1">
+            <a href={links.analyze} className="inline-flex min-h-12 items-center rounded-full bg-blue px-6 font-semibold text-white hover:bg-blue-deep">
+              아는 회사로 시작하기
+            </a>
+            <a href="#demo" className="inline-flex min-h-11 items-center font-semibold text-blue hover:underline">
+              먼저 연습하기 <span aria-hidden="true" className="ml-1">↓</span>
+            </a>
+          </div>
         </div>
       </div>
       <AnswerDemo />
@@ -263,13 +262,13 @@ function Closing() {
     <footer className="bg-blue-tint text-ink">
       <div className={`${wrap} py-14 sm:py-20`}>
         <p className="font-bold text-[1.375rem] leading-snug tracking-[-0.03em] sm:text-[2.125rem]">
-          요즘 잘될 것 같은 회사, 있나요?
+          이제 내가 아는 회사의 가치를 계산해 볼까요?
         </p>
         <a
           href={links.analyze}
           className="mt-7 inline-flex min-h-13 items-center rounded-full bg-blue px-7 text-lg font-semibold text-white hover:bg-blue-deep"
         >
-          그 회사로 시작하기
+          가입 없이 시작하기
         </a>
         <p className="mt-14 max-w-2xl text-sm leading-relaxed text-ink-soft">
           나루는 투자 권유가 아니에요. 화면의 예상 실적과 한 주의 가치는 사용자의 답과 앱의 가정으로 계산한 값이에요. 실적

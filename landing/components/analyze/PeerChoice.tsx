@@ -12,7 +12,7 @@ export function PeerChoice({input,comparison:b,onChange,method,onBack}:Props & {
     <p className="mt-4 whitespace-pre-line leading-relaxed">{p.why.replace(/。|\. /g,".\n")}</p>
     <div className="mt-5 rounded-2xl bg-blue-tint p-4 leading-relaxed">
       <b>{input.name} 과거 40% · 비교기업 합계 60%</b>
-      <p className="mt-1">한 곳을 고르면 그 회사의 비중을 다른 한 곳의 두 배로 잡아요. 예상한 실적은 그대로예요.</p>
+      <p className="mt-1">한 곳을 고르면 그 회사의 비중을 다른 한 곳의 두 배로 잡아요. 내가 예상한 실적은 그대로여도, 어떤 회사와 비교하느냐에 따라 예상 한 주 가치는 크게 달라질 수 있어요.</p>
       {b.count<6 && <p className="mt-2 text-sm">같이 비교할 수 있는 월말이 {b.count}개뿐이라 시기에 따라 차이가 클 수 있어요.</p>}
     </div>
     <div role="group" aria-label="비교기업 선택" className="mt-4 divide-y divide-line border-y border-line">
