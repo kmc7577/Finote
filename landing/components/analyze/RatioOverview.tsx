@@ -68,6 +68,7 @@ export function CommonSize({base,report,revenue,period,target}:{base:Report;repo
       <thead><tr className="border-b border-line"><th scope="col" className="py-2 text-left">항목</th><th scope="col">{period}</th><th scope="col" className="text-blue">{target} 전망</th></tr></thead>
       <tbody>{rows(base).map(([k,value],i)=><tr key={k} className="border-b border-line"><th scope="row" className="py-3 text-left font-medium">{k}</th><td>{value}</td><td className="font-bold text-blue">{after[i][1]}</td></tr>)}</tbody>
     </table>
+    {base.salesWon!==report.salesWon && rows(base)[2][1]===after[2][1] && <p className="mt-3 font-semibold">금액이 달라도 {revenue}에서 영업이익이 차지하는 몫은 표시한 자리까지 같아요.</p>}
     <p className="mt-3 text-sm leading-relaxed text-muted">기간마다 그때의 {revenue}을 기준으로 나눴어요. 영업비용은 {revenue}에서 영업이익을 뺀 값이에요. 순이익은 이자와 세금 등까지 반영한 결과라 영업이익과 더하지 않아요.</p>
   </section>;
 }

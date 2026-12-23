@@ -1,3 +1,4 @@
+import { applyQ4 } from "./q4.mjs";
 import { createHash } from "node:crypto";
 // 기존 앱(dist/)의 계산 코드를 새 사이트로 그대로 옮긴다. 손으로 고치지 않는다.
 // - dist/index.html이 읽는 스크립트를 같은 순서로 public/engine/에 복사한다.
@@ -143,16 +144,27 @@ const profiles = profileFile ? JSON.parse(fs.readFileSync(profileFile, "utf8")) 
 if (profiles && Object.keys(profiles).length !== Object.keys(catalog).length)
   throw Error("비교기업 자료 수가 분석 목록과 다릅니다.");
 if (!profiles) console.warn("NARU_PEERS_FILE 미지정 · 비교 배수 없이 실적만 제공하는 기업이 있습니다.");
+const patches = {};
+const q4Catalog = {};
+for(let batch=1;batch<=20;batch++) {
+  const file = path.resolve(here, "../q4",String(batch).padStart(2,"0")+".json");
+  for(const patch of JSON.parse(fs.readFileSync(file,"utf8"))) {
+    if(patches[patch.code] || !catalog[patch.code]) throw Error("Q4 기업 중복 또는 대상 오류");
+    patches[patch.code]=patch;
+  }
+}
 const products = path.join(out, "products");
 fs.mkdirSync(products);
 for (const [code, entry] of Object.entries(catalog)) {
   if (!/^\d{6}$/.test(code)) throw Error("잘못된 종목코드");
   const bytes = fs.readFileSync(path.join(inputs, code + ".json"));
   const digest = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
-  const data = JSON.parse(bytes);
+  let data = JSON.parse(bytes);
   if (digest !== entry.digest || data.code !== code || data.name !== entry.name ||
       data.questions.length !== entry.questions || !data.questions.every(q => q.active))
     throw Error("검토한 입력과 다른 자료 " + code);
+  data=applyQ4(data,patches[code]);
+  q4Catalog[code]={...entry,digest:data.inputDigest,questions:data.questions.length};
   if (profiles) {
     const p = profiles[code];
     if (!p || !["Q3.23","Q3.24"].includes(p.version) || p.code !== code || p.receipt !== data.receipt ||
@@ -163,9 +175,11 @@ for (const [code, entry] of Object.entries(catalog)) {
     data.peerProfile = {...p, digest:createHash("sha256").update(JSON.stringify(p)).digest("hex").slice(0,16)};
     data.recommendationReason = p.recommendationReason;
   }
-  fs.writeFileSync(path.join(products, code + "-" + digest + ".json"), JSON.stringify(data));
+  fs.writeFileSync(path.join(products, code + "-" + data.inputDigest + ".json"), JSON.stringify(data));
   writeCompany(code);
 }
+
+fs.writeFileSync(path.resolve(here,"../lib/q4-catalog.json"),JSON.stringify(q4Catalog,null,2)+"\n");
 
 // 첫 화면의 회사 목록. 계산 코드를 받지 않고도 이름과 종목코드로 찾을 수 있게 한다. 순서와 회사 수는 기존 앱의 list()와 같다.
 const industries = [];
@@ -197,6 +211,14 @@ const composition = view("FinoteRevenueComposition");
 for (const company of view("pubCompanies()")) {
   const { code, name, dart, rows, ksic } = company;
   if (!isCode(code)) throw Error("과거 실적의 종목코드를 확인해 주세요.");
+  const correction = patches[code]?.statementCorrection;
+  if (correction) {
+    const last=rows.at(-1);
+    const patch=patches[code];
+    if(last[0]!==2025 || Math.abs(last[1]*1e8-correction.previousSales)>1)
+      throw Error("과거 실적의 버전을 확인해 주세요. "+code);
+    rows[rows.length-1]=[last[0],patch.engineSalesWon/1e8,patch.engineOpWon/1e8,correction.net/1e8];
+  }
   const mix = composition.match(company);
   const breakdown = mix && mix.kind !== "gross" && mix.rows.every(row=>Number.isFinite(row.ratio))
     ? { period:mix.period, scope:mix.scope, url:mix.url, kind:mix.kind, total:mix.totalEok,

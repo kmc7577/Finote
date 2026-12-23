@@ -1,4 +1,4 @@
-import catalog from "../q31/catalog.json";
+import catalog from "./q4-catalog.json";
 
 type Entry = {name:string; digest:string; questions:number};
 export function productFor(code:string): Entry | undefined {

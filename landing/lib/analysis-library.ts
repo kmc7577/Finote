@@ -1,4 +1,4 @@
-import type { Input, Output } from "./report-types";
+import { rateText, type Input, type Output } from "./report-types.ts";
 
 // 이 키 하나만 읽고 쓴다. 이전 앱의 저장소와 탭에서 진행 중인 분석은 백업에 포함하지 않는다.
 export const libraryKey = "naru-analysis-library-v1";
@@ -93,7 +93,13 @@ export function newId() {
 export function draftKey(input:Input,route:string) {
   return route.startsWith("saved/")
     ? ["naru-copy",route,input.code,input.receipt,input.peerProfile?.digest].join(":")
-    : "naru-product-"+input.code;
+    : "naru-product-"+input.code+(input.inputDigest?":"+input.inputDigest:"");
+}
+
+function recordLabel(q:Input["questions"][number],i:number) {
+  if (!q.calibration) return q.question+" "+q.choices[i];
+  const rate=i<5 ? " · "+rateText(q.calibration.rates[i]*100) : "";
+  return q.question+" "+q.choices[i]+rate+" ["+q.calibration.version+"]";
 }
 
 export function snapshot(input:Input, product:string, answers:Record<string,number>, output:Output):Analysis {
@@ -102,7 +108,7 @@ export function snapshot(input:Input, product:string, answers:Record<string,numb
   const peer=p?.peers.indexOf(choice) ?? -1;
   const comparison = !report.comparison ? "" : peer>=0 ? p!.names[peer] :
     ({skip:"건너뛰기",similar:"다 비슷해요",unknown:"잘 모르겠어요",cancel:"선택 취소"} as Record<string,string>)[choice];
-  const labels = input.questions.filter(q=>q.active).map(q=>q.question+" "+q.choices[answers[q.id]]);
+  const labels = input.questions.filter(q=>q.active).map(q=>recordLabel(q,answers[q.id]));
   return {product,receipt:input.receipt,digest:p?.digest??null,period:input.period,target:input.target_period,
     method:report.method,choice,answers:{...answers},labels,comparison,sales:report.salesWon,op:report.opWon,
     net:report.netWon,value:blocked?null:report.valuation.value,reason:blocked||report.valuation.reason||""};
@@ -114,5 +120,5 @@ export function compatible(item:Entry,input:Input,product:string) {
     && a.receipt===input.receipt && a.period===input.period && a.target===input.target_period
     && a.digest===(p?.digest??null) && (choices.includes(a.choice) || !!p?.peers.includes(a.choice))
     && qs.length===Object.keys(a.answers).length && qs.every((q,i)=>Object.hasOwn(a.answers,q.id)
-      && a.labels[i]===q.question+" "+q.choices[a.answers[q.id]]);
+      && a.labels[i]===recordLabel(q,a.answers[q.id]));
 }

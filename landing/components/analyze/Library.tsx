@@ -99,7 +99,7 @@ async function reopen(item:Entry, signal:AbortSignal) {
       check.value!==a.value || check.sales!==a.sales || check.op!==a.op || check.net!==a.net || check.reason!==a.reason) throw Error();
   } finally { worker.terminate(); }
   const route="saved/"+newId()+"/"+issuer.id;
-  sessionStorage.setItem(draftKey(input,route),JSON.stringify({answers,method,choice,receipt,digest}));
+  sessionStorage.setItem(draftKey(input,route),JSON.stringify({answers,method,choice,receipt,digest,product:product.digest}));
   location.hash=route+"/"+(Object.keys(answers).length+3);
 }
 
@@ -123,6 +123,7 @@ function SavedResult({analysis:a,code}:{analysis:Analysis;code:string}) {
 }
 
 function RecordRow({item,refresh}:{item:Entry;refresh:()=>void}) {
+  const legacy=item.analysis && productFor(item.code)?.digest!==item.analysis.product;
   const [mode,setMode]=useState<"edit"|"delete"|"open"|null>(null);
   const [text,setText]=useState(item.note);
   const original=useRef(item);
@@ -161,7 +162,10 @@ function RecordRow({item,refresh}:{item:Entry;refresh:()=>void}) {
     {mode==="delete" && <p className="mt-4">이 기록을 지우면 되돌릴 수 없어요. 삭제할까요?</p>}
     <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
       {!mode ? <>
-        {item.analysis ? <Btn variant="primary" onClick={open}>분석 다시 열기</Btn> :
+        {legacy ? <div>
+          <p className="text-note text-ink-soft">이전 기준으로 저장한 결과예요. 당시 계산은 위에서 확인할 수 있어요.</p>
+          <a className={link} href={"#saved/"+item.id+"/"+(issuers.find(c=>c.code===item.code)?.id??"")}>새 기준으로 다시 답하기</a>
+        </div> : item.analysis ? <Btn variant="primary" onClick={open}>분석 다시 열기</Btn> :
           <a className={link} href={"#"+(issuers.find(c=>c.code===item.code)?.id??"")}>회사 보기</a>}
         <button className={action} onClick={()=>{original.current=item;setText(item.note);setMode("edit");setMessage("");}}>{item.note?"메모 수정":"메모 추가"}</button>
         <button className="min-h-11 min-w-11 text-ink-soft" onClick={()=>{original.current=item;setMode("delete");setMessage("");}}>삭제</button>

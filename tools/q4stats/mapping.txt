@@ -1,0 +1,200 @@
+005930 QV309512AA/QE30951201AA/휴대폰 QV309112AA/memory/메모리 QRG12/QP309521AA/TV
+271560 ARG31/AP301151AA/과자
+000660 QV309112AA/QE30911201AA/디램 QV309112AA/QE30911202AA/낸드
+003230 AV301152AA/AE30115201AA/라면 G3119/311941/소스·기타식품 G3114/311412/가공식품
+003490 IS.AIR.PSGR/481111/여객항공 IS.AIR.GOOD.MT.K1/481112/화물항공
+272450 IS.AIR.PSGR/481111/여객항공 IS.AIR.GOOD.MT.K1/481112/화물항공
+035420 QSI51AHBC/QP506121AA/광고 QSI51AEDA/518210/시스템 QTI74VA/KORCPALTT01IXNBM/소매
+247540 AV310131AA/AE31013101AA/전지
+323410 loanCount/-/대출 ASI51AFCA/-/중개 uses/-/카드
+471820 AV301173AA/AP301173AA/건강식품 ARG33/AP305622AA/화장품
+000020 drug drug med
+000080 soju beer drink
+000100 drug drug soap ingredient
+000120 parcel ASI51ACAD/AP501431AA/물류 marine
+000270 cars truck
+000890 G3121/AP301214AA/음료 soju food
+000990 semi ferro
+001060 drug drug bio
+001680 food G3112/AP30114AA/곡물가공
+002350 tires
+002390 drug drug diagnosis
+002960 N32412A9/AP304131AA/기타석유제품
+003100 port port
+003160 machine pcb special
+003670 cathode G3271/327120/내화재 lime
+004170 department duty furniture
+004370 noodle snack
+004430 chem fine
+005160 sheet AV307141AA/AP307141AA/표면처리강재
+005180 N31152/311520/냉동디저트 G31151/AP301112AA/유제품
+005380 cars truck ASI51AFAC/-/금융
+005490 steel cathode wholesale
+005720 tires tires freight
+006280 bio bio drug
+006400 battery fine
+006910 switch N3323/AP308111AA/구조용금속 transformer
+008250 G3212/AP303112AA/합판
+009070 freight port parcel
+009150 passive pcb electronic
+009460 paper
+009470 passive passive
+010130 zinc zinc AV307214AA/AE30721401AA/금 AV307214AA/AE30721402AA/은
+011150 AV30112AA/AP301121AA/수산가공 AV30112AA/AP301121AA/수산가공
+011200 marine marine
+011210 parts
+011320 parts parts parts
+011780 rubber resin
+012280 parts
+012330 parts repair
+012860 parts
+013720 parts
+014680 fine chem fine
+014830 N32518C/AP305122AA/알칼리
+015710 wireless wireless
+015760 AWI41AA/AP401111AA/주택 AWI41AF/AP401111AA/산업 AWI41AC/AP401111AA/서비스
+015890 lime gas ferro G324/AP30412AA/석유·석탄
+017670 phone wired iptv
+018620 drug feed
+019210 N3322/AP308143AA/공구
+021650 parts parts
+023000 N3326/332613/스프링·철선 steel
+023160 pipe special
+023530 ATI74C/KORCP010000IXNBM/식품 department
+024060 ARG35/AP30412AA/연료
+025820 copper copper
+026910 AV307121AA/AP307121AA/봉강 N3369/336991/기타운송장비
+028260 apparel ASI51ADBA/-/음식점 show steel hold hold
+030200 phone wired iptv
+031820 hardware it
+031980 machine machine
+032350 hotel ASI51AL/AP509212AA/오락 ASI51AIBB/KORCP110000IXNBM/여행
+032640 phone wired iptv ARG131/AP309511AA/통신기기
+032750 electronic wireless G3343/334310/음향장비
+032850 software education software
+033100 transformer
+033240 electronic
+034020 AV311212AA/AP311212AA/건설기계 hold hold
+034220 display display display display
+035720 cloud media ASI51ACAC/-/운송
+035900 show ad
+036580 feed N311611T3P/AP301111AA/돈육
+036640 rubber G32622A9/AP305821AA/고무제품
+038680 it it
+039240 sheet
+039740 hardware education
+039830 toy
+040420 education education books
+041510 media show
+042700 machine machine
+044380 pc
+045340 software cloud it
+048470 sheet steel
+048770 AV311131AA/AP311131AA/밸브 industrial
+048870 med diagnosis health
+050110 electronic
+050120 G3149/AP302121AA/직물제품
+050960 software cloud
+051380 hardware pc storage
+051390 QSI51ABBD/334118/컴퓨터주변기기 QSI51AFAC/-/기타금융
+051900 cosmetic soap drink
+051910 AV305113AA/AP305113AA/석유화학 battery
+057680 software it online
+058470 machine med
+058820 drug
+059210 med med
+063080 games
+063160 ingredient health
+065130 electronic battery
+065570 wireless instrument wireless
+068270 bio drug
+069960 department duty furniture
+072130 phone education
+072990 test test test
+075180 parts
+078520 cosmetic
+079430 furniture G3372A9/337214/사무가구
+079980 fiber
+080220 semi
+082210 electronic parts
+083310 AV311121AA/AP311121AA/펌프 engineering
+083470 fine
+088910 N311615/311615/가금육 feed
+089010 electronic semi parts
+089030 machine machine
+090430 cosmetic soap
+092200 parts AV311141AA/AP311141AA/운반기계
+092870 machine machine
+094170 electronic electronic
+094820 engineering electric hold
+094840 instrument instrument
+098660 apparel
+099220 solar hold AV31111AA/AP31111AA/내연기관 engineering electric
+101360 cathode fine
+102950 hardware converter
+104480 resin display
+105330 gas parts film
+108670 G3261/AP305721AA/건축플라스틱 film
+110790 apparel
+111380 bag sports
+114810 machine engineering displayEq
+115570 cloth
+122450 golf broadcast electronic
+123010 QV30932AA/QP309322AA/전자부품 QV309112AA/QP309112AA/반도체 QV31213AA/-/자동차부품
+125020 copper copper copper
+128940 drug drug
+139480 retail hotel
+148150 film film electronic
+161580 displayEq machine special
+163280 industrial
+181710 games bank
+183190 cement N32732T9/AP306231AA/콘크리트
+185750 drug drug drug
+189690 QSI51AEDA/QP503311AA/전산 QSI51AEAB/-/소프트웨어 QSI51AEAB/-/소프트웨어
+192820 cosExport
+194700 health
+198440 cement golf
+200780 drug drug drug
+206640 diagnosis med
+213500 G32212/AP303221AA/종이 paper
+214150 med med
+217590 wire wire wire
+218410 electronic chip
+222040 health
+239610 health food
+251270 games
+253450 media media
+259960 games games
+263770 pipe pipe
+267290 N2212M/AP401211AA/산업용가스 N2212R/AP401211AA/가정용가스
+267790 apparel sports
+273640 switch
+298050 fiber cloth
+303360 diagnosis med
+311320 electronic electronic
+317870 industrial film
+322000 solar converter engineering
+323350 machine machine displayEq
+337930 apparel
+342870 appliance food
+348350 instrument engineering
+357550 med fine
+361610 film
+376290 display display display
+397810 ad online
+403850 media toy media
+413630 switch
+415380 furniture
+419540 med med med
+420570 fine test
+424980 machine semi
+429270 chip chip
+445180 fine fine chem
+448280 offsetVolume/offsetPrice/감축 EUAvolume/EUAprice/배출권 test
+452450 software hardware
+453860 fine ingredient
+462860 bank iptv bank
+474650 special special
+475430 copper wire wire
+475560 food food hotel
+479960 switch switch
