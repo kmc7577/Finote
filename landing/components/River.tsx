@@ -52,10 +52,6 @@ export default function River({
           <polyline points={line(0, at)} fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         )}
       </svg>
-      {!hero && levels.map((_, i) => i !== at && (
-        <span key={i} aria-hidden="true" style={{ left: `${x(i)}%`, top: `${y(i)}%` }}
-          className={`absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-white ${i < at ? "bg-white" : "bg-blue opacity-75"}`} />
-      ))}
       <svg
         viewBox="6.3 6.8 19.6 18.4"
         aria-hidden="true"
