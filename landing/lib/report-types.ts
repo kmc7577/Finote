@@ -13,7 +13,7 @@ export type Method = { id: string; usable: boolean; state: string; reason: strin
 export type Report = {
   comparison?: Comparison; noDifference?: boolean;
   answers: Record<string, { index?: number | null; pct: number; status: string }>;
-  businesses?: { name: string; base: number; delta: number }[];
+  businesses?: { name: string; base: number; amount: number; delta: number }[];
   scope?: string;
   salesWon: number; opWon: number; netWon: number; eps: number; bps: number;
   limitations?: string; method: string; assumptions: string[]; note: string;
