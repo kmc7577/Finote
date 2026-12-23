@@ -249,12 +249,14 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
         : <p>이 답 하나로 {revenue} <b><Delta value={impact.sales}/></b>, 영업이익 <b><Delta value={impact.op}/></b> 달라져요.</p>)}
     </div>
     <p className="mt-1 max-w-3xl text-[0.8125rem] leading-relaxed text-muted">5%와 10%는 나루에서 계산을 연습하기 위해 정한 폭이에요.</p>
+    <div className="max-sm:[&>div]:mt-4 max-sm:[&>div]:pt-3">
+      <Footer>{back}<Btn variant="primary" disabled={!output || answers[q.id]===undefined} onClick={()=>go(page+1)}>{page===n?"내 전망 보기":"다음 질문"}</Btn></Footer>
+    </div>
+    <div className="mt-5">
     <CompanyInsights key={q.id} code={input.code} compact/>
     <Details summary="내 답은 어디에 들어가나요?">
       <p>고른 폭은 아래 범위에 한 번만 적용해요.</p><p>{q.scope}</p>
     </Details>
-    <div className="max-sm:[&>div]:mt-4 max-sm:[&>div]:pt-3">
-      <Footer>{back}<Btn variant="primary" disabled={!output || answers[q.id]===undefined} onClick={()=>go(page+1)}>{page===n?"내 전망 보기":"다음 질문"}</Btn></Footer>
     </div>
   </>;
 
@@ -308,7 +310,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     </div>
     <ul>{effects.map((e,i)=>{
       const v=byValue?e.value:e.op, choice=answers[e.id];
-      return <li key={e.id} className="border-b border-line py-4">
+      return <li key={e.id} id={"impact-"+e.id} tabIndex={-1} className="scroll-mt-40 border-b border-line py-4">
         <div className="grid items-center gap-x-8 gap-y-3 md:grid-cols-[1fr_1fr]">
           <div>
             <p className="font-semibold text-ink">{qs[i].question}</p>
@@ -402,14 +404,15 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
       <div className="mt-4"><Note tone="warn">{shown.blocked} 예상 한 주 가치는 자료가 충분할 때 표시해요.</Note></div>
     </> : <>
     <Title focusKey="report">{input.name}의 예상 한 주 가치는 {won(r.valuation.value)}이에요</Title>
+    <p className="mt-2 text-note leading-relaxed text-muted">{input.target_period} 전망과 내 가정으로 계산했어요. {comp && "뱃길의 마지막 구간은 비교기업 선택으로 생긴 차이예요. "}실제 주가를 예측하거나 거래를 권하는 정보가 아니에요.</p>
+    </>}
+    <ReportStory input={input} output={shown}/>
+    {!shown.blocked && <>
     <p className="mt-3 max-w-3xl text-lg leading-relaxed text-ink-soft">
       {isRecommended?"이 회사에 추천하는 ":"직접 고른 "}<b>{label(r.method)}</b> 방법으로 계산했어요. {gap==null?"기준 가정에서는 금액을 계산할 수 없어요.":gap===0?<>모두 비슷하다고 볼 때와 같아요.</>:<>모두 비슷하다고 볼 때의 {won(base.valuation.value)}과 비교하면 <b><Delta value={gap} perShare/></b> 차이예요.</>}
     </p>
-    <p className="mt-2 text-note leading-relaxed text-muted">{input.target_period} 전망과 내 가정으로 계산했어요. {comp && "뱃길의 마지막 구간은 비교기업 선택으로 생긴 차이예요. "}실제 주가를 예측하거나 거래를 권하는 정보가 아니에요.</p>
-
     {r.noDifference && <p className="mt-3 text-ink-soft">어느 비교기업을 선택해도 원 단위 결과가 같아 기본 비중을 적용했어요.</p>}
     </>}
-    <ReportStory input={input} output={shown}/>
     {comp && <PeerResult input={input} comparison={comp} onChange={choose} edit={()=>go(n+2)}/>}
     <MethodHint id={r.method}/>
     <SaveAnalysis input={input} output={output} answers={answers} choice={choice}/>

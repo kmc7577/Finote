@@ -88,5 +88,5 @@ export function reportStory(input: Input, output: Output) {
   }
   const performance = `${input.target_period} 전망 · ${revenue} ${eok(r.salesWon)}, 영업이익 ${eok(r.opWon)}`;
   const rounding = "차이는 반올림 전에 계산해서 표시한 금액을 직접 뺀 값과 1원 차이가 날 수 있어요.";
-  return { headline, detail, performance, steps, explanation, unresolved, rounding, next: checkNext(focus) };
+  return { focusId: focus.id, headline, detail, performance, steps, explanation, unresolved, rounding, next: checkNext(focus) };
 }

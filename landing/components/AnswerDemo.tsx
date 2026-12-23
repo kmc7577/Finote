@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AnswerScale } from "./AnswerScale";
 import River from "./River";
 
@@ -36,41 +36,39 @@ const rateText = (r: number | null) =>
   r === null ? "답하지 않음" : r === 0 ? "그대로" : `${r > 0 ? "+" : "−"}${Math.abs(r * 100)}%`;
 
 export default function AnswerDemo() {
-  const [picked, setPicked] = useState([3, 3]);
-  // 처음 열었을 때 한 번, 배가 물가를 떠나 두 답을 지나 건너간다.
-  const [at, setAt] = useState(0);
-  useEffect(() => {
-    const a = setTimeout(() => setAt(1), 500);
-    const b = setTimeout(() => setAt(2), 1300);
-    return () => {
-      clearTimeout(a);
-      clearTimeout(b);
-    };
-  }, []);
-
-  const [people, price] = picked.map((i) => RATES[i]);
-  const first = 1 + (people ?? 0);
-  const both = first * (1 + (price ?? 0));
+  const [picked, setPicked] = useState<(number | undefined)[]>([undefined, undefined]);
+  const at = picked.filter(i => i !== undefined).length;
+  const [people, price] = picked.map(i => i === undefined ? null : RATES[i]);
+  // 어느 질문부터 답해도 첫 번째 구간은 먼저 답한 항목으로 그린다.
+  const [firstIndex, setFirstIndex] = useState(0);
+  const order = [firstIndex, 1 - firstIndex];
+  const first = 1 + ((firstIndex === 0 ? people : price) ?? 0);
+  const both = (1 + (people ?? 0)) * (1 + (price ?? 0));
   const value = BASE * both;
   const diff = value - BASE;
 
   return (
-    <>
+    <section id="demo" aria-label="가상 과자 회사로 연습하기">
       <River
         hero
         levels={[0, first - 1, both - 1]}
         at={at}
         scale={0.21}
-        left={{ label: "지금 실적 그대로면", value: won(BASE) }}
-        right={{ label: "내 답대로면, 한 주의 가치", value: won(value), note: signed(diff) }}
-        stops={QUESTIONS.map((q, i) => `${q.name} ${rateText(RATES[picked[i]])}`)}
-        summary={`가상 회사의 한 주의 가치가 ${won(BASE)}에서 ${won(value)}으로 건너가는 그림`}
+        left={{ label: "가상 과자 회사 · 기준", value: won(BASE) }}
+        right={{ label: "예상 한 주 가치", value: at ? won(value) : "내 답을 골라 보세요", note: at ? signed(diff) : undefined }}
+        stops={order.map(i => {
+          const choice = picked[i];
+          return QUESTIONS[i].name + (choice === undefined ? "" : " " + rateText(RATES[choice]));
+        })}
+        summary={`두 질문 중 ${at}개에 답했어요. 기준 ${won(BASE)}${at ? ", 예상 한 주 가치 " + won(value) : ""}`}
       />
-      <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-10">
-        <p className="text-ink-soft">
-          가상의 과자 회사예요. 답을 바꾸면 배가 닿는 곳이 달라져요.
-        </p>
-        <div className="mt-6 grid gap-8 md:grid-cols-2 md:gap-12">
+      <div className="mx-auto max-w-6xl px-5 py-6 sm:px-8 sm:py-9">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 font-semibold text-blue">
+          <span>과자 회사로 연습하기 · {at}/2</span>
+          <button type="button" disabled={!at} className="min-h-11 text-sm underline underline-offset-4 disabled:text-muted"
+            onClick={() => { setPicked([undefined, undefined]); setFirstIndex(0); }}>다시 하기</button>
+        </div>
+        <div className="mt-2 grid gap-5 md:grid-cols-2 md:gap-12">
           {QUESTIONS.map((q, k) => (
             <div key={q.name}>
               <h2 className="font-bold text-[1.0625rem] leading-snug tracking-[-0.02em] text-ink sm:text-xl">{q.text}</h2>
@@ -81,22 +79,37 @@ export default function AnswerDemo() {
                 choices={q.choices}
                 picked={picked[k]}
                 onPick={(i) => {
-                  setAt(2);
+                  if (!at) setFirstIndex(k);
                   setPicked(picked.map((v, j) => (j === k ? i : v)));
                 }}
               />
             </div>
           ))}
         </div>
-        <p className="mt-6 max-w-3xl leading-relaxed text-ink" aria-live="polite">
-          매출이 100억 원에서 <b>{eok(100 * both)}</b>, 한 주당 이익은 1,000원에서 <b>{(1000 * both).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}원</b>이 돼요.
-          여기에 연습용으로 정한 15배를 곱하면 <b>{won(value)}</b>이에요.
-        </p>
+        <div aria-live="polite" aria-atomic="true" className="mt-5 border-y border-line py-5">
+          <p className="font-semibold">{at === 0 ? "답을 고르면 배가 출발해요" : at === 1 ? "첫 답으로 여기까지 왔어요" : "내가 계산한 과자 회사의 한 주 가치"}</p>
+          <dl className="mt-4 grid gap-4 sm:grid-cols-3">
+            {[
+              ["예상 매출", eok(100 * both)],
+              ["한 주당 이익", (1000 * both).toLocaleString("ko-KR", { maximumFractionDigits: 1 }) + "원"],
+              ["예상 한 주 가치", won(value)],
+            ].map(([label, amount], i) => (
+              <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-2 sm:block">
+                <dt className="text-note text-muted">{label}</dt>
+                <dd className={`text-xl font-bold sm:text-2xl ${i === 2 ? "text-blue" : ""}`}>{amount}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-4 leading-relaxed text-ink-soft">
+            {at ? `기준 15,000원과 비교하면 ${signed(diff)}예요. ` : "지금은 기준 실적을 보여 드려요. "}
+            과자를 사는 사람 수와 가격으로 매출을 구하고, 한 주당 이익에 연습용으로 정한 15배를 곱했어요.
+          </p>
+        </div>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
           ‘조금’은 5%, ‘많이’는 10%로 계산해요. 이익률 10%와 주식 100만 주는 그대로 뒀어요. 잘 모르겠다고 답한 질문은
           계산에 넣지 않아요. 실제 주가가 이렇게 움직인다는 뜻은 아니에요.
         </p>
       </div>
-    </>
+    </section>
   );
 }
