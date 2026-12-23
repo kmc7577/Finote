@@ -20,6 +20,18 @@ const guides:Record<string,[string,string]>={
  nav:["가진 자산부터 다시 보기","부동산이나 보유 지분을 다시 평가한 뒤 빚 등을 빼요. 장부상 순자산과 다를 수 있고, 매각 비용도 고려해야 해요."],
  pffo:["임대 사업에서 번 돈","부동산 감가상각과 매각 손익 등을 조정한 한 주당 운영 이익에 배수를 곱해요. 실제로 받을 배당과는 달라요."]
 };
+export function MethodIntro({id,reason,peers}:{id:string;reason?:string;peers:boolean}){
+ const guide=guides[id];
+ const unit:Record<string,string>={per:"한 주당 이익","per-normal":"평소 한 주당 이익",pbr:"한 주당 순자산",psr:"한 주당 매출",pffo:"한 주당 운영 이익"};
+ return <section className="mt-7 rounded-2xl bg-blue-tint p-5 leading-relaxed sm:p-6">
+  <p className="text-sm font-bold text-blue">{reason?"나루의 추천":"내가 고른 방법"} · {methodName(id)}</p>
+  <h2 className="mt-1 text-xl font-bold">한 주의 가치는 어떻게 구할까요?</h2>
+  {unit[id] && <p className="my-3 font-bold text-blue-deep">{unit[id]} × 평가 배수 = 예상 한 주 가치</p>}
+  <p className="mt-2">{id==="pbr"?"회사 자산에서 빚 등을 빼고 보통주 한 주에 돌아가는 장부상 몫이 순자산이에요.":id==="per"?"회사가 한 해에 번 이익 중 보통주 한 주에 돌아가는 몫에서 출발해요.":guide?.[1]}</p>
+  {unit[id] && <p className="mt-2">이 금액의 몇 배로 평가할지를 정하는 숫자가 ‘멀티플’이에요. {peers?"다음 단계에서 비슷한 회사를 고르면 그 회사의 평가 배수에 더 큰 비중을 둬요.":""}</p>}
+  {reason && <p className="mt-4 border-t border-blue/20 pt-3"><b>이 방법을 쓰는 이유</b><br/>{reason}</p>}
+ </section>;
+}
 export function MethodHint({id}:{id:string}){
  const guide=guides[id];
  return guide?<details className="my-3 text-ink-soft">

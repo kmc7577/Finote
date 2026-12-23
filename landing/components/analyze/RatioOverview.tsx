@@ -1,0 +1,73 @@
+import { income, percent } from "@/lib/common-size";
+import type { Input, Output, Report } from "@/lib/report-types";
+
+type Part = { name: string; ratio: number };
+type Mix = {period: string; scope: string; kind: string; rows: Part[]};
+const colors = ["#2459e7","#91acf8","#8271c8","#129e91","#e69a23","#9ca7ba"];
+
+function Breakdown({parts,title,caption}:{parts:Part[];title:string;caption:string}){
+  const sorted=parts.filter(p=>p.ratio>0).sort((a,b)=>b.ratio-a.ratio);
+  const rows=sorted.slice(0,5);
+  const rest=sorted.slice(5);
+  if(rest.length) rows.push({name:"나머지 "+rest.length+"개 항목",ratio:rest.reduce((s,p)=>s+p.ratio,0)});
+  const offset=rows.reduce((sum,p)=>sum+p.ratio,0);
+  const stops=rows.map(({ratio},i)=>{
+    const start=rows.slice(0,i).reduce((sum,p)=>sum+p.ratio,0);
+    return colors[i]+" "+start+"% "+(start+ratio)+"%";
+  });
+  return <section className="rounded-2xl bg-wash p-4 sm:p-5">
+    <h2 className="font-bold">{title}</h2>
+    <p className="mt-1 text-sm text-muted">{caption}</p>
+    {Math.abs(offset-100)<0.01 && parts.every(p=>Number.isFinite(p.ratio)&&p.ratio>=0) ?
+    <div className="mt-5 flex flex-wrap items-center gap-5">
+      <div aria-hidden="true" style={{background:"conic-gradient("+stops.join(",")+")"}} className="mx-auto grid size-32 place-items-center rounded-full">
+        <span className="grid size-24 place-items-center rounded-full bg-wash font-bold">100%</span>
+      </div>
+      <ul className="min-w-[min(100%,10rem)] flex-1 space-y-2 text-note">{rows.map(({name,ratio},i)=>
+        <li key={i} className="flex items-baseline gap-2"><i className="size-2.5 shrink-0 rounded-full" style={{background:colors[i]}}/>
+          <span className="mr-auto">{name}</span><b>{percent(ratio,100)}</b></li>)}</ul>
+    </div> : <p className="mt-4">같은 기준으로 나눌 수 있는 구성 자료가 부족해요.</p>}
+    {!!rest.length && <details><summary className="cursor-pointer py-3 font-semibold text-blue">나머지 항목 보기</summary>
+      {rest.map((p,i)=><p key={i}>{p.name} · {percent(p.ratio,100)}</p>)}</details>}
+  </section>;
+}
+
+export function RatioOverview({mix,input,output,sales,op,revenue,period}:{mix?:Mix|null;input?:Input;output?:Output;sales:number;op:number;revenue:string;period:string}){
+  const businesses=output?.report.businesses ?? [];
+  const sum=businesses.reduce((s,x)=>s+x.amount,0);
+  const excess=sum>sales;
+  const parts=businesses.map(b=>({name:input?.questions.find(q=>q.active&&q.group===b.name)?.product??b.name,ratio:100*b.amount/Math.max(sum,sales)}));
+  if(sum>0 && sum<sales) parts.push({name:"답을 적용하지 않는 범위",ratio:100*(sales-sum)/sales});
+  const valid=sales>0 && Number.isFinite(op);
+  const profit=100*op/sales;
+  return <div className="mt-5 grid items-start gap-4 lg:grid-cols-2">
+    {mix ? <Breakdown parts={mix.rows} title={(mix.kind==="reported-geography"?"지역별 ":"공시 항목별 ")+revenue+" 구성"} caption={mix.period+" · "+mix.scope+" · "+(mix.kind.startsWith("reported-")?"OpenDART":"회사 공시")}/>
+      : input && parts.length ? <Breakdown parts={parts} title="내 답을 적용하는 범위" caption={period+" · 나루 계산용 가정. "+(excess?"사업 금액 합계가 전사 수익을 넘어, 선택한 사업 합계 안에서만 나눴어요.":"전사 "+revenue+" 기준이에요. 제품별 실제 판매 비중과 다를 수 있어요.")}/>
+      : <section className="rounded-2xl bg-wash p-5"><h2 className="font-bold">{revenue} 구성</h2><p className="mt-2 text-ink-soft">사업별 비중은 확인되지 않아 회사 전체의 수익성을 보여 드려요.</p></section>}
+    <section className="rounded-2xl bg-wash p-4 sm:p-5">
+      <h2 className="font-bold">{revenue}에서 영업이익은 얼마나 남을까요?</h2>
+      <p className="mt-1 text-sm text-muted">{period} · OpenDART</p>
+      {valid ? <>
+        {profit>=0 && profit<=100 && <div aria-hidden="true" className="mt-5 flex h-4 overflow-hidden rounded-full bg-blue"><span className="ml-auto bg-[#10988c]" style={{width:profit+"%"}}/></div>}
+        <dl className="mt-4 flex flex-wrap justify-between gap-3">
+          {[["영업비용",percent(sales-op,sales)],["영업이익",percent(op,sales)]].map(([k,v],i)=>
+            <div key={k}><dt className="text-note text-ink-soft"><i className={`mr-2 inline-block size-2.5 rounded-full ${i?"bg-[#10988c]":"bg-blue"}`}/>{k}</dt><dd className="text-xl font-bold">{v}</dd></div>)}
+        </dl>
+        <p className="mt-3 text-sm text-muted">{profit<0?"비용이 "+revenue+"보다 커서 영업손실이 났어요.":revenue+"에서 영업이익을 뺀 나머지를 영업비용으로 묶었어요."}</p>
+      </> : <p>비율을 계산할 수 없어요.</p>}
+    </section>
+  </div>;
+}
+
+export function CommonSize({base,report,revenue,period,target}:{base:Report;report:Report;revenue:string;period:string;target:string}){
+  const rows=(r:Report)=>income(r.salesWon,r.opWon,r.netWon,revenue);
+  const after=rows(report);
+  return <section className="mt-6">
+    <h2 className="text-xl font-bold">{revenue}을 100%로 보면</h2>
+    <table className="mt-3 w-full table-fixed text-right text-note tabular-nums">
+      <thead><tr className="border-b border-line"><th scope="col" className="py-2 text-left">항목</th><th scope="col">{period}</th><th scope="col" className="text-blue">{target} 전망</th></tr></thead>
+      <tbody>{rows(base).map(([k,value],i)=><tr key={k} className="border-b border-line"><th scope="row" className="py-3 text-left font-medium">{k}</th><td>{value}</td><td className="font-bold text-blue">{after[i][1]}</td></tr>)}</tbody>
+    </table>
+    <p className="mt-3 text-sm leading-relaxed text-muted">기간마다 그때의 {revenue}을 기준으로 나눴어요. 영업비용은 {revenue}에서 영업이익을 뺀 값이에요. 순이익은 이자와 세금 등까지 반영한 결과라 영업이익과 더하지 않아요.</p>
+  </section>;
+}

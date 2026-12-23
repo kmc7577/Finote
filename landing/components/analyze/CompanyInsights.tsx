@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { ENGINE_BASE, fmt } from "@/lib/engine";
+import { RatioOverview } from "./RatioOverview";
+import type { Input, Output } from "@/lib/report-types";
+type Props = { code:string; compact?:boolean; input?: Input; output?: Output; samsung?: boolean };
 import styles from "./CompanyInsights.module.css";
 
 type Year = [year: number, revenue: number, operating: number, net: number]; // 억 원
@@ -30,29 +33,6 @@ function change(now: number, before: number) {
 function perHundred(rate: number) {
   const amount = Math.abs(rate);
   return amount > 0 && amount < 0.05 ? "0.1원 미만" : fmt.nf(amount, 1) + "원";
-}
-
-function Composition({data}:{data:History}){
-  const mix=data.breakdown;
-  if(!mix || data.code==="005930") return null;
-  const swatches=["#2459e7","#638ff9","#8a77d3","#239d95","#bc8113","#8797b4"];
-  const rows=mix.rows.slice(0,5);
-  if (mix.rows.length>5) rows.push({name:"나머지 "+(mix.rows.length-5)+"개 항목",amount:mix.rows.slice(5).reduce((n,x)=>n+x.amount,0),ratio:mix.rows.slice(5).reduce((n,x)=>n+x.ratio,0)});
-  return <section className="mb-8 rounded-3xl bg-wash p-5 sm:p-6">
-    <h2 className="text-xl font-bold">{mix.kind==="reported-geography"?"지역별 ":""}{data.revenue} 구성</h2>
-    <p className="mt-1 text-sm text-muted">{mix.period} · {mix.scope} 합계 {fmt.krw(mix.total)}</p>
-    <div className="flex h-5 my-4 overflow-hidden rounded-full" aria-hidden="true">
-      {rows.map((row,i)=><span key={i} style={{width:row.ratio+"%",backgroundColor:swatches[i]}}/>)}
-    </div>
-    {rows.map((row,i)=><div className="flex flex-wrap gap-x-3 gap-y-1 items-baseline py-1.5" key={i}>
-      <span className="flex-1 min-w-[6em]"><i className="inline-block size-2.5 rounded-full mr-2" style={{backgroundColor:swatches[i]}}/>{row.name}</span>
-      <span className="text-sm text-ink-soft">{fmt.krw(row.amount)}</span>
-      <b className="min-w-[4em] text-right">{row.ratio>0 && row.ratio<0.05?"0.1% 미만":fmt.nf(row.ratio,1)+"%"}</b>
-    </div>)}
-    {mix.rows.length>5 && <details><summary className="py-3 cursor-pointer text-blue">나머지 항목 펼치기</summary>
-      {mix.rows.slice(5).map(x=><p key={x.name}>{x.name} · {fmt.krw(x.amount)}</p>)}</details>}
-    <a href={mix.url} rel="noopener noreferrer" target="_blank" className="inline-block mt-3 text-sm underline underline-offset-4 text-ink-soft">공시 출처 보기 ↗</a>
-  </section>
 }
 
 function Margin({ data }: { data: History }) {
@@ -172,7 +152,7 @@ function Trend({ data }: { data: History }) {
   );
 }
 
-function LoadHistory({ code,compact }: { code: string;compact?:boolean }) {
+function LoadHistory({ code,compact,input,output,samsung }: Props) {
   const [data, setData] = useState<History | null>();
   useEffect(() => {
     const controller = new AbortController();
@@ -192,17 +172,24 @@ function LoadHistory({ code,compact }: { code: string;compact?:boolean }) {
     {data === null ? "연간 실적을 불러오지 못했어요. 분석은 계속할 수 있어요." : "연간 실적을 불러오고 있어요."}
   </p>;
   return <>
-    {!compact && <Composition data={data}/>}
+    {!compact && !samsung && <RatioOverview mix={data.breakdown} input={input} output={output}
+      period={input ? input.period+" · "+(input.engineScope==="CFS"?"연결":"별도") : data.rows.at(-1)![0]+"년 · "+(data.scope==="CFS"?"연결":"별도")}
+      sales={input ? output?.base.salesWon ?? input.engineSalesWon : data.rows.at(-1)![1]}
+      op={input ? output?.base.opWon ?? input.engineOpWon : data.rows.at(-1)![2]}
+      revenue={data.revenue}/>}
     {compact && <p className="mb-4 leading-relaxed text-ink-soft">회사 전체의 기록이에요. 이 제품의 판매량이나 가격은 다른 방향으로 움직일 수도 있어요.</p>}
-    <Trend data={data}/>
+    {compact ? <Trend data={data}/> : <details className="mt-4 border-t border-line">
+      <summary className="cursor-pointer py-4 font-semibold text-blue">지난 실적과 금액 보기</summary>
+      <Trend data={data}/>
+    </details>}
   </>;
 }
 
-export default function CompanyInsights({ code, compact }: { code: string; compact?: boolean }) {
+export default function CompanyInsights({ code, compact, ...props }: Props) {
   const [opened, setOpened] = useState(false);
   if (!/^[0-9A-Z]{6}$/.test(code)) return null;
-  const history = <LoadHistory key={code} code={code} compact={compact}/>;
-  if (!compact) return <div className="mt-8 border-t border-line pt-5">{history}</div>;
+  const history = <LoadHistory {...props} key={code} code={code} compact={compact}/>;
+  if (!compact) return <div className="mt-4">{history}</div>;
   return <details className="mt-3" onToggle={event => setOpened(event.currentTarget.open)}>
     <summary className="min-h-11 cursor-pointer py-2.5 text-base font-semibold text-blue-deep">지난 실적 살펴보기</summary>
     {opened && history}

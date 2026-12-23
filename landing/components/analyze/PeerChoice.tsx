@@ -5,21 +5,29 @@ type Props = {input:Input; comparison:Comparison; onChange:(choice:string)=>void
 
 export function PeerChoice({input,comparison:b,onChange,method,onBack}:Props & {method:string;onBack:()=>void}) {
   const p=input.peerProfile!;
+  // 한 회사만 가리키는 문장만 해당 보기에 붙인다. 여러 회사를 함께 설명하면 원문 순서를 지킨다.
+  const lines=p.why.trim().split(/(?<=[.。!?])\s+/);
+  const owners=lines.map(line=>p.names.filter(name=>line.includes(name)));
+  const split=owners.every(names=>names.length===1) && p.names.every(name=>owners.some(names=>names[0]===name));
   return <section className="max-w-3xl pt-4">
     <p className="mb-2 font-semibold text-blue">기업 비교 · {methodName(method)}</p>
     <Title focusKey="peer">{p.question}</Title>
-    {method===input.recommended && <p className="mt-3 leading-relaxed text-ink-soft">{input.recommendationReason}</p>}
-    <p className="mt-4 whitespace-pre-line leading-relaxed">{p.why.replace(/。|\. /g,".\n")}</p>
+    {!split && <div className="mt-5 border-l-4 border-blue pl-4">
+      <h2 className="font-bold">사업의 공통점과 차이</h2>
+      {lines.map((line,i)=><p key={i} className="mt-2 leading-relaxed text-ink-soft">{line}</p>)}
+    </div>}
     <div className="mt-5 rounded-2xl bg-blue-tint p-4 leading-relaxed">
-      <b>{input.name} 과거 40% · 비교기업 합계 60%</b>
-      <p className="mt-1">한 곳을 고르면 그 회사의 비중을 다른 한 곳의 두 배로 잡아요. 내가 예상한 실적은 그대로여도, 어떤 회사와 비교하느냐에 따라 예상 한 주 가치는 크게 달라질 수 있어요.</p>
+      <b className="text-blue-deep">계산 기준 · {input.name} 과거 40% + 비교기업 60%</b>
+      <p className="mt-1">고른 회사는 다른 한 곳보다 두 배의 비중으로 반영해요. 실적 전망은 그대로지만 한 주의 가치는 크게 달라질 수 있어요.</p>
       {b.count<6 && <p className="mt-2 text-sm">같이 비교할 수 있는 월말이 {b.count}개뿐이라 시기에 따라 차이가 클 수 있어요.</p>}
     </div>
     <div role="group" aria-label="비교기업 선택" className="mt-4 divide-y divide-line border-y border-line">
       {[...p.peers.map((code,i)=>[code,p.names[i]]),["similar","다 비슷해요"],["unknown","잘 모르겠어요"]].map(([code,name])=>
         <button key={code} type="button" aria-pressed={b.choice===code}
           className="flex min-h-14 w-full items-center justify-between gap-3 py-3 text-left font-semibold hover:text-blue aria-pressed:text-blue"
-          onClick={()=>onChange(code)}>{name}<span aria-hidden="true" className="text-blue">{b.choice===code?"✓":"→"}</span></button>)}
+          aria-label={name} aria-describedby={split&&p.peers.includes(code)?"compare-"+code:undefined}
+          onClick={()=>onChange(code)}><span><strong className="text-lg">{name}</strong>
+          {split && p.peers.includes(code) && <span id={"compare-"+code} className="mt-1 block font-normal leading-relaxed text-ink-soft">{lines.filter((_,i)=>owners[i][0]===name).join(" ")}</span>}</span><span aria-hidden="true" className="text-blue">{b.choice===code?"✓":"→"}</span></button>)}
     </div>
     <Footer><Btn variant="ghost" onClick={onBack}>이전</Btn>
       <Btn onClick={()=>onChange("skip")}>건너뛰기</Btn></Footer>

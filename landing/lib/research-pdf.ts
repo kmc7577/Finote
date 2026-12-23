@@ -1,5 +1,6 @@
 // 증권사 기업분석 리포트의 짜임(왼쪽 요약 칸, 오른쪽 핵심 문장과 표, 번호 붙은 표, 끝쪽 고지)을 참고한 상세 PDF.
 // 예상 한 주 가치와 계산 근거는 화면 리포트와 같은 결과 객체에서만 읽는다.
+import { income } from "./common-size.ts";
 import { gapWon, reportStory } from "./report-story.ts";
 import { fmt } from "./format.ts";
 import { createPdf, PAGE_H, PAGE_W, rgb, type Color, type Fonts } from "./pdf-writer.ts";
@@ -74,7 +75,9 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   }
   function para(s: string, o: { size?: number; color?: Color; x?: number; w?: number; after?: number; bullet?: boolean; url?: string } = {}) {
     const size = o.size ?? 9.5, x = (o.x ?? L) + (o.bullet ? 10 : 0), max = (o.w ?? W) - (o.bullet ? 10 : 0);
-    p.wrap(naru(s), size, max).forEach((line, i) => {
+    const lines = p.wrap(naru(s), size, max);
+    if (lines.length <= 6) need(lines.length * size * 1.6);
+    lines.forEach((line, i) => {
       need(size * 1.6);
       if (o.bullet && !i) p.rect(x - 9, y - size * 0.45, 3, 3, BLUE);
       p.text(x, y, line, size, o.url ? BLUE : (o.color ?? SOFT));
@@ -209,7 +212,11 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
 
   // ── 내 답 ──
   page();
-  heading("내 답을 따라가 볼까요?");
+  heading("내가 예상한 변화");
+  const decisions = qs.filter(q=>answered(q.id) && answers[q.id]!==2);
+  if(decisions.length) para(decisions.map(q=>q.product+" · "+q.driver+" "+applied(q.id)).join("  /  "),{color:INK});
+  if(comparison?.change) para("아래는 비교기업 비중을 고정한 채 답 하나만 되돌린 차이예요. 첫 장의 실적 단계에서는 비교기업에 같은 비중을 주므로 두 차이는 다를 수 있어요.");
+
   para(story.headline, { color: BLUE, size: 10.4 });
   para(story.detail);
   if (story.unresolved) para(story.unresolved);
@@ -217,13 +224,20 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   heading("내 답과 계산에 들어간 숫자");
   para("‘조금’은 5%, ‘많이’는 10%로 옮긴 나루의 연습용 눈금이에요. 회사의 전망이나 실제 변동 폭이 아니에요. 각 차이는 그 답만 ‘비슷함’으로 되돌렸을 때와 비교한 값이라, 모두 더해도 전체 차이와 다를 수 있어요.", { after: 12 });
   table("질문별 답과 영향", "", [{ h: "질문", w: 197, left: true }, { h: "적용한 폭", w: 62 }, { h: revenue, w: 88 }, { h: "영업이익", w: 88 }, { h: "예상 한 주 가치", w: W - 435 }],
-    qs.map((q, i) => [`${q.product}: ${q.question}`, { t: applied(q.id), b: true }, { t: gapEok(effects[i].sales), c: tone(effects[i].sales) }, { t: gapEok(effects[i].op), c: tone(effects[i].op) }, { t: gapWon(effects[i].value), c: tone(effects[i].value), b: true }]));
+    qs.map((q, i) => [`${i+1}. ${q.question}`, { t: answered(q.id) ? q.choices[answers[q.id]]+" ("+applied(q.id)+")" : applied(q.id), b: true }, { t: gapEok(effects[i].sales), c: tone(effects[i].sales) }, { t: gapEok(effects[i].op), c: tone(effects[i].op) }, { t: gapWon(effects[i].value), c: tone(effects[i].value), b: true }]));
   if (value != null && sensitivity.length) table("답을 바꾸면 예상 한 주 가치는 얼마가 되나요?", "단위: 원", [{ h: "바꿔 볼 질문", w: 188, left: true }, ...RATES.map((n) => ({ h: rateText(n), w: (W - 188) / 5 }))],
     sensitivity.map((s) => { const q = qs.find((x) => x.id === s.id)!; return [titleOf(q), ...s.values.map((v, i): Cell => ({ t: v == null ? "보류" : nf(v), b: answers[s.id] === i, c: answers[s.id] === i ? BLUE : INK }))]; }),
     { source: "한 줄에서 그 질문의 답만 바꾸고 나머지 답은 그대로 뒀어요. 굵은 파란 숫자가 내가 고른 답이에요." });
 
   // ── 가치 계산 ──
+  heading(revenue+" 대비 이익과 비용");
+  const projected=income(r.salesWon,r.opWon,r.netWon,revenue);
+  table(revenue+"을 100%로 본 손익", "단위: %", [{h:"항목",w:140,left:true},{h:input.period,w:190},{h:input.target_period+" 전망",w:W-330}],
+    income(base.salesWon,base.opWon,base.netWon,revenue).map(([name,ratio],i)=>[name,ratio,projected[i][1]]),
+    {source:"각 기간의 "+revenue+"으로 나눴어요. 영업비용은 "+revenue+"에서 영업이익을 뺀 금액이에요. 순이익은 이자·세금 등을 반영한 최종 결과예요."});
   heading("가치 계산");
+  if(peer) para("멀티플은 기준 금액에 곱하는 배수예요. 비교기업을 바꾸면 같은 실적을 놓고도 평가가 달라질 수 있어요.");
+
   const reason = output.blocked || r.valuation.reason;
   para(reason, { after: 8 });
   if (recommended && !reason.includes(input.recommendationReason)) para(`추천한 이유: ${input.recommendationReason}`, { after: 10 });
@@ -288,12 +302,12 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   const spread = sensitivity.map((s) => ({ s, w: s.values.every((v) => v != null) ? Math.abs(s.values[4]! - s.values[0]!) : 0 })).sort((a, b) => b.w - a.w)[0];
   const tail = r.valuation.steps?.find(([k]) => k === "이후 기간의 현재가치 비중")?.[1];
   const values = methods.filter((m) => m.usable && !hidden(m.id) && m.value != null).sort((a, b) => a.value! - b.value!);
-  const share = Math.min(100, ((r.businesses ?? []).reduce((n, b) => n + b.amount, 0) / base.salesWon) * 100);
+  const share = base.salesWon>0 ? (r.businesses ?? []).reduce((n,b)=>n+b.amount,0)*100/base.salesWon : null;
   const cautions = [
     spread?.w ? `결과가 가장 민감한 질문은 ‘${titleOf(qs.find((q) => q.id === spread.s.id)!)}’예요. 이 답 하나를 −10%에서 +10%까지 바꾸면 한 주의 가치가 ${won(Math.min(spread.s.values[0]!, spread.s.values[4]!))}에서 ${won(Math.max(spread.s.values[0]!, spread.s.values[4]!))} 사이로 움직여요.` : null,
     `비용 비율은 실제로 해마다 달라져요. 다른 조건이 같을 때 ${revenue}에서 비용이 차지하는 비율이 1%p 오르면 영업이익은 약 ${eok(r.salesWon * 0.01)} 줄어들어요.`,
     values.length > 1 ? `평가법에 따라 결과가 크게 달라요. 같은 답으로 계산해도 ${methodName(values[0].id)} ${won(values[0].value)}부터 ${methodName(values.at(-1)!.id)} ${won(values.at(-1)!.value)}까지 나와요.` : null,
-    share > 0 && share < 90 ? `내 답은 전체 ${revenue}의 약 ${nf(share)}%에 해당하는 사업에만 적용했어요. 나머지 사업이 달라지면 결과도 달라져요.` : null,
+    share != null && share > 100.01 ? "사업별 계산 기준액의 합이 전사 수익보다 커요. 각 사업 금액을 전사 매출 비중으로 단순 합산하지 않아요." : share != null && share > 0 && share < 90 ? `내 답은 전체 ${revenue}의 약 ${nf(share)}%에 해당하는 사업에만 적용했어요. 나머지 사업이 달라지면 결과도 달라져요.` : null,
     r.assumptions.some((a) => a.includes("35%")) ? "배당 자료가 없어 이익의 35%를 배당한다고 가정했어요. 실제 배당이 다르면 예상 순자산과, 순자산을 쓰는 평가법의 결과가 달라져요." : null,
     typeof tail === "number" ? `이 결과의 ${nf(tail)}%는 전망 기간 이후의 먼 미래에서 나와요. 이후 성장률과 할인율 가정에 특히 민감해요.` : null,
     r.limitations, input.caveat, ...(r.valuation.warnings ?? []).map((w) => w.replace("FCFF를 기업 할인율(WACC)로 할인했어요.", "회사 전체가 벌어들일 현금을 기업 할인율(WACC)로 지금 가치로 바꿨어요.")),
