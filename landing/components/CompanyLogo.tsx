@@ -38,6 +38,7 @@ export default function CompanyLogo({ code, name, className = "size-10" }: { cod
           alt=""
           src={src}
           onLoad={() => setLoaded(src)}
+          onError={() => setLoaded(undefined)}
           className={`absolute inset-0 size-full object-contain ${shown ? "" : "opacity-0"}`}
         />
       )}

@@ -3,9 +3,17 @@
 const key = process.env.NEXT_PUBLIC_LOGO_DEV_KEY ?? "";
 export const logosOn = key.startsWith("pk_");
 
-// Logo.dev의 그림이 사진, 다른 회사나 예전 로고이거나, 알아보기 어려운 회사. 첫 글자로 보여 준다. (2026-12-22 확인)
-// 금호석유화학, 이건산업, 휴비스, 티사이언티픽, 시지트로닉스, 삼양식품, 크래프톤, 팜스코, 영화금속, 와이엠텍
-const WRONG = new Set(["011780", "008250", "079980", "057680", "429270", "003230", "259960", "036580", "012280", "273640"]);
+// 첫 글자로 표시한다. 새 로고는 기업의 공식 로고와 대조한 뒤 목록에서 뺀다.
+const INITIAL_ONLY = new Set([
+  // 사진·그룹 로고·구형 또는 식별이 어려운 이미지 (금호석유화학, 이건산업, 휴비스, 티사이언티픽, 삼양식품, 크래프톤)
+  "011780", "008250", "079980", "057680", "003230", "259960",
+  // 종목코드 조회 404, 회사명·도메인으로도 대체 로고가 확인되지 않은 기업
+  "003160", "013720", "021650", "023000", "024060",
+  "039240", "050120", "065130", "075180", "088910",
+  "099220", "105330", "110790", "115570", "123010",
+  "125020", "194700", "198440", "267290", "323350",
+  "376290", "420570", "424980", "475430", "479960",
+]);
 
 // 대부분은 .KS(코스피)로 물어도 코스닥 회사까지 찾아 준다. 아래 회사는 .KQ(코스닥)로 물어야 나온다.
 // 더즌, 비트컴퓨터, 선광, 엘오티베큠
@@ -13,6 +21,11 @@ const KOSDAQ = new Set(["462860", "032850", "003100", "083310"]);
 
 // 종목코드로는 안 나오거나 틀려서 홈페이지 주소(일부는 회사 이름)로 묻는 회사.
 const DOMAIN: Record<string, string> = {
+  "006400": "samsungsdi.co.kr", // 삼성SDI
+  "012280": "yeonghwa.co.kr", // 영화금속
+  "036580": "farmsco.com", // 팜스코
+  "273640": "goodymt.com", // 와이엠텍
+  "429270": "sigetronics.com", // 시지트로닉스
   "003490": "koreanair.co.kr", // 대한항공
   "048870": "synergyinno.com", // 시너지이노베이션
   "453860": "astech.co.kr", // 에이에스텍
@@ -84,7 +97,7 @@ const DOMAIN: Record<string, string> = {
 };
 
 export const logoUrl = (code: string) => {
-  if (!logosOn || !/^[0-9A-Z]{6}$/.test(code)) return undefined;
-  const path = DOMAIN[code] ?? (WRONG.has(code) ? undefined : `ticker/${code}.${KOSDAQ.has(code) ? "KQ" : "KS"}`);
+  if (!logosOn || INITIAL_ONLY.has(code) || !/^[0-9A-Z]{6}$/.test(code)) return undefined;
+  const path = DOMAIN[code] ?? `ticker/${code}.${KOSDAQ.has(code) ? "KQ" : "KS"}`;
   return path && `https://img.logo.dev/${path}?token=${encodeURIComponent(key)}&size=48&retina=true&format=webp&fallback=404`;
 };
