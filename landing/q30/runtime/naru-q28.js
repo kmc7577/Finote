@@ -3,25 +3,45 @@
 // engine statements in KRW 100 million, final per-share figures in KRW.
 const NaruQ28 = (() => {
   const E = 1e8;
-  const rates = Object.freeze([-10,-5,0,5,10,0,0]);
+  const legacyRates = Object.freeze([-10,-5,0,5,10,0,0]);
   const finite = Number.isFinite;
   const won = n => finite(n) ? n*E : null;
   function requireThat(test, message) { if (!test) throw new Error(message); }
 
-  function groupAnswers(questions, answers, scale=1) {
+  // A Q4 company cannot silently inherit the Q3 practice scale.
+  function movement(q, index, q4) {
+    if (!q4) return index===null ? 0 : legacyRates[index];
+    const c=q.calibration, r=c?.rates;
+    requireThat(c?.why && c.source && c.method && c.version && Array.isArray(r) &&
+      r.length===7 && r.every(finite) && r[0]>-1 && r[0]<r[1] && r[1]<0 &&
+      r[2]===0 && r[3]>0 && r[3]<r[4] && r[5]===0 && r[6]===0,
+      '답변 폭과 산정 근거를 확인해 주세요.');
+    return index===null ? 0 : r[index]*100;
+  }
+  function groupAnswers(questions, answers, scale=1, q4=false) {
     const groups = new Map(), states = Object.create(null);
     requireThat(finite(scale) && scale>0,'기준 비중 오류');
     for (const q of questions) {
       requireThat(q.id && !Object.hasOwn(states,q.id) && q.group && q.driver_key,'문항 ID 또는 요인 오류');
       const i=Object.hasOwn(answers,q.id) ? answers[q.id] : null;
       requireThat(i===null || Number.isInteger(i) && i>=0 && i<7,'선택지 오류');
-      const pct=i===null ? 0 : rates[i];
+      const pct=movement(q,i,q4);
       states[q.id]={index:i,status:i===null?'미응답':i===5?'모름':i===6?'건너뛰기':i===2?'유지':'선택',pct};
       const g=groups.get(q.group) || {name:q.group,base:q.base_won,keys:[],factor:1};
       requireThat(finite(q.base_won) && q.base_won>0 && q.base_won===g.base,'사업 금액 불일치');
       requireThat(!g.keys.includes(q.driver_key),'중복 요인');
       g.keys.push(q.driver_key);
       requireThat(!(g.keys.includes('volume') && g.keys.some(k=>['buyers','frequency','basket'].includes(k))),'총량과 구성요인 중복');
+      if (q4) {
+        requireThat(['quantity','price','spend','balance'].includes(q.axis),'실적 요인 구분 오류');
+        const isQ=q.axis==='quantity';
+        if (isQ) g.quantity=(g.quantity??1)*(1+pct/100);
+        else {
+          requireThat(!g.unitAxis,'금액 요인 중복');
+          g.unitAxis=q.axis;
+          g.unitFactor=1+pct/100;
+        }
+      }
       g.factor*=1+pct/100;
       groups.set(q.group,g);
     }
@@ -193,7 +213,20 @@ const NaruQ28 = (() => {
     const dated=update ? fiscalHorizon(original.h,data) : original.h;
     const p={...original.p,base:{...original.p.base}};
     const rolled=update && !!data.rollForward;
-    const h=rolled ? rollForward(dated,p.base,data) : dated;
+    let h=rolled ? rollForward(dated,p.base,data) : dated;
+    // Reconcile only a reviewed statement, never the original company singleton.
+    if(data.statementCorrection) {
+      const a=data.statementCorrection;
+      const {engineSalesWon:sales,engineOpWon:op}=data;
+      requireThat(data.modelVersion==='Q4.9' && !rolled && !data.planning &&
+        h.end===data.engineEnd && h.scope===data.engineScope && h.receipts.includes(data.receipt) &&
+        Math.abs(won(h.row[1])-a.previousSales)<1 && Math.abs(won(h.row[2])-a.previousOp)<1 &&
+        [sales,op,a.cogs,a.sga,a.pretax,a.tax,a.net].every(Number.isSafeInteger) &&
+        a.source && sales-a.cogs-a.sga===op && a.pretax-a.tax===a.net &&
+        Math.abs(won(p.base.net)-a.net)<10000,'손익계산서 교체 근거 불일치');
+      Object.assign(p.base,{sales:sales/E,op:op/E,net:a.net/E,tax:a.tax/E,pretax:a.pretax/E});
+      h={...h,row:[h.row[0],sales/E,op/E,a.net/E]};
+    }
     if(h!==original.h) {
       p.h=h;
       Object.assign(p.base,{end:h.end,dateKnown:true,annualDifference:true});
@@ -228,7 +261,11 @@ const NaruQ28 = (() => {
     if(update) planningBase(p.base,h,data);
     const ctx={...original,h,p};
     const questions=data.questions.filter(q=>q.active);
-    groupAnswers(questions,{});
+    const q4=data.modelVersion==='Q4.9';
+    requireThat(q4 || (!data.modelVersion && !questions.some(q=>q.calibration)), '계산 자료 버전 오류');
+    if(q4) requireThat(questions.length && questions.every(q=>q.calibration?.horizon===h.months),
+      '전망 기간과 답변 폭의 기준이 달라요.');
+    groupAnswers(questions,{},1,q4);
     const sales=won(h.row[1]), op=won(h.row[2]);
     const rule=data.cost;
     const planned=update && !!data.planning;
@@ -243,7 +280,7 @@ const NaruQ28 = (() => {
     const token=Symbol(), cache=new WeakMap();
     function project(answers={}) {
       const joined=matches && data.align;
-      const {states,steps}=groupAnswers(questions,answers,joined ? data.scale : 1);
+      const {states,steps}=groupAnswers(questions,answers,joined ? data.scale : 1,q4);
       const ds=steps.reduce((s,g)=>s+g.delta,0);
       const gross={states,steps,salesWon:(joined?sales:data.sales)>0 ? (joined?sales:data.sales)+ds:null,
         salesDeltaWon:ds,opWon:null,pretaxWon:null,parentWon:null,netWon:null,commonWon:null,eps:null,bps:null};
@@ -255,12 +292,25 @@ const NaruQ28 = (() => {
       let change=0;
       for (const step of steps) {
         // A blocked group may not suppress unrelated, verified unit sensitivities.
+        if(q4) {
+          const q=(step.quantity??1)-1, p=(step.unitFactor??1)-1;
+          step.quantityDelta=step.amount*q;
+          step.unitDelta=step.amount*p;
+          step.interaction=step.amount*q*p;
+          step.opDelta=step.costDelta=0;
+        }
         if (!step.delta) continue;
         const increment=operatingDelta(step,rule,sales,op);
         if (!finite(increment)) return hold('해당 사업의 비용·계약 확인 필요');
+        if(q4) {
+          step.opDelta=increment;
+          step.costDelta=step.delta-increment;
+          if(rule.groups?.[step.name]?.segment)
+            step.companyMarginDelta=step.delta*op/sales;
+        }
         change+=increment;
       }
-      const scenario={...reference.scenario,sales:gross.salesWon/E,op:(operating+change)/E,targetOnly:true,
+      const scenario={...reference.scenario,sales:gross.salesWon/E,op:(operating+change)/E,targetOnly:true,alignWorkingCapital:q4,
         holdExceptionalBridge:data.holdExceptionalBridge===true};
       const x=FinoteProjection.derive(p.base,scenario,{});
       if(data.version!=='Q2.8' && (data.verifiedStatement?.common || data.verifiedStatement?.observedCommon)){
@@ -306,7 +356,7 @@ const NaruQ28 = (() => {
     }
     function report(result,method=data.recommended) {
       const valuation=evaluate(result,method), x=result.projection?.model;
-      return {code:data.code,version:data.version,period:data.period,target:data.target_period,
+      return {code:data.code,version:data.version,...(q4?{modelVersion:data.modelVersion,inputDigest:data.inputDigest}:{}),period:data.period,target:data.target_period,
         basis:data.alignmentNote,...(update?{window:{end:h.end,target:h.target,months:h.months,aligned:!!data.align && matches},
           planning:data.planning||null}:{}),...(data.version!=='Q2.8'?{statement:data.verifiedStatement||null,limitations:data.caveat||null}:{}),company:data.name,scope:data.engineScope,engineReceipts:data.engineReceipts,receipt:data.receipt,method,valuation,answers:result.states,
         allocation:data.allocation,businesses:result.steps,salesWon:result.salesWon,opWon:result.opWon,netWon:result.netWon,pretaxWon:result.pretaxWon,parentWon:result.parentWon,
@@ -325,5 +375,5 @@ const NaruQ28 = (() => {
     }
     return {project,methods,evaluate,report,effect};
   }
-  return {rates,groupAnswers,operatingDelta,open};
+  return {rates:legacyRates,groupAnswers,operatingDelta,open};
 })();

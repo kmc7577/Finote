@@ -1,20 +1,25 @@
 export type Question = {
   active: boolean; id: string; group: string; base_won: number; product: string; driver: string; question: string;
+  source:string; axis:"price"|"quantity"|"balance"|"spend";
+  calibration:{rates:number[];grade:string;why:string;limit:string;method:string;n:number;version:string;
+    horizon:number;source:string;parts:number;years?:number[];up?:number;down?:number};
   lead: string; scope: string; choices: string[];
 };
 export type Input = {
+  reviewNotice?:string;expenseBasis?:{sales:number;cogs:number;sga:number;end:string;receipts:string};
+  inputDigest:string; modelVersion:string; financial_source:string;
   engineScope: string; engineSalesWon: number; engineOpWon: number;
   peerProfile?: PeerProfile;
   name: string; code: string; receipt: string; intro: string; period: string; target_period: string;
   recommended: string; recommendationReason: string; engineReceipts: string[]; engineEnd: string; caveat?: string;
-  cost: { rule: string; why: string; limit?: string };
+  cost: { rule: string; why: string; limit?: string; variableWon?:number; groups?:Record<string,{why:string;segment?:string}> };
   questions: Question[];
 };
 export type Method = { id: string; usable: boolean; state: string; reason: string; value: number | null };
 export type Report = {
   comparison?: Comparison; noDifference?: boolean;
   answers: Record<string, { index?: number | null; pct: number; status: string }>;
-  businesses?: { name: string; base: number; amount: number; delta: number }[];
+  businesses?: { name: string; base: number; amount: number; delta: number; quantity?:number; unitFactor?:number; quantityDelta:number; unitDelta:number; interaction:number; opDelta:number; costDelta:number; companyMarginDelta?:number }[];
   scope?: string;
   salesWon: number; opWon: number; netWon: number; eps: number; bps: number;
   limitations?: string; method: string; assumptions: string[]; note: string;
@@ -43,9 +48,9 @@ const names: Record<string, string> = {
   "ev-sales": "EV/Sales", "ev-ebitda": "EV/EBITDA", "ev-ebit": "EV/EBIT", pffo: "P/FFO",
 };
 export const methodName = (id: string) => names[id] ?? id.toUpperCase();
-/** 보기 순서대로 적용하는 폭(%). 앞에서부터 많이 줄어듦, 조금 줄어듦, 비슷함, 조금 늘어남, 많이 늘어남 */
-export const RATES = [-10, -5, 0, 5, 10] as const;
-export const rateText = (r: number) => (r === 0 ? "유지" : `${r > 0 ? "+" : "−"}${Math.abs(r)}%`);
+export const percentages=(q:Question)=>q.calibration.rates.slice(0,5).map(r=>r*100);
+export const rateText=(r:number)=>r===0?"유지":(r>0?"+":"−")+
+  (Math.abs(r)<0.01?"0.01% 미만":Math.abs(r).toLocaleString("ko-KR",{maximumFractionDigits:2})+"%");
 
 export type PeerProfile = {
   methods:Record<string,{common:number}>; digest:string; names:string[]; peers:string[]; question:string; why:string;

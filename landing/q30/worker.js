@@ -8,6 +8,7 @@ self.onmessage = ({data: request}) => {
     if (input) {
       const row = pubCompanies().find(c => c.code === input.code);
       const company = companies.find(c => c.code === input.code && !c.demo) || row;
+      if (input.modelVersion && input.modelVersion !== "Q4.9") throw Error("계산 버전을 확인해 주세요.");
       if (!row || row.dart.rcept !== input.receipt || company.name !== input.name)
         throw Error("기업과 공시 정보를 확인해 주세요.");
       const p = input.peerProfile;
@@ -48,6 +49,9 @@ self.onmessage = ({data: request}) => {
       return;
     }
     const report = session.report(result,chosen.id);
+    if (data.modelVersion && !chosen.usable) {
+      report.valuation={method:chosen.id,state:chosen.state,value:null,steps:[],warnings:[],reason:chosen.reason};
+    }
     const base = session.report(price(baseline,"default"),chosen.id);
     const group = result.projection.peerSet?.[chosen.id];
     if (chosen.usable && group) {

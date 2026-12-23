@@ -81,10 +81,10 @@ export function reportStory(input: Input, output: Output) {
     const reset = current === before && effect.value != null && value != null
       ? `${metric} 차이 ${gapWon(-effect.value)} (반올림 전)`
       : `${metric} ${current} → ${before}`;
-    detail = `‘${q.product} · ${q.driver}’에 “${q.choices[answer.index!]}”를 골랐어요. 나루 눈금으로 ${rateText(answer.pct)}예요.${driver} ${fixed}은 그대로 두고 이 답만 ‘비슷해요’로 되돌리면? ${reset}`;
+    detail = `‘${q.product} · ${q.driver}’에 “${q.choices[answer.index!]}”를 골랐어요. 나루가 적용한 폭은 ${rateText(answer.pct)}예요.${driver} ${fixed}은 그대로 두고 이 답만 ‘비슷해요’로 되돌리면? ${reset}`;
   } else if (changed.length) {
     headline = "실적 전망을 바꾼 답이 있어요";
-    detail = `‘${focus.product} · ${focus.driver}’에 나루 눈금 ${rateText(r.answers[focus.id].pct)}를 적용했어요. 답별 차이는 아래에서 확인할 수 있어요.`;
+    detail = `‘${focus.product} · ${focus.driver}’에 변화 폭 ${rateText(r.answers[focus.id].pct)}를 적용했어요. 답별 차이는 아래에서 확인할 수 있어요.`;
   }
   const performance = `${input.target_period} 전망 · ${revenue} ${eok(r.salesWon)}, 영업이익 ${eok(r.opWon)}`;
   const rounding = "차이는 반올림 전에 계산해서 표시한 금액을 직접 뺀 값과 1원 차이가 날 수 있어요.";
