@@ -184,16 +184,16 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
   const end = drawn && (byValue ? drawn.report.valuation.value : drawn.report.opWon);
   const drift = start!=null && end!=null ? end-start : 0;
   const done = page>n;
-  const at = done ? n : page===0 ? 0 : answers[q.id]===undefined ? page-1 : page;
+  // 새 답과 그 답으로 계산한 높이가 도착하는 시점을 맞춘다.
+  const at = done ? n : page===0 ? 0 : drawn?.report.answers[q.id]?.index == null ? page-1 : page;
   const show = (v:number|null) => v==null ? "계산 보류" : byValue ? won(v) : money(v);
   const thing = byValue ? "예상 한 주 가치" : "영업이익";
   const sources = `금융감독원 OpenDART ${input.engineReceipts.some(id=>id!==input.receipt)?"사업·분기보고서":"사업보고서"}`;
   const asOf = input.engineEnd.replaceAll("-",".")+" 기준";
-  const change = !drawn||!Object.keys(answers).length ? "" : Math.abs(drift)<1 ? "변화 없음" : (drift>0?"+":"−")+show(Math.abs(drift));
   const peerLeg=byValue && !!comp;
   const river = <div className={"mx-[calc(50%-50vw)] "+(q?"mb-4 short:mb-2.5 sm:mb-8":"mb-8 sm:mb-10")}>
     <River
-      slim={q?{text:drawn?<><span className="text-white/90">영업이익</span> {show(start ?? null)} <span aria-hidden="true">→</span><span className="sr-only">에서</span> <b>{show(end ?? null)}</b>{change && <span className="ml-2 font-semibold">{change}</span>}</>:"계산 준비 중"}:undefined}
+      slim={!!q}
       at={at+(peerLeg?1:0)}
       scale={Math.abs(start ?? 0)*0.1}
       levels={[0,...(drawn ? drawn.path.map(p=>{const v=byValue?p.value:p.op;return v==null||start==null?0:v-start;}) : qs.map(()=>0)),...(peerLeg?[drift]:[])]}
@@ -202,7 +202,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
         value:drawn?show(end ?? null):"계산 준비 중",
         note:!drawn||!Object.keys(answers).length?undefined:Math.abs(drift)<(byValue?0.5:1)?"변화 없음":(drift>0?"+":"−")+show(Math.abs(drift))}}
       stops={peerLeg||page===0||(done&&n>4)?undefined:qs.map(item=>item.driver)}
-      summary={!drawn?"계산을 준비하고 있어요":`${byValue?"한 주의 가치가":"영업이익이"} 기준 ${show(start ?? null)}에서 ${show(end ?? null)}으로 건너가는 그림. 실적 질문 ${n}개 중 ${at}개를 지났어요.${peerLeg?" 마지막 구간은 비교기업 선택의 영향이에요.":""}`}
+      summary={!drawn?"계산을 준비하고 있어요":`${byValue?"한 주의 가치가":"영업이익이"} ${q ? "답에 따라 위아래로 움직이는 뱃길" : `기준 ${show(start ?? null)}에서 ${show(end ?? null)}으로 건너가는 그림`}. 실적 질문 ${n}개 중 ${at}개를 지났어요.${peerLeg?" 마지막 구간은 비교기업 선택의 영향이에요.":""}`}
     />
   </div>;
 
