@@ -4,13 +4,15 @@ const assert = require('node:assert/strict');
 const {variant} = require('./pilot.cjs');
 const {worker} = require('./worker.cjs');
 
-function compare(profiles) {
+function compare(profiles, experiment = {}) {
+  const create = experiment.variant ?? variant;
   const run = worker();
   const result = [];
   for (const code of ['005930','271560']) {
     const stages = [];
-    for (const mode of ['old','rolling','pilot']) {
-      const input = variant(code,mode,profiles);
+    const modes = experiment.modes?.(code) ?? ['old','rolling','pilot'];
+    for (const mode of modes) {
+      const input = create(code,mode,profiles);
       const {questions} = input;
       const cases = [];
       const full = index => Object.fromEntries(questions.map(q=>[q.id,index]));
@@ -56,7 +58,7 @@ function compare(profiles) {
       for (let i=0;i<7;i++) scenario('all/'+i,full(i));
       const mixed = Object.fromEntries(questions.map(q=>[q.id,q.axis==='quantity'?3:1]));
       const main = scenario('mixed',mixed);
-      if (mode!=='pilot' && code==='271560')
+      if (questions.length===4 && code==='271560')
         scenario('divergent',Object.fromEntries(questions.map((q,j)=>[q.id,[4,0,2,3][j]])));
       if (profiles) {
         for(const peer of input.peerProfile.peers) {
@@ -73,19 +75,19 @@ function compare(profiles) {
       const restored = run({answers:mixed}).report;
       assert.equal(restored.valuation.value,main.value);
       assert.equal(run({answers:{}}).report.valuation.value,base.value);
-      if (mode==='pilot') assert.throws(()=>run({answers:{[questions[0].oldIds[0]]:3}}));
+      if (questions[0].oldIds) assert.throws(()=>run({answers:{[questions[0].oldIds[0]]:3}}));
       stages.push({code,mode,engine:input.modelVersion,digest:input.inputDigest,
         questions:questions.map(q=>({id:q.id,oldIds:q.oldIds??[q.id],axis:q.axis,group:q.group,
           question:q.question,lead:q.lead,scope:q.scope,base:q.base_won,calibration:q.calibration})),cases});
     }
-    assert.equal(new Set(stages.map(x=>x.digest)).size,3);
+    assert.equal(new Set(stages.map(x=>x.digest)).size,modes.length);
     for(const s of stages.slice(1)) {
       assert.deepEqual(s.cases[0].performance,stages[0].cases[0].performance);
       assert.equal(s.cases[0].value,stages[0].cases[0].value);
     }
     result.push(...stages);
   }
-  return {study:'Q5.1',publishable:false,profiles:!!profiles,result};
+  return {study:experiment.study??'Q5.1',publishable:false,profiles:!!profiles,result};
 }
 if (require.main===module) {
   const profiles = process.env.NARU_PEERS_FILE;
