@@ -2,7 +2,7 @@ import AnswerDemo from "@/components/AnswerDemo";
 import Mark from "@/components/Mark";
 import { links } from "@/lib/links";
 import { PICKS } from "@/lib/picks";
-import { companyName, firstQuestions } from "@/lib/questions.server";
+import { companyName, firstQuestions, demoRates } from "@/lib/questions.server";
 
 export default function Home() {
   return (
@@ -70,7 +70,7 @@ function Hero() {
           </div>
         </div>
       </div>
-      <AnswerDemo />
+      <AnswerDemo rates={demoRates()} />
     </section>
   );
 }
@@ -84,7 +84,7 @@ const CROSSING = [
   },
   {
     when: "배를 탈 때",
-    say: "“사는 사람이 늘어날까요? 같은 제품의 값도 오를까요?”",
+    say: "“과자가 더 많이 팔릴까요? 한 봉지에 받는 값은 오를까요?”",
     note: "많이 팔리는 것과 비싸게 팔리는 것은 계산이 달라요. 그래서 나루가 하나씩 나눠 물어요.",
   },
   {
@@ -161,7 +161,7 @@ function RealQuestions() {
 
 const PARTS = [
   { who: "내가 고른 방향", what: "조금 늘 것 같아요", why: "언제든 다시 고를 수 있어요. 고르면 결과도 다시 계산해요." },
-  { who: "나루가 정한 폭", what: "+5%", why: "‘조금’을 5%로 옮긴 연습용 눈금이에요. 회사의 전망이 아니에요." },
+  { who: "나루가 정한 폭", what: "제품마다 다른 변화 폭", why: "실제 판매 기록이나 비슷한 시장의 과거 변화에서 폭을 정해요. 어디까지 가정했는지 함께 알려 드려요." },
   { who: "공시에서 가져온 숫자", what: "회사의 매출과 이익", why: "금융감독원 OpenDART 보고서예요. 기준 기간과 원문을 함께 보여 줘요." },
 ];
 

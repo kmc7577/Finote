@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { ENGINE_BASE, fmt, nextRequest, projectionWorker } from "@/lib/engine";
+import StudyChoice from "./StudyChoice";
 import { productFor } from "@/lib/product-catalog";
 import { SamsungOverview } from "./SamsungFlow";
 import CompanyInsights from "./CompanyInsights";
@@ -13,7 +14,8 @@ import River from "../River";
 import CompanyLogo from "../CompanyLogo";
 import { AnswerScale } from "../AnswerScale";
 import { basis, evidence, productStory } from "@/lib/product-story";
-import { methodName, percentages, rateText, type Input, type Output, type Sensitivity } from "@/lib/report-types";
+import { gapWon } from "@/lib/report-story";
+import { methodName, percentages, rateText, type Input, type Output, type Question, type Sensitivity } from "@/lib/report-types";
 import { PeerChoice, PeerResult } from "./PeerChoice";
 import PdfButton from "./PdfButton";
 import { Btn, Details, Footer, Note, Source, Title } from "./ui";
@@ -54,14 +56,14 @@ export default function ProductFlow(props:Props) {
     const controller = new AbortController();
     const {signal} = controller;
     async function load() {
-      const entry = productFor(code);
+      const entry = productFor(code,props.route);
       if (!entry) throw Error();
       // 질문을 받는 동안 계산 워커도 함께 준비한다. 실패는 Analysis가 다시 만들면서 알린다.
       try { projectionWorker(code); } catch {}
       // 소개 그림은 없어도 분석할 수 있으므로 실패해도 넘어간다.
       const extra = OVERVIEWS.includes(code)
         ? fetch(ENGINE_BASE+"overview/"+code+".json",{signal}).then(r=>r.ok?r.json():undefined).catch(()=>undefined) : undefined;
-      const res = await fetch(ENGINE_BASE+"products/"+code+"-"+entry.digest+".json",{signal,cache:"no-cache"});
+      const res = await fetch(ENGINE_BASE+entry.folder+"/"+code+"-"+entry.digest+".json",{signal,cache:"no-cache"});
       if (!res.ok) throw Error();
       const data:Input = await res.json();
       if (data.modelVersion!=="Q4.9" || data.inputDigest!==entry.digest || data.code!==code || data.name!==entry.name || data.questions.length!==entry.questions) throw Error();
@@ -70,7 +72,7 @@ export default function ProductFlow(props:Props) {
     }
     load().catch(()=>{if(!signal.aborted) setFailed(true);});
     return ()=>controller.abort();
-  },[code]);
+  },[code,props.route]);
   if(failed) return <div className="pt-8"><Note tone="warn">이 회사의 질문을 불러오지 못했어요. 새로고침해 주세요.</Note>
     <Btn onClick={()=>location.reload()}>다시 시도</Btn></div>;
   if(!input) return <p role="status" className="pt-8 text-ink-soft">질문을 불러오고 있어요.</p>;
@@ -88,14 +90,34 @@ const plainCost = (why:string) => why.trim()==="기준 원가율·판관비율 �
 function Delta({value, perShare=false}:{value:number|null; perShare?:boolean}) {
   if(value==null) return <span>계산 보류</span>;
   const amount = Math.abs(value);
-  const tiny = amount > 0 && amount < (perShare ? 0.00001 : 10000);
-  const formatted = tiny ? (perShare ? "0.00001원 미만" : "0.0001억 원 미만")
-    : !perShare ? money(amount)
-    : amount > 0 && amount < 1 ? fmt.nf(amount,5).replace(/0+$/, "").replace(/\.$/, "")+"원"
-    : won(amount);
+  const formatted = perShare ? gapWon(value) : amount>0 && amount<10000
+    ? "0.0001억 원 미만" + (value>0?" 증가":" 감소")
+    : (value>0?"+":value<0?"−":"")+money(amount);
   return <span className={value>0?"text-up":value<0?"text-down":"text-ink-soft"}>
-    {tiny ? formatted + (value>0?" 증가":" 감소") : (value>0?"+":value<0?"−":"")+formatted}
+    {formatted}
   </span>;
+}
+
+function AnswerPreview({q,index,output,revenue}:{q:Question;index?:number;output?:Output;revenue:string}) {
+  const effect=output?.effects.find(e=>e.id===q.id);
+  const answer=output?.report.answers[q.id];
+  return <div className="mt-3 max-w-3xl rounded-2xl bg-wash px-4 py-3 leading-relaxed">
+    <div role="status" aria-atomic="true">
+      {index===undefined ? <p>답을 고르면 {revenue}과 영업이익이 얼마나 달라지는지 보여 드려요.</p>
+        : !effect || !answer ? <p>이 답으로 다시 계산하고 있어요.</p>
+        : index>=5 ? <p><b>{index===5?"아직 잘 모르는 항목이에요.":"이 질문은 건너뛰었어요."}</b> 전망을 정하지 않고 계산할 때만 기존 수준을 써요.</p>
+        : index===2 ? <p><b>{q.driver} 유지 (0%)</b>를 골랐어요. 이 답으로 인한 실적 변화는 없어요.</p>
+        : <>
+          <p className="font-bold text-blue-deep">{q.choices[index]} → {q.driver} {rateText(answer.pct)}</p>
+          <dl className="mt-1 flex flex-wrap gap-x-6 gap-y-1">
+            <div className="flex flex-wrap items-baseline gap-x-2"><dt>{revenue}</dt><dd className="text-lg font-bold"><Delta value={effect.sales}/></dd></div>
+            <div className="flex flex-wrap items-baseline gap-x-2"><dt>영업이익</dt><dd className="text-lg font-bold"><Delta value={effect.op}/></dd></div>
+          </dl>
+          <p className="text-note text-ink-soft">다른 답은 그대로 두고 이 항목만 유지했을 때와 비교했어요.</p>
+        </>}
+    </div>
+    <p className="mt-2 text-base text-ink-soft"><b>변화 폭의 근거</b> · {basis(q,index)}</p>
+  </div>;
 }
 
 function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Overview}) {
@@ -165,7 +187,6 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
       w.postMessage({id,answers,method:selected,choice,sensitivity:true});
     });
   }
-  const impact = output?.effects[page-1];
   const back = <Btn variant="ghost" className="-ml-6" onClick={()=>go(page-1)}>이전</Btn>;
   const inputRoute=route.split("/").at(-1);
   const old = <Btn variant="ghost" className="-ml-6" onClick={()=>{location.hash = "#"+inputRoute+"/old";}}>기존 분석과 저장 기록 열기</Btn>;
@@ -199,7 +220,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
       left={{label:byValue?"모두 비슷하다고 보면":input.period+" 영업이익", value:drawn?show(start ?? null):"계산 준비 중", source:byValue?undefined:`OpenDART, ${asOf}`}}
       right={{label:byValue?"내 예상 한 주 가치":input.target_period+" 영업이익 전망",
         value:drawn?show(end ?? null):"계산 준비 중",
-        note:!drawn||!Object.keys(answers).length?undefined:Math.abs(drift)<(byValue?0.5:1)?"변화 없음":(drift>0?"+":"−")+show(Math.abs(drift))}}
+        note:start==null||end==null||!Object.keys(answers).length?undefined:byValue?gapWon(drift):Math.abs(drift)<1?"변화 없음":(drift>0?"+":"−")+money(Math.abs(drift))}}
       stops={peerLeg||page===0||(done&&n>4)?undefined:qs.map(item=>item.driver)}
       summary={!drawn?"계산을 준비하고 있어요":`${byValue?"한 주의 가치가":"영업이익이"} ${q ? "답에 따라 위아래로 움직이는 뱃길" : `기준 ${show(start ?? null)}에서 ${show(end ?? null)}으로 건너가는 그림`}. 실적 질문 ${n}개 중 ${at}개를 지났어요.${peerLeg?" 마지막 구간은 비교기업 선택의 영향이에요.":""}`}
     />
@@ -221,6 +242,10 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     {!input.intro.includes("2027") && <div className="mt-5 flex flex-wrap gap-x-3 gap-y-1 text-note font-semibold text-muted">
       <span>{input.period} 실적</span><span aria-hidden>→</span><span className="text-blue">{input.target_period} 전망</span>
     </div>}
+    {n<4 && <p className="mt-3 max-w-3xl leading-relaxed text-ink-soft">
+      <b>짧은 분석이에요.</b> 판매량에 영향을 주는 행동은 한 번만 물어요. 질문에 없는 사업은 그대로 둬요.
+    </p>}
+    <StudyChoice input={input} id={inputRoute!} copy={route.startsWith("saved/")}/>
     {input.reviewNotice && <p className="mt-3 rounded-lg bg-wash p-3"><b>적용 범위를 확인 중이에요.</b> {input.reviewNotice}</p>}
     {overview?.samsung && <SamsungOverview {...overview.samsung}/>}
     <CompanyInsights code={input.code} input={input} output={output} samsung={!!overview?.samsung}/>
@@ -228,40 +253,50 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     <Details summary="메모와 이전 분석"><CompanyNote code={input.code} name={input.name}/>{old}</Details>
   </article>;
 
-  if(q) return <>
+  if(q) {
+    const group=output?.report.businesses?.find(g=>g.name===q.group);
+    return <>
     {river}
-    <p className="mb-2 font-semibold text-blue short:mb-1">질문 {n}개 중 {page}번째, {q.product}</p>
+    <p className="mb-2 font-semibold text-blue short:mb-1">질문 {n}개 중 {page}번째 · {q.product}</p>
     <Title focusKey={q.id} dense>{q.question}</Title>
     <p className="mb-3 mt-2 max-w-3xl whitespace-pre-line sm:mb-5 sm:mt-3 short:mb-2 short:mt-1 leading-relaxed text-ink-soft short:leading-normal sm:text-lg">{q.lead}</p>
-    <AnswerScale label={q.question} notes={percentages(q).map(rateText)} choices={q.choices} picked={answers[q.id]}
-      onPick={i=>calculate({...answers,[q.id]:i},method)}/>
-    <div role="status" className="mt-3 min-h-14 text-lg text-ink">
-      {impact && answers[q.id] !== undefined && (answers[q.id]>=5
-        ? <p>{"판단은 남겨 두고 계산할 때만 지금 수준을 써요."}</p>
-        : answers[q.id]===2 ? <p>지금 수준 그대로 계산해요.</p>
-        : <p><strong className="text-blue-deep">{q.driver} {rateText(output!.report.answers[q.id].pct)}</strong> 적용<br/>{revenue} <b><Delta value={impact.sales}/></b>, 영업이익 <b><Delta value={impact.op}/></b> 달라져요.</p>)}
+    <p className="mb-2 font-semibold">{q.driver} <span className="font-normal text-ink-soft">· 나루가 적용하는 변화 폭</span></p>
+    <div className="[&_button]:text-base [&_button_span]:min-w-0 [&_button_span_span]:whitespace-normal">
+      <AnswerScale label={q.question} notes={percentages(q).map(rateText)} choices={q.choices} picked={answers[q.id]}
+        onPick={i=>calculate({...answers,[q.id]:i},method)}/>
     </div>
-    <p className="mt-1 max-w-3xl text-[0.8125rem] leading-relaxed text-muted">{basis(q)} 실제 변화와 다를 수 있어요.</p>
+    <AnswerPreview q={q} index={answers[q.id]} output={output} revenue={revenue}/>
     <div className="max-sm:[&>div]:mt-4 max-sm:[&>div]:pt-3">
       <Footer>{back}<Btn variant="primary" disabled={!output || answers[q.id]===undefined} onClick={()=>go(page+1)}>{page===n?"내 전망 보기":"다음 질문"}</Btn></Footer>
     </div>
     <div className="mt-5">
-    <CompanyInsights key={q.id} code={input.code} compact/>
-    <Details summary="내 답은 어디에 들어가나요?">
-      <p>고른 폭은 아래 범위에 한 번만 적용해요.</p><p>{q.scope}</p><p>{evidence(q)}</p>
+    <Details key={q.id} summary="내 답은 어디에 들어가나요?">
+      <p className="font-bold text-ink">{q.product} · {q.driver}{group && <> · 기준 금액 {money(group.amount)}</>}</p>
+      <p>이 범위에만 변화 폭을 한 번 적용해요. {q.scope}</p>
+      <p className="text-[0.8125rem] text-muted">{input.period} · {q.source}</p>
+      <p><b>이익을 계산할 때</b> · {plainCost(input.cost.groups?.[q.group]?.why || input.cost.why)}</p>
+      <p><b>변화 폭의 근거와 한계</b> · {evidence(q)}</p>
     </Details>
+    <CompanyInsights key={"insights-"+q.id} code={input.code} compact/>
     </div>
   </>;
+  }
 
-  if(!shown) return <>{river}<p role="status">같은 전망으로 다시 계산하고 있어요.</p></>;
+  // 평가법을 바꾸거나 비교기업을 다시 고르는 동안에도 작성 중인 메모를 유지한다.
+  const onReport=page>n+1 && !!shown && !comparing;
+  const save=<div key="save" hidden={!onReport}>
+    <SaveAnalysis input={input} output={onReport?output:undefined} answers={answers} choice={choice}/>
+  </div>;
+  if(!shown) return <>{river}<p role="status">같은 전망으로 다시 계산하고 있어요.</p>{save}</>;
 
   const {report:r,base,methods,effects}=shown;
   const choose=(pick:string)=>{
     calculate(answers,method,pick);
     if(page===n+2) go(n+3);
+    else window.scrollTo({top:0,behavior:"instant"});
   };
-  if(comparing && comp) return <PeerChoice input={input} method={method} comparison={comp}
-    onChange={choose} onBack={()=>go(n+1)}/>;
+  if(comparing && comp) return <><PeerChoice input={input} method={method} comparison={comp}
+    onChange={choose} onBack={()=>go(n+1)}/>{save}</>;
   const summary = <><div className="mt-4 overflow-x-auto"><table className="w-full min-w-[17.5rem] table-fixed text-right text-note sm:text-base">
     <thead className="text-sm text-muted">
       <tr className="border-b border-ink/60">
@@ -281,34 +316,34 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
       })}
     </tbody>
   </table></div>
-    <p className="mt-2 text-[0.8125rem] text-muted">{input.period} 실적 출처: {sources}, {asOf}. 한 주당 순자산의 왼쪽 값은 모두 비슷하다고 볼 때의 전망이에요.</p>
+    <p className="mt-2 text-[0.8125rem] text-muted">{input.period} 실적 · {sources}, {asOf}. 한 주당 순자산의 왼쪽 값은 모두 비슷하다고 볼 때의 전망이에요.</p>
   </>;
 
-  // 답 하나하나가 만든 차이. 이 앱에서 가장 먼저 읽혀야 하는 내용이라 접지 않는다.
+  // 전체 변화와 달리 각 답의 영향은 다른 답을 고정하고 하나씩 비교한다.
   const sizes = effects.map(e=>(byValue?e.value:e.op) ?? 0);
   const widest = Math.max(...sizes.map(Math.abs));
   const top = sizes.findIndex(v=>Math.abs(v)===widest);
   const alone = widest>0 && sizes.every((v,i)=>i===top||Math.abs(v)<widest*0.99);
   const now = byValue?r.valuation.value:r.opWon, from = byValue?base.valuation.value:base.opWon;
-  const impacts = <section className="mt-10">
+  const impacts = <section className="mt-4" aria-busy={!output}>
     <h2 className="font-bold text-xl tracking-[-0.02em] text-ink sm:text-2xl">내 답이 만든 차이</h2>
     <p className="mt-2 max-w-3xl leading-relaxed text-ink-soft">
       {alone && <>{byValue?"한 주의 가치를":"영업이익을"} 가장 크게 움직인 답은 <b className="text-ink">{qs[top].product}의 {qs[top].driver}</b>{copula(qs[top].driver)}. </>}
-      그 답만 ‘비슷할 것 같아요’로 되돌렸을 때와 비교한 값이에요. 폭을 바꾸면 바로 다시 계산해요.
+      다른 답을 그대로 두고, 각 항목을 하나씩 기준 수준으로 되돌렸을 때와 비교했어요. 답을 바꾸면 바로 다시 계산해요.
     </p>
-    <div role="status" className="z-10 -mx-5 @min-[16rem]:sticky @min-[16rem]:top-16 mt-4 flex flex-wrap items-baseline gap-x-3 border-y border-line bg-paper px-5 py-3 sm:mx-0 sm:px-0">
+    <div role="status" className="z-10 -mx-5 @min-[32rem]:sticky @min-[32rem]:top-16 mt-4 flex flex-wrap items-baseline gap-x-3 border-y border-line bg-paper px-5 py-3 sm:mx-0 sm:px-0">
       <span className="text-note text-ink-soft">{byValue?"내 예상 한 주 가치":`${input.target_period} 영업이익 전망`}</span>
       <b className="text-xl text-ink">{byValue?won(now):money(r.opWon)}</b>
       {now==null||from==null?null:now===from?<span className="text-muted">기준과 같음</span>:<b><Delta value={now-from} perShare={byValue}/></b>}
     </div>
     <ul>{effects.map((e,i)=>{
-      const v=byValue?e.value:e.op, choice=answers[e.id];
+      const v=byValue?e.value:e.op, choice=r.answers[e.id].index!;
       return <li key={e.id} id={"impact-"+e.id} tabIndex={-1} className="scroll-mt-40 border-b border-line py-4">
         <div className="grid items-center gap-x-8 gap-y-3 md:grid-cols-[1fr_1fr]">
           <div>
             <p className="font-semibold text-ink">{qs[i].question}</p>
             <p className="mt-0.5 text-note text-ink-soft">{qs[i].choices[choice]}
-              <span className="ml-2 text-muted">{choice>=5?"답하지 않아 지금 수준으로 둠":choice===2?"지금 수준 유지":rateText(r.answers[e.id].pct)+" 적용"}</span></p>
+              <span className="ml-2 text-muted">{choice>=5?"판단 보류":choice===2?"지금 수준 유지":qs[i].driver+" "+rateText(r.answers[e.id].pct)}</span></p>
           </div>
           <div>
             <p className="text-lg font-bold"><span className="sr-only">{thing} </span>{v===0?<span className="font-medium text-muted">변화 없음</span>:<Delta value={v} perShare={byValue}/>}</p>
@@ -318,18 +353,23 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
             </div>
           </div>
         </div>
-        <div role="group" aria-label={`답 바꾸기: ${qs[i].question}`} className="mt-3 grid max-w-xl grid-cols-[repeat(auto-fit,minmax(min(100%,5.25rem),1fr))] overflow-hidden rounded-xl border border-[#8b9ab8]">
-          {percentages(qs[i]).map((rate,k)=><button key={rate} type="button" aria-pressed={choice===k} aria-label={`${qs[i].choices[k]}, ${rateText(rate)}`}
-            onClick={()=>calculate({...answers,[e.id]:k},method)}
-            className={`min-h-11 border-l border-line text-note first:border-l-0 focus-visible:-outline-offset-4 ${choice===k?"bg-blue font-semibold text-white focus-visible:outline-white":"text-ink hover:bg-blue-tint"}`}>{rateText(rate)}</button>)}
-        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <label className="flex max-w-full flex-wrap items-center gap-2 font-semibold text-blue">
+            답 바꾸기
+            <select aria-label={`답 바꾸기: ${qs[i].question}`} value={answers[e.id]}
+              className="min-h-11 min-w-0 max-w-full rounded-xl border border-muted bg-paper px-2 text-base text-ink"
+              onChange={event=>calculate({...answers,[e.id]:Number(event.target.value)},method)}>
+              {qs[i].choices.map((name,k)=><option key={k} value={k}>{name}{k<5?" · "+rateText(percentages(qs[i])[k]):""}</option>)}
+            </select>
+          </label>
         <details className="group mt-1">
           <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-note font-medium text-blue underline decoration-blue/30 underline-offset-4 [&::-webkit-details-marker]:hidden">{v?"왜 이만큼 달라졌나요?":"이 답 자세히 보기"}</summary>
           <div className="max-w-3xl space-y-2 pb-2 leading-relaxed text-ink-soft">
             <p>{revenue} <Delta value={e.sales}/>, 영업이익 <Delta value={e.op}/>{byValue && <>, 한 주의 가치 <Delta value={e.value} perShare/></>}</p>
-            <p>{e.scope}</p><p>{basis(qs[i])}</p><p>{evidence(qs[i])}</p>
+            <p>{e.scope}</p><p>{basis(qs[i],choice)}</p><p>{evidence(qs[i])}</p>
           </div>
         </details>
+        </div>
       </li>;
     })}</ul>
     <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted">{r.note}</p>
@@ -338,12 +378,13 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
   if(page===n+1) return <>
     {river}
     <Title focusKey="forecast">내 생각대로면 {input.target_period} 실적은 이렇게 돼요</Title>
-    <CommonSize base={base} report={r} revenue={revenue} period={input.period} target={input.target_period}/>
+    <CommonSize input={input} base={base} report={r} revenue={revenue} period={input.period} target={input.target_period}/>
     <p className="mt-2 text-sm text-muted">{sources} · {asOf} · {input.engineScope==="CFS"?"연결":"별도"}</p>
     <Details summary="실제 금액과 비용 가정">{summary}<p>{plainCost(input.cost.why)}</p></Details>
     <Details summary="실적 답변 수정">{impacts}</Details>
-    <MethodIntro id={method} reason={method===input.recommended?input.recommendationReason:undefined} peers={!!comp}/>
-    <Footer>{back}<Btn variant="primary" onClick={()=>go(comp?n+2:n+3)}>{comp?"비교기업 고르기":shown.blocked?"분석 결과 보기":"예상 한 주 가치 보기"}</Btn></Footer>
+    <MethodIntro input={input} report={r} blocked={shown.blocked}/>
+    <Footer>{back}<Btn variant="primary" disabled={!output} onClick={()=>go(comp?n+2:n+3)}>{comp?"비교기업 고르기":shown.blocked?"분석 결과 보기":"예상 한 주 가치 보기"}</Btn></Footer>
+    {save}
   </>;
   const others = <details className="group mt-6 border-y border-line">
     <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 font-semibold text-blue [&::-webkit-details-marker]:hidden">
@@ -355,7 +396,11 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     <p className="max-w-3xl leading-relaxed text-ink-soft">답과 실적 전망은 그대로 두고 한 주의 가치를 구하는 방법만 바꿔요.</p>
     <div role="group" aria-label="평가법" aria-busy={!output} className="mt-3 border-t border-line">{methods.filter(m=>m.usable).map(m=>{
       const on=m.id===r.method;
-      return <button key={m.id} type="button" aria-pressed={on} disabled={!output} onClick={()=>calculate(answers,m.id)}
+      return <button key={m.id} type="button" aria-pressed={on} disabled={!output} onClick={()=>{
+        if(on) return;
+        calculate(answers,m.id);
+        window.scrollTo({top:0,behavior:"instant"});
+      }}
         className={`flex min-h-14 w-full flex-wrap items-center gap-x-4 gap-y-1 border-b border-line py-3 text-left ${on?"text-blue":"text-ink hover:text-blue"}`}>
         <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full border-2 ${on?"border-blue":"border-[#7f8dab]"}`}>{on && <i className="size-3 rounded-full bg-blue"/>}</span>
         <span className="font-semibold">{label(m.id)}{m.state==="추천" && <span className="ml-2 whitespace-nowrap rounded-full bg-blue-tint px-2.5 py-1 text-sm">추천</span>}</span>
@@ -369,22 +414,35 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
   </details>;
 
   const story=productStory(input,shown);
-  const feedback = <Feedback key={input.code} code={input.code} name={input.name}
+  const feedback = <Feedback key={input.inputDigest} code={input.code} name={input.name} studyDigest={input.study ? input.inputDigest : undefined}
     options={[...qs.map(item=>({id:item.id,text:item.question})),...(choice!=="default"&&input.peerProfile?[{id:"peer",text:input.peerProfile.question}]:[]),{id:"none",text:"어려운 질문은 없었어요"}]}/>;
   const isRecommended = methods.some(m=>m.id===r.method && m.state==="추천");
   const gap=r.valuation.value==null || base.valuation.value==null ? null : r.valuation.value-base.valuation.value;
   return <>
     {river}
+    <p className="mb-2 font-semibold text-blue">{input.period} 기준 → {input.target_period} 전망</p>
     {shown.blocked ? <>
       <Title focusKey="report">{input.name}의 실적 전망까지 계산했어요</Title>
-      <div className="mt-4"><Note tone="warn">{shown.blocked} 예상 한 주 가치는 자료가 충분할 때 표시해요.</Note></div>
+      <div className="mt-4"><Note tone="warn"><b>{label(r.method)} 계산 보류</b> · {shown.blocked}</Note></div>
+      {methods.some(m=>m.usable) && <p className="mt-4 text-ink-soft">
+        같은 답으로 다른 방법을 선택할 수 있어요. 아래 금액은 방법별 계산 예시예요.
+      </p>}
+      {others}
     </> : <>
     <Title focusKey="report">{input.name}의 예상 한 주 가치는 {won(r.valuation.value)}이에요</Title>
-    <p className="mt-2 text-note leading-relaxed text-muted">{input.target_period} 전망과 내 가정으로 계산했어요. {comp && "뱃길의 마지막 구간은 비교기업 선택으로 생긴 차이예요. "}실제 주가를 예측하거나 거래를 권하는 정보가 아니에요.</p>
+    <p className="mt-2 flex max-w-3xl flex-wrap items-baseline gap-x-2 text-lg leading-relaxed">
+      <b>{label(r.method)}{comp && <> · {comp.value.toLocaleString("ko-KR",{maximumFractionDigits:4})}배</>}</b>
+      {gap==null ? "기준 가정에서는 금액을 계산할 수 없어요." : gap===0 ? "기준 가정과 같아요." :
+        <span>기준 {won(base.valuation.value)} 대비 <b><Delta value={gap} perShare/></b></span>}
+    </p>
+    <p className="mt-2 max-w-3xl text-base leading-relaxed text-muted">내 답과 나루의 가정으로 계산했어요. {comp && "뱃길의 마지막 구간은 비교기업 선택의 영향이에요. "}실제 주가를 예측하거나 거래를 권하는 정보가 아니에요.</p>
+    {r.noDifference && <p className="mt-3 text-ink-soft">어느 비교기업을 선택해도 결과가 같아 기본 비중을 적용했어요.</p>}
     </>}
     {input.reviewNotice && <p className="mt-3 rounded-lg bg-wash p-3"><b>검토 중인 계산 예시예요.</b> {input.reviewNotice}</p>}
-    <ReportStory input={input} output={shown}/>
-    {feedback}
+    <ReportStory input={input} output={shown} feedback={feedback}/>
+    <details id="impact-list" className="mt-6 border-y border-line"><summary className="cursor-pointer py-4 font-semibold text-blue">질문별 영향과 답변 수정</summary>
+      {impacts}
+    </details>
     <details className="mt-6 max-w-3xl border-y border-line leading-relaxed [overflow-wrap:anywhere]">
       <summary className="cursor-pointer py-4 font-bold text-blue">내 답이 {revenue}과 이익이 되기까지</summary>
       <p className="mb-4 text-ink-soft">{story.guide}</p>
@@ -395,6 +453,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
         <p className="mt-2 text-blue-deep">{g.cost}</p>
         {g.limit && <p className="mt-1">{g.limit}</p>}
         <p className="mt-2 text-note text-ink-soft">{g.scopes.join(" ")}</p>
+        <p className="mt-1 text-[0.8125rem] text-muted">기준 금액 근거 · {g.source}</p>
         {g.rows.map(row=><div className="mt-3 rounded-xl bg-wash p-3" key={row.id}>
           <b>{row.driver} · {row.answer}</b>
           <p>{row.why}</p>
@@ -402,40 +461,34 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
         </div>)}
       </article>)}
       <div className="mb-5 space-y-2 border-t border-line pt-4">
-        <p>{story.rule}</p><strong className="block">{story.earnings}</strong>
+        <h3 className="font-bold">비용과 이익</h3>
+        <p>{story.rule}</p>{input.cost.limit && <p>{input.cost.limit}</p>}
+        <strong className="block">{story.earnings}</strong>
+        <h3 className="pt-2 font-bold">{label(r.method)} 계산</h3>
         <p>{story.valuation}</p>
       </div>
     </details>
-    {!shown.blocked && <>
-    <p className="mt-3 max-w-3xl text-lg leading-relaxed text-ink-soft">
-      {isRecommended?"이 회사에 추천하는 ":"직접 고른 "}<b>{label(r.method)}</b> 방법으로 계산했어요. {gap==null?"기준 가정에서는 금액을 계산할 수 없어요.":gap===0?<>모두 비슷하다고 볼 때와 같아요.</>:<>모두 비슷하다고 볼 때의 {won(base.valuation.value)}과 비교하면 <b><Delta value={gap} perShare/></b> 차이예요.</>}
-    </p>
-    {r.noDifference && <p className="mt-3 text-ink-soft">어느 비교기업을 선택해도 원 단위 결과가 같아 기본 비중을 적용했어요.</p>}
-    </>}
     <details className="mt-5 border-t border-line"><summary className="cursor-pointer py-4 font-semibold text-blue">평가법과 비교 기준 자세히 보기</summary>
+    {isRecommended && <p className="max-w-3xl leading-relaxed"><b>{label(r.method)} 추천 이유</b> · {input.recommendationReason}</p>}
     {comp && <PeerResult input={input} comparison={comp} onChange={choose} edit={()=>go(n+2)}/>}
     <MethodHint id={r.method}/>
-    {others}
     </details>
-    <PdfButton key={r.method+choice+JSON.stringify(answers)} input={input} output={output} answers={answers} sensitivity={()=>sensitivity(r.method)}/>
-    <details id="impact-list" className="mt-6 border-y border-line"><summary className="cursor-pointer py-4 font-semibold text-blue">질문별 영향과 답변 수정</summary>
-      {impacts}
-    </details>
+    {!shown.blocked && others}
     <Details summary="실적 전망 금액 보기">
       {summary}
     </Details>
     <Details summary="계산 근거와 한계">
       <p>{input.intro}</p><p>{input.financial_source}</p>
       <p>{r.valuation.reason?.replace("성장률을 역산하려면 비교할 한 주 가격을 입력해 주세요.","나루에서는 현재 주가를 입력받지 않아요.")}</p>
-      {isRecommended && <p>추천한 이유: {input.recommendationReason}</p>}
       {r.valuation.steps?.map(([key,x,u],i)=><p key={i}>{key} {typeof x==="number"?fmt.nf(x,4):x}{u}</p>)}
-      {[input.cost.why,input.cost.limit,r.limitations,...r.assumptions,...(r.valuation.warnings??[])].filter(Boolean).map((s,i)=><p key={i}>{s}</p>)}
+      {[input.cost.why,r.limitations,...r.assumptions,...(r.valuation.warnings??[])].filter(Boolean).map((s,i)=><p key={i}>{s}</p>)}
       <p>한 주의 가치는 원 단위로 반올림해요. 차이는 반올림 전에 계산하고 1원 미만이면 소수점 아래까지 표시해요.</p>
       {input.engineReceipts.map(id=><p key={id}><Source href={"https://dart.fss.or.kr/dsaf001/main.do?rcpNo="+id}>
         {id===input.receipt?"사업보고서":"분기보고서"} 원문
       </Source></p>)}
     </Details>
-    <SaveAnalysis input={input} output={output} answers={answers} choice={choice}/>
+    <PdfButton key={r.method+choice+JSON.stringify(answers)} input={input} output={output} answers={answers} sensitivity={()=>sensitivity(r.method)}/>
+    {save}
 
   </>;
 }

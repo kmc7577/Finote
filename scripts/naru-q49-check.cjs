@@ -5,6 +5,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const catalog = require('../landing/lib/q4-catalog.json');
+const variants = require('../landing/lib/study-catalog.json');
+const mode = process.argv[3] ?? 'classic';
+assert.ok(['classic','focus','study'].includes(mode));
 const engine = path.resolve(__dirname, '../landing/public/engine');
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const out = process.argv[2];
@@ -55,12 +58,17 @@ const keys=['salesWon','opWon','pretaxWon','netWon','parentWon','commonWon','eps
 const extract=({report:r,blocked})=>({...Object.fromEntries(keys.map(k=>[k,r[k]])),blocked,value:r.valuation.value});
 const scenarios=[],joint=[],all=[],bulk=[],ids=new Set();
 const near=(a,b)=>assert.ok(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<Math.max(1,Math.abs(b)*1e-12),a+' ≠ '+b);
+stats.companies=0;
 for(const code of codes){
-  const input=read(path.join(products,code+'-'+catalog[code].digest+'.json'));
+  const select=mode==='classic'?catalog[code]:variants[code]?.[mode];
+  if(!select) continue;
+  const input=read(path.join(engine,mode==='classic'?'products':'studies',code+'-'+select.digest+'.json'));
+  assert.equal(input.questions.length,select.questions);
+  stats.companies++;
   assert.ok(input.peerProfile,'Build with NARU_PEERS_FILE');
   const old=read(path.join(__dirname,'../landing/q31',code+'.json'));
   const qs=input.questions;
-  assert.deepEqual(qs.map(q=>q.id),old.questions.map(q=>q.id));
+  assert.deepEqual(qs.flatMap(q=>q.oldIds??[q.id]).sort(),old.questions.map(q=>q.id).sort());
   const def=project({input}),base=extract(def);
   assert.deepEqual(standalone(input)({input}),def);
   stats.workerMatches++;
@@ -68,7 +76,7 @@ for(const code of codes){
   assert.equal(new Set(def.methods.map(m=>m.id)).size,16);
   assert.equal(def.report.scope,input.engineScope);
   assert.equal(def.report.period,input.period);
-  assert.equal(input.inputDigest,catalog[code].digest);
+  assert.equal(input.inputDigest,select.digest);
   near(base.salesWon,input.engineSalesWon);
   const same=Object.fromEntries(qs.map(q=>[q.id,2]));
   const first={...same,[qs[0].id]:3};
@@ -159,6 +167,10 @@ for(const code of codes){
   const story=productStory(input,result);
   assert.ok(!/NaN|undefined|Infinity/.test(JSON.stringify(story)));
   const pdf=researchPdf({input,output:result,answers:first,sensitivity,date:'2026.12.24',fonts});
+  if(process.env.NARU_PDF_CHECK) {
+    const info={code, questions:qs.map(q=>q.question),base:base.value,final:extract(result).value,blocked:result.blocked};
+    require('node:child_process').execFileSync('python3',[process.env.NARU_PDF_CHECK,out,JSON.stringify(info)],{input:pdf.bytes});
+  }
   if(process.env.Q4_PDF_DIR)fs.writeFileSync(path.join(process.env.Q4_PDF_DIR,code+'.pdf'),pdf.bytes);
   if(process.env.Q4_INSPECT)require("node:child_process").execFileSync("python3",[process.env.Q4_INSPECT,code],{input:pdf.bytes});
   bulk.push({name:input.name,code,pages:pdf.pages,missing:pdf.missing,blocked:result.blocked,method:base.method,base:base.value,final:extract(result).value,comparison});

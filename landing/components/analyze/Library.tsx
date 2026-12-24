@@ -7,7 +7,7 @@ import {
 } from "@/lib/analysis-library";
 import { issuers } from "@/lib/company-list";
 import { ENGINE_BASE, fmt } from "@/lib/engine";
-import { productFor } from "@/lib/product-catalog";
+import { exactProduct } from "@/lib/product-catalog";
 import { methodName, type Input, type Output } from "@/lib/report-types";
 import { saveFile } from "@/lib/save-file";
 import { Btn, Note, Title } from "./ui";
@@ -64,7 +64,7 @@ export function CompanyNote({code,name}:{code:string;name:string}) {
 export function SaveAnalysis({input,output,answers,choice}:{
   input:Input; output?:Output; answers:Record<string,number>; choice:string;
 }) {
-  const product = productFor(input.code);
+  const product = exactProduct(input.code,input.inputDigest);
   const analysis = output && product && output.choice===choice ? snapshot(input,product.digest,answers,output) : undefined;
   return <section className="mt-6 max-w-2xl rounded-2xl bg-blue-tint p-4 [overflow-wrap:anywhere] sm:p-5">
     <h2 className="mb-3 text-lg font-bold text-ink">이번 분석 남기기</h2>
@@ -75,13 +75,13 @@ export function SaveAnalysis({input,output,answers,choice}:{
 // 저장 시점의 숫자와 지금 자료로 다시 계산한 결과가 일치할 때만 새 사본을 연다.
 // 분석 중인 화면의 워커를 교체하거나 그 화면의 답을 덮어쓰지 않는다.
 async function reopen(item:Entry, signal:AbortSignal) {
-  const a=item.analysis, product=productFor(item.code);
+  const a=item.analysis, product=a && exactProduct(item.code,a.product);
   const issuer=issuers.find(c=>c.code===item.code);
   if (!a || !issuer || !product || a.product!==product.digest) throw Error();
-  const response=await fetch(ENGINE_BASE+"products/"+item.code+"-"+product.digest+".json",{signal,cache:"no-cache"});
+  const response=await fetch(ENGINE_BASE+product.folder+"/"+item.code+"-"+product.digest+".json",{signal,cache:"no-cache"});
   if (!response.ok) throw Error();
   const input:Input=await response.json();
-  if (!compatible(item,input,product.digest) || signal.aborted) throw Error();
+  if (input.inputDigest!==product.digest || !compatible(item,input,product.digest) || signal.aborted) throw Error();
   const {answers,method,choice,receipt,digest}=a;
   const worker=new Worker(ENGINE_BASE+"company/"+item.code+".js");
   try {
@@ -98,7 +98,7 @@ async function reopen(item:Entry, signal:AbortSignal) {
     if (check.method!==a.method || check.choice!==choice || check.comparison!==a.comparison ||
       check.value!==a.value || check.sales!==a.sales || check.op!==a.op || check.net!==a.net || check.reason!==a.reason) throw Error();
   } finally { worker.terminate(); }
-  const route="saved/"+newId()+"/"+issuer.id;
+  const route="saved/"+newId()+"/"+product.kind+"/"+issuer.id;
   sessionStorage.setItem(draftKey(input,route),JSON.stringify({answers,method,choice,receipt,digest,product:product.digest}));
   location.hash=route+"/"+(Object.keys(answers).length+3);
 }
@@ -123,7 +123,7 @@ function SavedResult({analysis:a,code}:{analysis:Analysis;code:string}) {
 }
 
 function RecordRow({item,refresh}:{item:Entry;refresh:()=>void}) {
-  const legacy=item.analysis && productFor(item.code)?.digest!==item.analysis.product;
+  const legacy=item.analysis && !exactProduct(item.code,item.analysis.product);
   const [mode,setMode]=useState<"edit"|"delete"|"open"|null>(null);
   const [text,setText]=useState(item.note);
   const original=useRef(item);

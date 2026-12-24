@@ -1,11 +1,12 @@
 export type Question = {
   active: boolean; id: string; group: string; base_won: number; product: string; driver: string; question: string;
   source:string; axis:"price"|"quantity"|"balance"|"spend";
-  calibration:{rates:number[];grade:string;why:string;limit:string;method:string;n:number;version:string;
+  calibration:{fallback?:{why:string}|null;status?:string[];rates:number[];grade:string;why:string;limit:string;method:string;n:number;version:string;
     horizon:number;source:string;parts:number;years?:number[];up?:number;down?:number};
   lead: string; scope: string; choices: string[];
 };
 export type Input = {
+  study?: {name:string;note:string;paired?:{group:string;moves:[number,number][]};links?:{label:string;url:string}[]};
   reviewNotice?:string;expenseBasis?:{sales:number;cogs:number;sga:number;end:string;receipts:string};
   inputDigest:string; modelVersion:string; financial_source:string;
   engineScope: string; engineSalesWon: number; engineOpWon: number;

@@ -1,3 +1,4 @@
+import {studies} from './studies.mjs';
 import { applyQ4 } from "./q4.mjs";
 import { createHash } from "node:crypto";
 // 기존 앱(dist/)의 계산 코드를 새 사이트로 그대로 옮긴다. 손으로 고치지 않는다.
@@ -153,6 +154,9 @@ for(let batch=1;batch<=20;batch++) {
     patches[patch.code]=patch;
   }
 }
+const variants = {};
+const studyDir = path.join(out, "studies");
+fs.mkdirSync(studyDir);
 const products = path.join(out, "products");
 fs.mkdirSync(products);
 for (const [code, entry] of Object.entries(catalog)) {
@@ -176,9 +180,14 @@ for (const [code, entry] of Object.entries(catalog)) {
     data.recommendationReason = p.recommendationReason;
   }
   fs.writeFileSync(path.join(products, code + "-" + data.inputDigest + ".json"), JSON.stringify(data));
+  for (const [kind, alt] of Object.entries(studies(data))) {
+    (variants[code]??={})[kind]={digest:alt.inputDigest,questions:alt.questions.length};
+    fs.writeFileSync(path.join(studyDir, code+"-"+alt.inputDigest+".json"),JSON.stringify(alt));
+  }
   writeCompany(code);
 }
 
+fs.writeFileSync(path.resolve(here,"../lib/study-catalog.json"),JSON.stringify(variants,null,2)+"\n");
 fs.writeFileSync(path.resolve(here,"../lib/q4-catalog.json"),JSON.stringify(q4Catalog,null,2)+"\n");
 
 // 첫 화면의 회사 목록. 계산 코드를 받지 않고도 이름과 종목코드로 찾을 수 있게 한다. 순서와 회사 수는 기존 앱의 list()와 같다.

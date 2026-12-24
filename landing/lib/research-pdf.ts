@@ -23,7 +23,8 @@ const tone = (n: number | null): Color => (!n ? MUTED : n > 0 ? UP : BLUE);
 const growth = (from: number, to: number) => {
   if (!(from > 0)) return "비교 안 함";
   const p = (to / from - 1) * 100;
-  return Math.abs(p) < 0.005 ? "0%" : sign(p) + nf(Math.abs(p), Math.abs(p) < 1 ? 2 : 1) + "%";
+  if (p === 0) return "0%";
+  return Math.abs(p) < 0.005 ? sign(p)+"0.005% 미만" : sign(p) + nf(Math.abs(p), Math.abs(p) < 1 ? 2 : 1) + "%";
 };
 /** 공시 단위(백만원, 천원)를 억 원으로 읽기 쉽게 바꾸고, 이 화면에서 할 수 없는 입력 안내는 뺀다. */
 const naru = (s: string) => s.replaceAll("Finote", "나루")
@@ -45,16 +46,17 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   const qs = input.questions.filter((q) => q.active);
   const revenue = input.code === "323410" ? "영업수익" : "매출";
   const value = output.blocked ? null : r.valuation.value;
-  const start = base.valuation.value;
+  const start = output.blocked ? null : base.valuation.value;
   const gap = value == null || start == null ? null : value - start;
   const recommended = input.recommended === r.method;
   const comparison = r.comparison;
   const peer = comparison && peerSummary(input, comparison);
   const multiple = comparison?.value;
   const hidden = (id: string) => output.choice === "default" && input.peerProfile?.methods[id === "peg" ? "per" : id] && !(id === r.method && r.noDifference);
-  const changed = effects.filter((e) => [0, 1, 3, 4].includes(answers[e.id]));
-  const answered = (id: string) => answers[id] !== undefined && answers[id] < 5;
-  const applied = (id: string) => (answered(id) ? rateText(r.answers[id].pct) : answers[id] === 5 ? "모름" : answers[id] === 6 ? "건너뛰기" : "미응답");
+  const indexOf = (id: string) => r.answers[id] ? r.answers[id].index : answers[id];
+  const changed = effects.filter((e) => r.answers[e.id]?.pct);
+  const answered = (id: string) => (indexOf(id) ?? 7) < 5;
+  const applied = (id: string) => (answered(id) ? rateText(r.answers[id].pct) : indexOf(id) === 5 ? "모름" : indexOf(id) === 6 ? "건너뛰기" : "미응답");
   const businessName = (name: string) => (/[가-힣]/.test(name) ? name : qs.find((q) => q.group === name)?.product ?? name);
   const titleOf = (q: (typeof qs)[number]) => `${q.product}, ${q.driver}`;
   let y = 0, tableNo = 0, chartNo = 0;
@@ -128,7 +130,7 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   /** 기준선에서 오른쪽은 늘어남, 왼쪽은 줄어듦 */
   function bars(title: string, rows: { name: string; v: number | null }[], x0: number, total: number) {
     const max = Math.max(...rows.map((d) => Math.abs(d.v ?? 0))) || 1;
-    const nameW = total * 0.42, valueW = 62, chart = total - nameW - valueW, mid = x0 + nameW + chart / 2;
+    const nameW = total * 0.42, valueW = Math.max(62,...rows.map(d=>p.width(gapWon(d.v),8.4)+8)), chart = total - nameW - valueW, mid = x0 + nameW + chart / 2;
     const names = rows.map((d) => p.wrap(d.name, 8.4, nameW - 8));
     need(24 + names.reduce((n, l) => n + Math.max(18, l.length * 11 + 6), 0));
     p.text(x0, y, `그림 ${++chartNo}. ${title}`, 9.4, INK, { bold: true });
@@ -188,6 +190,7 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   for (const s of p.wrap(title, 19, mw)) { p.text(mx, y, s, 19, INK, { bold: true }); y += 26; }
   y += 2;
   const points = [
+    ...(input.study ? [input.study.name] : []),
     story.performance,
     output.blocked || (peer ? `실적 답변만 반영하면 ${won(comparison!.previous)}, 비교기업 선택 후에는 ${won(value)}이에요. 비교 답은 ‘${peer.picked}’예요.`
       : value == null ? `추천한 방법은 ${methodName(input.recommended)}이에요.` : `${methodName(r.method)} 방법으로 계산했어요.`),
@@ -198,10 +201,11 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   p.text(mx, y, "어떤 회사인가요?", 11, BLUE, { bold: true }); y += 17;
   para(input.intro, { x: mx, w: mw, after: 10 });
   p.text(mx, y, "어떻게 이 값이 나왔나요?", 11, BLUE, { bold: true }); y += 17;
-  para(`내 답을 넣으면 ${revenue}은 ${eok(base.salesWon)}에서 ${eok(r.salesWon)}으로, 영업이익은 ${eok(base.opWon)}에서 ${eok(r.opWon)}으로 바뀌어요. 그 결과 한 주당 이익은 ${won(base.eps)}에서 ${won(r.eps)}으로, 한 주당 순자산은 ${won(base.bps)}에서 ${won(r.bps)}으로 달라져요.`, { x: mx, w: mw });
-  const last = r.valuation.steps?.at(-1), prev = r.valuation.steps?.at(-2);
-  if (value != null) para(multiple && prev && typeof prev[1] === "number"
-    ? `${r.method === "pbr" ? "예상 한 주당 순자산" : r.method === "per" ? "예상 한 주당 이익" : "한 주당 기준값"} ${nf(prev[1], 4)}원에 비교 배수 약 ${nf(multiple, 7)}배를 곱하면 ${won(value)}이에요. 계산한 뒤 반올림했어요.`
+  const products=productStory(input,output);
+  para(products.earnings, { x: mx, w: mw });
+  const last = r.valuation.steps?.at(-1);
+  if (value != null) para(multiple && (r.method==="per" || r.method==="pbr")
+    ? products.valuation
     : last?.[0] === "보통주 몫" && typeof last[1] === "number" && r.valuation.inputs?.shares
       ? `여기서 구한 보통주 몫 ${nf(last[1])}억 원을 보통주 ${nf(r.valuation.inputs.shares)}주로 나누면 ${won(value)}이에요. 자세한 순서는 ‘가치 계산’에 있어요.`
       : `이 전망을 ${methodName(r.method)} 방법에 넣으면 ${won(value)}이에요. 대입한 숫자와 순서는 ‘가치 계산’에 있어요.`, { x: mx, w: mw, after: 12 });
@@ -214,22 +218,18 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   // ── 내 답 ──
   page();
   heading("내가 예상한 변화");
-  const decisions = qs.filter(q=>answered(q.id) && answers[q.id]!==2);
-  if(decisions.length) para(decisions.map(q=>q.product+" · "+q.driver+" "+applied(q.id)).join("  /  "),{color:INK});
-  if(comparison?.change) para("아래는 비교기업 비중을 고정한 채 답 하나만 되돌린 차이예요. 첫 장의 실적 단계에서는 비교기업에 같은 비중을 주므로 두 차이는 다를 수 있어요.");
-
+  if (input.study) para(input.study.note);
   if (input.reviewNotice) para("검토 중인 계산 예시예요. "+input.reviewNotice, { color: BLUE });
   para(story.headline, { color: BLUE, size: 10.4 });
   para(story.detail);
   if (story.unresolved) para(story.unresolved);
-  para(story.next);
-  const products=productStory(input,output);
+  para("다음에 볼 것 · "+story.next);
   heading("내 생각이 "+revenue+"로 이어지는 과정");
-  para("아래 변화 폭은 기준 실적부터 "+input.target_period+"까지 한 번 적용해요. ‘조금’과 ‘많이’의 크기는 각 질문의 자료와 가정에 따라 달라요.");
+  para("기준은 "+input.period+", 전망은 "+input.target_period+"이에요. 변화 폭은 한 번만 적용해요. "+products.guide);
   for (const g of products.groups) {
     need(112);
     para(g.title, { color: BLUE, size: 12 });
-    for(const scope of g.scopes) para(scope);
+    para(g.scopes.join(" · "));
     for(const row of g.rows) {
       need(54);
       para(row.driver+" · "+row.answer, { color: INK, bullet: true });
@@ -244,13 +244,15 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   para(products.earnings,{color:BLUE});
   para(products.rule);
   if (input.cost.limit) para(input.cost.limit);
-  para(products.valuation);
   heading("다른 답은 두고 하나만 바꿔 보면");
-  para("표의 차이는 그 답만 기준 수준으로 되돌렸을 때와 비교한 값이에요. 가격과 수량이 함께 바뀌면 겹치는 부분이 양쪽에 잡혀서 각 줄을 더한 값이 전체 차이와 다를 수 있어요.", { after: 12 });
+  para("아래 표는 지금 결과에서 그 답만 유지로 되돌린 결과를 뺀 값이에요. 가격과 수량이 함께 바뀐 부분은 양쪽에 들어가므로 줄별 차이를 더하지 않아요."+(comparison?.change?" 비교기업 비중은 마지막 선택대로 고정해요.":""), { after: 12 });
   table("질문별 답과 영향", "", [{ h: "질문", w: 197, left: true }, { h: "적용한 폭", w: 62 }, { h: revenue, w: 88 }, { h: "영업이익", w: 88 }, { h: "예상 한 주 가치", w: W - 435 }],
-    qs.map((q, i) => [`${i+1}. ${q.question}`, { t: answered(q.id) ? q.choices[answers[q.id]]+" ("+applied(q.id)+")" : applied(q.id), b: true }, { t: gapEok(effects[i].sales), c: tone(effects[i].sales) }, { t: gapEok(effects[i].op), c: tone(effects[i].op) }, { t: gapWon(effects[i].value), c: tone(effects[i].value), b: true }]));
+    qs.map((q, i) => {
+      const e = effects.find(effect=>effect.id===q.id)!;
+      return [`${i+1}. ${q.question}`, { t: answered(q.id) ? q.choices[indexOf(q.id)!]+" ("+applied(q.id)+")" : applied(q.id), b: true }, { t: gapEok(e.sales), c: tone(e.sales) }, { t: gapEok(e.op), c: tone(e.op) }, { t: gapWon(e.value), c: tone(e.value), b: true }];
+    }));
   if (value != null && sensitivity.length) table("답을 바꾸면 예상 한 주 가치는 얼마가 되나요?", "단위: 원", [{ h: "바꿔 볼 질문", w: 188, left: true }, ...["많이 감소","조금 감소","유지","조금 증가","많이 증가"].map((n) => ({ h: n, w: (W - 188) / 5 }))],
-    sensitivity.map((s) => { const q = qs.find((x) => x.id === s.id)!; return [titleOf(q), ...s.values.map((v, i): Cell => ({ t: rateText(percentages(q)[i])+"\n"+(v == null ? "보류" : nf(v)), b: answers[s.id] === i, c: answers[s.id] === i ? BLUE : INK }))]; }),
+    sensitivity.map((s) => { const q = qs.find((x) => x.id === s.id)!; return [titleOf(q), ...s.values.map((v, i): Cell => ({ t: rateText(percentages(q)[i])+"\n"+(v == null ? "보류" : nf(v)), b: indexOf(s.id) === i, c: indexOf(s.id) === i ? BLUE : INK }))]; }),
     { source: "한 줄에서 그 질문의 답만 바꾸고 나머지 답은 그대로 뒀어요. 굵은 파란 숫자가 내가 고른 답이에요." });
 
   // ── 가치 계산 ──
@@ -258,9 +260,9 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   const projected=income(r.salesWon,r.opWon,r.netWon,revenue);
   table(revenue+"을 100%로 본 손익", "단위: %", [{h:"항목",w:140,left:true},{h:input.period,w:190},{h:input.target_period+" 전망",w:W-330}],
     income(base.salesWon,base.opWon,base.netWon,revenue).map(([name,ratio],i)=>[name,ratio,projected[i][1]]),
-    {source:"각 기간의 "+revenue+"으로 나눴어요. 영업비용은 "+revenue+"에서 영업이익을 뺀 금액이에요. 순이익은 이자·세금 등을 반영한 최종 결과예요."});
+    {source:"각 기간의 "+revenue+"을 100%로 뒀어요. 영업비용은 "+revenue+"에서 영업이익을 뺀 금액이에요. 순이익은 이자·세금 등을 반영한 최종 결과예요."});
   heading("가치 계산");
-  if(peer) para("멀티플은 기준 금액에 곱하는 배수예요. 비교기업을 바꾸면 같은 실적을 놓고도 평가가 달라질 수 있어요.");
+  if(peer) para("같은 실적이라도 비교기업을 고르면 한 주당 금액에 곱하는 배수가 달라질 수 있어요.");
 
   const reason = output.blocked || r.valuation.reason;
   para(reason, { after: 8 });
@@ -273,8 +275,8 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   }
   if (comparison && peer) {
     if (story.explanation) para(story.explanation);
-    para(peer.description + " " + peer.explanation);
-    para(peer.impact, { color: BLUE, after: 12 });
+    para(peer.description + (comparison.larger ? "" : " " + peer.explanation));
+    if (!comparison.change) para(peer.impact, { color: BLUE, after: 12 });
     table("공통 월말의 회사별 배수와 비중", "", [
       { h: "회사", w: W * 0.4, left: true }, { h: "배수의 중앙값", w: W * 0.25 },
       { h: "기본 비중", w: W * 0.17 }, { h: "적용 비중", w: W * 0.18 },
@@ -311,12 +313,7 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
     if (rest.length) para(rest.join(" "), { bullet: true });
   };
   const sub = (s: string) => { need(34); p.text(L, y, s, 10.4, BLUE, { bold: true }); y += 16; };
-  sub("비용");
-  fresh(input.cost.why.replace("기준 원가율·판관비율 유지. 사업별 이익률은 전사 평균으로 근사.", "매출에서 원가와 판매·관리비가 차지하는 비율은 기준 실적과 같다고 봤어요. 사업별 이익률을 따로 알 수 없어 회사 전체의 평균 이익률을 썼어요."));
-  if (input.cost.limit) fresh(input.cost.limit);
-  y += 6; sub("질문별 적용 범위");
-  for (const q of qs) para(`${titleOf(q)}: ${q.scope}`, { bullet: true });
-  y += 6; sub("이익, 주식 수, 자본");
+  sub("이익, 주식 수, 자본");
   for (const a of r.assumptions) fresh(a);
   const { r: rate, g } = r.valuation.inputs ?? {};
   if (rate !== undefined) para(`미래 금액을 지금 가치로 바꾸는 할인율은 연 ${nf(rate, 2)}%, 전망 기간 이후 성장률은 연 ${nf(g ?? 0, 2)}%로 뒀어요. 나루가 정한 값이며 회사가 밝힌 값이 아니에요.`, { bullet: true });
@@ -329,7 +326,7 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   const share = base.salesWon>0 ? (r.businesses ?? []).reduce((n,b)=>n+b.amount,0)*100/base.salesWon : null;
   const cautions = [
     spread?.w ? `결과가 가장 민감한 질문은 ‘${titleOf(qs.find((q) => q.id === spread.s.id)!)}’예요. 이 답 하나를 가장 낮은 선택에서 가장 높은 선택까지 바꾸면 한 주의 가치가 ${won(Math.min(spread.s.values[0]!, spread.s.values[4]!))}에서 ${won(Math.max(spread.s.values[0]!, spread.s.values[4]!))} 사이로 움직여요.` : null,
-    `비용 비율은 실제로 해마다 달라져요. 다른 조건이 같을 때 ${revenue}에서 비용이 차지하는 비율이 1%p 오르면 영업이익은 약 ${eok(r.salesWon * 0.01)} 줄어들어요.`,
+    `다른 조건이 같을 때 ${revenue}에서 영업비용이 차지하는 비율이 1%p 오르면 영업이익은 약 ${eok(r.salesWon * 0.01)} 줄어들어요.`,
     values.length > 1 ? `평가법에 따라 결과가 크게 달라요. 같은 답으로 계산해도 ${methodName(values[0].id)} ${won(values[0].value)}부터 ${methodName(values.at(-1)!.id)} ${won(values.at(-1)!.value)}까지 나와요.` : null,
     share != null && share > 100.01 ? "사업별 계산 기준액의 합이 전사 수익보다 커요. 각 사업 금액을 전사 매출 비중으로 단순 합산하지 않아요." : share != null && share > 0 && share < 90 ? `내 답은 전체 ${revenue}의 약 ${nf(share)}%에 해당하는 사업에만 적용했어요. 나머지 사업이 달라지면 결과도 달라져요.` : null,
     r.assumptions.some((a) => a.includes("35%")) ? "배당 자료가 없어 이익의 35%를 배당한다고 가정했어요. 실제 배당이 다르면 예상 순자산과, 순자산을 쓰는 평가법의 결과가 달라져요." : null,
@@ -348,14 +345,31 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   }
 
   // ── 출처와 고지 ──
+  // 한 사업의 자료와 원문 목록만 있는 경우 목록이 쪽 경계에서 갈라지지 않게 한다.
+  if (products.groups.length===1 && input.study?.links?.length) need(460);
   heading("자료와 가정을 확인하려면");
-  para(products.guide);
+  para(`계산 규격 ${input.modelVersion} · 입력 ${input.inputDigest}${input.peerProfile ? " · 비교기업 "+input.peerProfile.digest : ""}`);
   for (const g of products.groups) {
     need(82);
     para(g.title, {color:BLUE,size:11});
     para(g.source.split("https://")[0]);
     if (g.source.includes("https://")) para("기업 발표 자료 열기", {url:g.source.slice(g.source.indexOf("https://"))});
     for(const row of g.rows) para(row.driver+" · "+row.source, {bullet:true});
+  }
+  if (input.study?.links?.length) {
+    sub("눈금에 쓴 원문");
+    let x=L;
+    for (const {label,url} of input.study.links) {
+      for(const line of p.wrap(label,8.6,W)) {
+        const width=p.width(line,8.6);
+        if(x+width>R) { y+=16; x=L; }
+        need(16);
+        p.text(x,y,line,8.6,BLUE);
+        p.link(x,y,x+width,8.6,url);
+        x+=width+15;
+      }
+    }
+    y+=22;
   }
   for (const id of input.engineReceipts) para(`금융감독원 OpenDART ${id === input.receipt ? "사업보고서" : "분기보고서"} (접수번호 ${id})`, { bullet: true, url: "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=" + id });
   if (peer) para(peer.source, { bullet: true });

@@ -1,6 +1,6 @@
 "use client";
 import {useState} from "react";
-import {methodName} from "@/lib/report-types";
+import {methodName, peerSummary, type Input, type Report} from "@/lib/report-types";
 
 const guides:Record<string,[string,string]>={
  per:["한 해에 번 돈으로 보면","보통주 한 주에 돌아오는 이익(EPS)에 몇 배를 인정할지 정해요. 적자거나 이익이 유난히 큰 해라면 한 해만으로 판단하기 어려워요."],
@@ -20,16 +20,29 @@ const guides:Record<string,[string,string]>={
  nav:["가진 자산부터 다시 보기","부동산이나 보유 지분을 다시 평가한 뒤 빚 등을 빼요. 장부상 순자산과 다를 수 있고, 매각 비용도 고려해야 해요."],
  pffo:["임대 사업에서 번 돈","부동산 감가상각과 매각 손익 등을 조정한 한 주당 운영 이익에 배수를 곱해요. 실제로 받을 배당과는 달라요."]
 };
-export function MethodIntro({id,reason,peers}:{id:string;reason?:string;peers:boolean}){
- const guide=guides[id];
+export function MethodIntro({input,report,blocked}:{input:Input;report:Report;blocked?:string|null}){
+ const {method:id,valuation,comparison}=report;
+ const reason=id===input.recommended ? input.recommendationReason : undefined;
  const unit:Record<string,string>={per:"한 주당 이익","per-normal":"평소 한 주당 이익",pbr:"한 주당 순자산",psr:"한 주당 매출",pffo:"한 주당 운영 이익"};
- return <section className="mt-7 rounded-2xl bg-blue-tint p-5 leading-relaxed sm:p-6">
-  <p className="text-sm font-bold text-blue">{reason?"나루의 추천":"내가 고른 방법"} · {methodName(id)}</p>
-  <h2 className="mt-1 text-xl font-bold">한 주의 가치는 어떻게 구할까요?</h2>
-  {unit[id] && <p className="my-3 font-bold text-blue-deep">{unit[id]} × 평가 배수 = 예상 한 주 가치</p>}
-  <p className="mt-2">{id==="pbr"?"회사 자산에서 빚 등을 빼고 보통주 한 주에 돌아가는 장부상 몫이 순자산이에요.":id==="per"?"회사가 한 해에 번 이익 중 보통주 한 주에 돌아가는 몫에서 출발해요.":guide?.[1]}</p>
-  {unit[id] && <p className="mt-2">이 금액의 몇 배로 평가할지를 정하는 숫자가 ‘멀티플’이에요. {peers?"다음 단계에서 비슷한 회사를 고르면 그 회사의 평가 배수에 더 큰 비중을 둬요.":""}</p>}
-  {reason && <p className="mt-4 border-t border-blue/20 pt-3"><b>이 방법을 쓰는 이유</b><br/>{reason}</p>}
+ const amount=valuation.steps.find(([k])=>k==="주당 기준")?.[1];
+ const multiple=comparison?.base ?? valuation.inputs?.multiple;
+ const formula=!blocked && typeof amount==="number" && typeof multiple==="number";
+ return <section className="mt-7 max-w-3xl rounded-2xl bg-blue-tint p-4 leading-relaxed sm:p-6">
+  <h2 className="text-xl font-bold">한 주의 가치는 어떻게 구할까요?</h2>
+  <p className="mt-3 font-bold text-blue-deep">{reason?"나루의 추천":"내가 고른 방법"} · {methodName(id)}</p>
+  <p className="mt-1">{id==="pbr"?"회사가 가진 자산에서 빚 등을 빼고 보통주 한 주에 돌아가는 장부상 몫을 봐요.":id==="per"?"회사가 한 해에 번 이익 중 보통주 한 주에 돌아가는 몫을 봐요.":guides[id]?.[1]}</p>
+  {unit[id] && <>
+    <p className="mt-3 rounded-xl bg-paper p-3 font-bold">
+      {unit[id]}{formula && <> {amount.toLocaleString("ko-KR",{maximumFractionDigits:2})}원</>} × {comparison?"기본 배수":"평가 배수"}
+      {formula && <> {multiple.toLocaleString("ko-KR",{maximumFractionDigits:4})}배</>} = 예상 한 주 가치
+    </p>
+    {comparison && <>
+      <p className="mt-2">배수는 이 금액의 몇 배로 평가할지를 뜻해요. 기본 배수는 비교기업을 같은 비중으로 봤을 때의 값이에요. 다음 단계에서 한 곳을 고르면 배수가 달라질 수 있어요.</p>
+      <p className="mt-1 text-[0.8125rem] text-muted">{peerSummary(input,comparison).source}</p>
+    </>}
+  </>}
+  {reason && <div className="mt-4 border-t border-blue/20 pt-3"><h3 className="font-bold">이 방법을 쓰는 이유</h3><p className="mt-1">{reason}</p></div>}
+  {blocked && <p className="mt-3"><b>계산을 보류했어요.</b> {blocked}</p>}
  </section>;
 }
 export function MethodHint({id}:{id:string}){
