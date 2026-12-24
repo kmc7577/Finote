@@ -1,8 +1,10 @@
+import type { ReactNode } from "react";
 import { reportStory } from "@/lib/report-story";
 import type { Input, Output } from "@/lib/report-types";
 
-export default function ReportStory({ input, output }: { input: Input; output: Output }) {
+export default function ReportStory({ input, output, feedback }: { input: Input; output: Output; feedback?: ReactNode }) {
   const story = reportStory(input, output);
+  const { study } = input;
   return <section className="mt-7 max-w-3xl leading-relaxed [overflow-wrap:anywhere]">
     <div className="rounded-2xl bg-blue-tint p-4 sm:p-5">
       <h2 className="font-bold text-ink">{story.headline}</h2>
@@ -17,8 +19,25 @@ export default function ReportStory({ input, output }: { input: Input; output: O
         답을 바꿔 차이 확인하기 <span aria-hidden="true">↓</span>
       </button>
     </div>
+    {feedback}
     <h2 className="mt-6 text-xl font-bold tracking-[-0.02em] text-ink">내 전망이 계산에 들어간 순서</h2>
+    <p className="mt-2 text-note text-muted">{input.period} 기준 · {input.engineScope==="CFS"?"연결":"별도"}</p>
     <p className="mt-2 text-ink-soft">{story.performance}</p>
+    {study && <div className="mt-3 border-l-2 border-blue pl-3">
+      <h3 className="font-semibold text-blue-deep">{study.name}</h3>
+      <p className="text-ink-soft">{study.note}</p>
+      {!!study.links?.length && <details>
+        <summary className="min-h-11 cursor-pointer py-2 font-medium text-blue">눈금에 쓴 원문 {study.links.length}건</summary>
+        <ul className="grid sm:grid-cols-2">
+          {study.links.map(({ label, url }) => <li key={label}>
+            <a href={url} target="_blank" rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center text-note text-blue underline underline-offset-4">
+              {label}<span className="sr-only"> 새 창에서 열기</span>
+            </a>
+          </li>)}
+        </ul>
+      </details>}
+    </div>}
     {story.steps.length > 0 && <>
       <ol className="mt-4 divide-y divide-line border-y border-line tabular-nums" aria-label="단계별 예상 한 주 가치">
         {story.steps.map(({ label, amount, difference }) => (

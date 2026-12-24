@@ -32,6 +32,15 @@ function Breakdown({parts,title,caption}:{parts:Part[];title:string;caption:stri
   </section>;
 }
 
+// The statement bridge stores sales and operating income to the nearest 10,000 won.
+function expenseSplit(input?:Input) {
+  const x=input?.expenseBasis;
+  if(!input || !x || input.cost.rule!=="margin" || input.cost.groups || input.cost.variableWon!=null ||
+    x.end!==input.engineEnd || x.sales<=0 || Math.abs(x.sales-input.engineSalesWon)>5000 ||
+    Math.abs(x.sales-x.cogs-x.sga-input.engineOpWon)>5000 || ![x.cogs,x.sga,x.sales].every(Number.isFinite)) return;
+  return x;
+}
+
 export function RatioOverview({mix,input,output,sales,op,revenue,period}:{mix?:Mix|null;input?:Input;output?:Output;sales:number;op:number;revenue:string;period:string}){
   const businesses=output?.report.businesses ?? [];
   const sum=businesses.reduce((s,x)=>s+x.amount,0);
@@ -40,6 +49,10 @@ export function RatioOverview({mix,input,output,sales,op,revenue,period}:{mix?:M
   if(sum>0 && sum<sales) parts.push({name:"답을 적용하지 않는 범위",ratio:100*(sales-sum)/sales});
   const valid=sales>0 && Number.isFinite(op);
   const profit=100*op/sales;
+  const split=expenseSplit(input);
+  const costs=split ? [["매출원가",percent(split.cogs,split.sales)],["판매·관리비",percent(split.sga,split.sales)]] :
+    [["영업비용",percent(sales-op,sales)]];
+  const palette=["#2459e7",...(split?["#91acf8"]:[]),"#10988c"];
   return <div className="mt-5 grid items-start gap-4 lg:grid-cols-2">
     {mix ? <Breakdown parts={mix.rows} title={(mix.kind==="reported-geography"?"지역별 ":"공시 항목별 ")+revenue+" 구성"} caption={mix.period+" · "+mix.scope+" · "+(mix.kind.startsWith("reported-")?"OpenDART":"회사 공시")}/>
       : input && parts.length ? <Breakdown parts={parts} title="내 답을 적용하는 범위" caption={period+" · 나루 계산용 가정. "+(excess?"사업 금액 합계가 전사 수익을 넘어, 선택한 사업 합계 안에서만 나눴어요.":"전사 "+revenue+" 기준이에요. 제품별 실제 판매 비중과 다를 수 있어요.")}/>
@@ -48,26 +61,35 @@ export function RatioOverview({mix,input,output,sales,op,revenue,period}:{mix?:M
       <h2 className="font-bold">{revenue}에서 영업이익은 얼마나 남을까요?</h2>
       <p className="mt-1 text-sm text-muted">{period} · OpenDART</p>
       {valid ? <>
-        {profit>=0 && profit<=100 && <div aria-hidden="true" className="mt-5 flex h-4 overflow-hidden rounded-full bg-blue"><span className="ml-auto bg-[#10988c]" style={{width:profit+"%"}}/></div>}
+        {profit>=0 && profit<=100 && <div aria-hidden="true" className="mt-5 flex h-4 overflow-hidden rounded-full bg-blue">{split && <span style={{width:100*split.cogs/split.sales+"%"}}/>}{split && <span className="bg-[#91acf8]" style={{width:100*split.sga/split.sales+"%"}}/>}<span className="ml-auto bg-[#10988c]" style={{width:profit+"%"}}/></div>}
         <dl className="mt-4 flex flex-wrap justify-between gap-3">
-          {[["영업비용",percent(sales-op,sales)],["영업이익",percent(op,sales)]].map(([k,v],i)=>
-            <div key={k}><dt className="text-note text-ink-soft"><i className={`mr-2 inline-block size-2.5 rounded-full ${i?"bg-[#10988c]":"bg-blue"}`}/>{k}</dt><dd className="text-xl font-bold">{v}</dd></div>)}
+          {[...costs,["영업이익",percent(op,sales)]].map(([k,v],i)=>
+            <div key={k}><dt className="text-note text-ink-soft"><i className="mr-2 inline-block size-2.5 rounded-full" style={{backgroundColor:palette[i]}}/>{k}</dt><dd className="text-xl font-bold">{v}</dd></div>)}
         </dl>
-        <p className="mt-3 text-sm text-muted">{profit<0?"비용이 "+revenue+"보다 커서 영업손실이 났어요.":revenue+"에서 영업이익을 뺀 나머지를 영업비용으로 묶었어요."}</p>
+        <p className="mt-3 text-sm text-muted">{profit<0?"비용이 "+revenue+"보다 커서 영업손실이 났어요.":split?"제품을 만드는 데 쓴 돈과 판매·관리에 쓴 돈을 빼면 영업이익이 남아요.":revenue+"에서 영업이익을 뺀 나머지를 영업비용으로 묶었어요."}</p>
       </> : <p>비율을 계산할 수 없어요.</p>}
     </section>
   </div>;
 }
 
-export function CommonSize({base,report,revenue,period,target}:{base:Report;report:Report;revenue:string;period:string;target:string}){
+export function CommonSize({base,report,revenue,period,target,input}:{input:Input;base:Report;report:Report;revenue:string;period:string;target:string}){
   const rows=(r:Report)=>income(r.salesWon,r.opWon,r.netWon,revenue);
   const after=rows(report);
+  const split=expenseSplit(input);
   return <section className="mt-6">
     <h2 className="text-xl font-bold">{revenue}을 100%로 보면</h2>
     <table className="mt-3 w-full table-fixed text-right text-note tabular-nums">
       <thead><tr className="border-b border-line"><th scope="col" className="py-2 text-left">항목</th><th scope="col">{period}</th><th scope="col" className="text-blue">{target} 전망</th></tr></thead>
-      <tbody>{rows(base).map(([k,value],i)=><tr key={k} className="border-b border-line"><th scope="row" className="py-3 text-left font-medium">{k}</th><td>{value}</td><td className="font-bold text-blue">{after[i][1]}</td></tr>)}</tbody>
+      <tbody>{rows(base).flatMap(([k,value],i)=>[<tr key={k} className="border-b border-line"><th scope="row" className="py-3 text-left font-medium">{k}</th><td>{value}</td><td className="font-bold text-blue">{after[i][1]}</td></tr>,
+        ...(i===1 && split ? [["매출원가",split.cogs],["판매·관리비",split.sga]].map(([title,cost])=>
+          <tr key={title} className="border-b border-line text-sm text-ink-soft">
+            <th scope="row" className="py-2 pl-1 text-left font-normal">↳ {title}</th>
+            <td>{percent(Number(cost),split.sales)}</td><td>{report.salesWon>0?percent(Number(cost),split.sales):"산출 불가"}</td>
+          </tr>) : [])
+      ])}</tbody>
     </table>
+    {split && <p className="mt-3 text-note text-ink-soft">↳ 두 항목은 영업비용에 포함돼요. 전망에도 매출에서 차지하는 비율을 그대로 썼어요.</p>}
+    {!(base.salesWon>0 && report.salesWon>0) && <p>기준으로 나눌 {revenue}이 0보다 커야 비율을 구할 수 있어요.</p>}
     {base.salesWon!==report.salesWon && rows(base)[2][1]===after[2][1] && <p className="mt-3 font-semibold">금액이 달라도 {revenue}에서 영업이익이 차지하는 몫은 표시한 자리까지 같아요.</p>}
     <p className="mt-3 text-sm leading-relaxed text-muted">기간마다 그때의 {revenue}을 기준으로 나눴어요. 영업비용은 {revenue}에서 영업이익을 뺀 값이에요. 순이익은 이자와 세금 등까지 반영한 결과라 영업이익과 더하지 않아요.</p>
   </section>;

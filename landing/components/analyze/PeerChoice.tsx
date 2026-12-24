@@ -9,25 +9,28 @@ export function PeerChoice({input,comparison:b,onChange,method,onBack}:Props & {
   const lines=p.why.trim().split(/(?<=[.。!?])\s+/);
   const owners=lines.map(line=>p.names.filter(name=>line.includes(name)));
   const split=owners.every(names=>names.length===1) && p.names.every(name=>owners.some(names=>names[0]===name));
-  return <section className="max-w-3xl pt-4">
+  const selectedShare=120/(p.peers.length+1);
+  return <section className="max-w-3xl pt-6 leading-relaxed [overflow-wrap:anywhere]">
     <p className="mb-2 font-semibold text-blue">기업 비교 · {methodName(method)}</p>
     <Title focusKey="peer">{p.question}</Title>
+    <p className="mt-2 text-ink-soft">가장 닮은 한 곳을 골라 주세요. 실적 전망은 그대로 두고, 한 주의 가치를 구할 때 그 회사의 배수를 더 많이 반영해요.</p>
     {!split && <div className="mt-5 border-l-4 border-blue pl-4">
       <h2 className="font-bold">사업의 공통점과 차이</h2>
       {lines.map((line,i)=><p key={i} className="mt-2 leading-relaxed text-ink-soft">{line}</p>)}
     </div>}
-    <div className="mt-5 rounded-2xl bg-blue-tint p-4 leading-relaxed">
-      <b className="text-blue-deep">계산 기준 · {input.name} 과거 40% + 비교기업 60%</b>
-      <p className="mt-1">고른 회사는 다른 한 곳보다 두 배의 비중으로 반영해요. 실적 전망은 그대로지만 한 주의 가치는 크게 달라질 수 있어요.</p>
-      {b.count<6 && <p className="mt-2 text-sm">같이 비교할 수 있는 월말이 {b.count}개뿐이라 시기에 따라 차이가 클 수 있어요.</p>}
-    </div>
     <div role="group" aria-label="비교기업 선택" className="mt-4 divide-y divide-line border-y border-line">
       {[...p.peers.map((code,i)=>[code,p.names[i]]),["similar","다 비슷해요"],["unknown","잘 모르겠어요"]].map(([code,name])=>
         <button key={code} type="button" aria-pressed={b.choice===code}
-          className="flex min-h-14 w-full items-center justify-between gap-3 py-3 text-left font-semibold hover:text-blue aria-pressed:text-blue"
+          className="flex min-h-14 w-full items-center justify-between gap-3 py-4 text-left font-semibold hover:text-blue aria-pressed:text-blue"
           aria-label={name} aria-describedby={split&&p.peers.includes(code)?"compare-"+code:undefined}
-          onClick={()=>onChange(code)}><span><strong className="text-lg">{name}</strong>
+          onClick={()=>onChange(code)}><span className="min-w-0"><strong className={p.peers.includes(code)?"text-lg":"text-base"}>{name}</strong>
           {split && p.peers.includes(code) && <span id={"compare-"+code} className="mt-1 block font-normal leading-relaxed text-ink-soft">{lines.filter((_,i)=>owners[i][0]===name).join(" ")}</span>}</span><span aria-hidden="true" className="text-blue">{b.choice===code?"✓":"→"}</span></button>)}
+    </div>
+    <div className="mt-5 rounded-2xl bg-blue-tint p-4">
+      <h2 className="font-bold text-blue-deep">나루의 가정 · {input.name} 과거 40% + 비교기업 60%</h2>
+      <p className="mt-1">한 곳을 고르면 그 회사에 {selectedShare}%, 나머지는 한 곳에 {selectedShare/2}%씩 둘게요. 한 곳을 고르지 않으면 비교기업을 모두 같은 비중으로 봐요.</p>
+      {b.count<6 && <p className="mt-2 font-medium">함께 비교할 수 있는 월말이 {b.count}개뿐이라 시기에 따라 차이가 클 수 있어요.</p>}
+      <p className="mt-2 text-[0.8125rem] text-muted">{peerSummary(input,b).source}</p>
     </div>
     <Footer><Btn variant="ghost" onClick={onBack}>이전</Btn>
       <Btn onClick={()=>onChange("skip")}>건너뛰기</Btn></Footer>
@@ -36,14 +39,14 @@ export function PeerChoice({input,comparison:b,onChange,method,onBack}:Props & {
 
 export function PeerResult({input,comparison:b,onChange,edit}:Props & {edit:()=>void}) {
   const s=peerSummary(input,b);
-  return <section className="mt-8 max-w-3xl">
+  return <section className="mt-3 max-w-3xl">
     <h2 className="text-xl font-bold tracking-[-0.02em]">비교기업 선택이 만든 차이</h2>
     <p className="mt-3 font-semibold text-blue">{s.picked}</p>
     <p className="mt-1 leading-relaxed text-ink-soft">{s.description} {s.explanation}</p>
     <p className="mt-3 break-keep rounded-2xl bg-blue-tint p-4 font-semibold leading-relaxed">{s.impact}</p>
     <div className="mt-3 divide-y divide-line">
       {s.rows.map(x=><div key={x.name} className="flex min-h-12 flex-wrap items-center gap-3 py-2">
-        <span className="mr-auto">{x.name}</span><span>{x.multiple}</span><b className="w-12 text-right">{x.share}</b></div>)}
+        <span className="mr-auto">{x.name}</span><span>{x.multiple}</span><b className="min-w-12 text-right">{x.share}</b></div>)}
     </div>
     <p className="mt-2 text-[0.8125rem] text-muted">{s.source}</p>
     {b.warning && <p className="mt-2 text-sm leading-relaxed text-ink-soft">{b.warning}</p>}

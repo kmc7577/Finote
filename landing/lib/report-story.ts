@@ -11,16 +11,29 @@ export function gapWon(n: number | null) {
   return (n > 0 ? "+" : "−") + a.toLocaleString("ko-KR", { maximumFractionDigits: a < 1 ? 5 : 0 }) + "원";
 }
 
-function checkNext(q: Question) {
+function checkNext(input: Input, q: Question) {
   const subject = `‘${q.product} · ${q.driver}’`;
-  const hint = /가격|판매가|이용료|요금/.test(q.driver)
+  const hint = /평균.*가격/.test(q.driver)
+    ? "같은 제품의 가격이 달라졌는지, 비싼 제품이 더 많이 팔렸는지 나눠 보세요."
+    : /가격|판매가|이용료|요금/.test(q.driver)
     ? "비싼 제품을 더 많이 팔아도 평균 가격은 올라가요. 같은 조건끼리 비교해 보세요."
     : /빈도|횟수/.test(q.driver)
       ? "전체 횟수와 한 고객이 이용한 횟수를 구분해 보세요."
       : /구매자|고객 수|사는 사람/.test(q.driver)
         ? "기존 고객이 더 많이 사도 매출은 늘 수 있어요. 고객 수가 따로 나오는지 살펴보세요."
         : "매출만으로는 어느 요인이 달라졌는지 알기 어려워요. 이 항목이 따로 공개됐는지 살펴보세요.";
-  const check = /대출/.test(q.product) ? "대출을 받은 사람 수와 한 사람당 빌린 금액을 나눠 보세요." : hint;
+  let check = /대출/.test(q.product) ? "대출을 받은 사람 수와 한 사람당 빌린 금액을 나눠 보세요." : hint;
+  if (input.study && input.code === "005930") {
+    if (q.group === "스마트폰") check = q.axis === "quantity"
+      ? "출하한 대수와 실제로 팔린 대수는 다를 수 있어요. 발표한 대수가 어느 쪽인지 확인해 보세요."
+      : "달러 기준 평균 가격과 원화 매출은 환율에 따라 다르게 움직일 수 있어요.";
+    if (q.group === "메모리") check = q.axis === "quantity"
+      ? "D램과 낸드가 각각 얼마나 팔렸는지 같은 용량 단위로 비교해 보세요."
+      : "D램과 낸드의 가격이 서로 다른 방향으로 움직였는지 살펴보세요.";
+  }
+  if (input.study && input.code === "271560") check = q.axis === "quantity"
+    ? "가격만 올라도 매출이 늘어요. 팔린 과자의 무게를 따로 공개했는지 살펴보세요."
+    : "같은 무게의 과자를 팔고 할인 후 받은 금액을 비교해 보세요. 국내와 해외의 변화는 다를 수 있어요.";
   return `다음 실적 발표에서 ${subject}부터 확인해 보세요. ${check}`;
 }
 
@@ -42,9 +55,11 @@ export function reportStory(input: Input, output: Output) {
     const first = peer.previous - start;
     const reversed = first * (value - start) < 0;
     const direction = peer.change > 0 ? "높아졌어요" : "낮아졌어요";
-    explanation = reversed
-      ? `실적 전망만 보면 기준보다 ${first > 0 ? "높았지만" : "낮았지만"}, 비교기업 비중을 바꾸자 기준보다 ${direction} 실적은 그대로이고 실적에 적용하는 배수만 바뀌었어요.`
-      : `마지막 단계에서는 실적이 그대로예요. 같은 실적에 적용하는 배수가 ${direction}.`;
+    const change = reversed
+      ? `실적 전망만 보면 기준보다 ${first > 0 ? "높았지만" : "낮았지만"}, 비교기업 비중을 바꾸자 기준보다 ${direction}. `
+      : "";
+    explanation = change+`마지막 단계에서는 실적을 그대로 두고 배수만 ${fmt.nf(peer.base,4)}배에서 ${fmt.nf(peer.value,4)}배로 바꿨어요.`;
+    if (peer.larger) explanation += " 배수가 한 주 전체에 적용돼 실적 답 하나를 한 칸 바꿀 때보다 차이가 컸어요.";
   }
   const questions = input.questions.filter(q => q.active);
   const pending = questions.filter(q => (r.answers[q.id]?.index ?? 5) >= 5);
@@ -88,5 +103,5 @@ export function reportStory(input: Input, output: Output) {
   }
   const performance = `${input.target_period} 전망 · ${revenue} ${eok(r.salesWon)}, 영업이익 ${eok(r.opWon)}`;
   const rounding = "차이는 반올림 전에 계산해서 표시한 금액을 직접 뺀 값과 1원 차이가 날 수 있어요.";
-  return { focusId: focus.id, headline, detail, performance, steps, explanation, unresolved, rounding, next: checkNext(focus) };
+  return { focusId: focus.id, headline, detail, performance, steps, explanation, unresolved, rounding, next: checkNext(input,focus) };
 }

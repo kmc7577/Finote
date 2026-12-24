@@ -46,12 +46,13 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
     return Array.from(distinct.values()).sort((a, b) => a.name.localeCompare(b.name, "ko"));
   }, [all]);
   const index = useMemo(() => [...products, ...all.filter(c => !productFor(c.code))].map(c => ({
+    terms:firsts[c.code]?.products.map(product=>({product,text:normalize(product)}))??[],
     company: c, name: normalize(String(c.name)), code: normalize(String(c.code ?? "")),
-  })), [all, products]);
+  })), [all, products, firsts]);
   const term = normalize(q);
-  const matches = term ? index.filter(({ name, code }) => name.includes(term) || code.includes(term)) : [];
+  const matches = term ? index.filter(({ name, code, terms }) => name.includes(term) || code.includes(term) || terms.some(v=>v.text.includes(term))) : [];
   const rank = ({ name, code }: typeof index[number]) =>
-    name === term || code === term ? 0 : name.startsWith(term) || code.startsWith(term) ? 1 : 2;
+    name === term || code === term ? 0 : name.startsWith(term) || code.startsWith(term) ? 1 : name.includes(term) ? 2 : 3;
   const found = matches.sort((a, b) => rank(a) - rank(b)).slice(0, limit);
   function updateQuery(value: string) {
     setQ(value);
@@ -84,7 +85,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
         어떤 회사의 가치를 계산해 볼까요?
       </h1>
       <label htmlFor="company-search" className="mt-3 block text-lg leading-relaxed text-ink-soft">
-        회사 이름이나 종목코드로 찾아보세요. 그 회사가 무엇을 팔아 돈을 버는지부터 살펴볼게요.
+        써 본 제품이나 좋아하는 브랜드로 찾아보세요. 회사 이름과 종목코드도 돼요.
       </label>
       <div className="mt-6 flex h-16 max-w-2xl items-center gap-2 rounded-2xl border-2 border-blue bg-paper pl-4 pr-1 focus-within:ring-4 focus-within:ring-blue/25">
         <svg viewBox="0 0 24 24" className="size-6 shrink-0 text-blue" aria-hidden="true">
@@ -97,7 +98,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
           id="company-search"
           type="search"
           onChange={(e) => updateQuery(e.target.value)}
-          placeholder="예: 삼성전자, 005930"
+          placeholder="갤럭시, 초코파이, 005930"
           autoComplete="off"
           className="ring-by-parent h-full min-w-0 flex-1 scroll-mt-20 bg-transparent text-lg text-ink outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
         />
@@ -115,7 +116,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
         )}
       </div>
       <p className="mt-3 text-sm text-muted" role="status" aria-atomic="true">
-        {!term ? `상장사 ${index.length.toLocaleString("ko-KR")}곳을 찾을 수 있어요.`
+        {!term ? `상장사 ${index.length.toLocaleString("ko-KR")}곳 중 ${products.length}곳은 제품으로도 찾을 수 있어요.`
           : matches.length ? `${matches.length.toLocaleString("ko-KR")}곳을 찾았어요.${matches.length > found.length ? ` 먼저 ${found.length}곳을 보여 드려요.` : ""}`
           : "일치하는 회사가 없어요. 이름을 줄이거나 종목코드 6자리로 찾아보세요."}
       </p>
@@ -124,7 +125,11 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
         <>
           {found.length > 0 && (
             <ul className={`mt-6 border-t border-line ${list}`} aria-label="검색 결과">
-              {found.map(({ company }) => <Item key={company.id} c={company} first={firsts[company.code]} />)}
+              {found.map(({company,terms}) => {
+                const match=terms.find(v=>v.text.includes(term));
+                const first=firsts[company.code];
+                return <Item key={company.id} c={company} first={match?{...first,product:match.product}:first}/>;
+              })}
             </ul>
           )}
           {matches.length > limit && (
