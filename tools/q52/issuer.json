@@ -1,0 +1,356 @@
+{
+  "005930": {
+    "sources": [
+      {
+        "period": "2022Q1",
+        "label": "판매량",
+        "page": "27",
+        "url": "https://irsvc.teletogether.com/sec/pdf/2022Q1_script_kor.pdf",
+        "pdfSha256": "4517da4aa3dff94d1da6e3730bb3e6cc47e529e6daca857dd713ef50e5633622"
+      },
+      {
+        "period": "2022Q2",
+        "label": "판매량",
+        "page": "23",
+        "url": "https://irsvc.teletogether.com/sec/pdf/2022Q2_script_kor.pdf",
+        "pdfSha256": "43039147171c703aca1e766005ca8deae648e565cb3fa35c08ac350c2304b8fa"
+      },
+      {
+        "period": "2022Q3",
+        "label": "판매량",
+        "page": "32",
+        "url": "https://irsvc.teletogether.com/sec/pdf/2022Q3_script_kor.pdf",
+        "pdfSha256": "a4768075c1205b0f0022672bcb957d93fddfa9b45586ea12c520246556d41a97"
+      },
+      {
+        "period": "2022Q4",
+        "label": "판매량",
+        "page": "29",
+        "url": "https://irsvc.teletogether.com/sec/pdf/2022Q4_script_kor.pdf",
+        "pdfSha256": "6b4c7fe7991367312891d853bf2e0e4bffa2b10d72b9fdd97b23a0aab4c02d82"
+      },
+      {
+        "period": "2023Q1",
+        "label": "판매량",
+        "page": "26-27",
+        "url": "https://irsvc.teletogether.com/sec/pdf/2023Q1_script_kor.pdf",
+        "pdfSha256": "d72f5a2901f8d9881ab098d36a939bb04e32473d8dc6007268883ab7e35cabe8"
+      },
+      {
+        "period": "2023Q2",
+        "label": "판매량",
+        "page": "24",
+        "url": "https://irsvc.teletogether.com/sec/pdf/2023Q2_script_kor.pdf",
+        "pdfSha256": "65da0e2348271aee9fcf6a0864dfb7d4f5040e60bed2f4cda13f102e7368bec6"
+      },
+      {
+        "period": "2023Q3",
+        "label": "판매량",
+        "page": "30",
+        "url": "https://irsvc.teletogether.com/sec/pdf/2023Q3_script_kor.pdf",
+        "pdfSha256": "0501e3ac87122ed38021df3793afcdbf2cbc92da4f09a056359e4502a95bd918"
+      },
+      {
+        "period": "2023Q4",
+        "label": "판매량",
+        "page": "22",
+        "url": "https://irsvc.teletogether.com/sec/pdf/2023Q4_script_kor.pdf",
+        "pdfSha256": "157df9bb52ed110d264520ac91dcec90ba73128e26751241f94b4b9111d499de"
+      },
+      {
+        "period": "2024Q1",
+        "label": "출하량",
+        "page": "16",
+        "url": "https://irsvc.teletogether.com/sec/pdf/2024Q1_script_kor.pdf",
+        "pdfSha256": "f9fa193853522b752776346eac1795769d536d073855d0e17706a2a357f2602c"
+      },
+      {
+        "period": "2024Q2",
+        "label": "출하량",
+        "page": "15",
+        "url": "https://irsvc.teletogether.com/sec/pdf/2024Q2_script_kor.pdf",
+        "pdfSha256": "af8705c86a4c6cf1988143fbd9058c921fd85b729a067d39dd3c3c041a10faa7"
+      },
+      {
+        "period": "2024Q3",
+        "label": "출하량",
+        "page": "20",
+        "url": "https://irsvc.teletogether.com/sec/pdf/2024Q3_script_kor.pdf",
+        "pdfSha256": "68c514711e997f818da7b90e2c8084dd0e050f838bcc0cc857f14f437971ced2"
+      },
+      {
+        "period": "2024Q4",
+        "label": "출하량",
+        "page": "17",
+        "url": "https://irsvc.teletogether.com/sec/pdf/2024Q4_script_kor.pdf",
+        "pdfSha256": "3899262d7ee4cf1e5143aa20e87563a316a6ec2d0d2c53b095652c165083af6f"
+      },
+      {
+        "period": "2025Q1",
+        "label": "출하량",
+        "page": "17",
+        "url": "https://irsvc.teletogether.com/sec/pdf/2025Q1_script_kor.pdf",
+        "pdfSha256": "5d495699ab9a25b9045b2e2672507b41df1fb6e65ba71de2a6fd3282f9600c6a"
+      },
+      {
+        "period": "2025Q2",
+        "label": "출하량",
+        "page": "17",
+        "url": "https://irsvc.teletogether.com/sec/pdf/2025Q2_script_kor.pdf",
+        "pdfSha256": "14a17da66e9e2769f1e7f4c5a7dc02d144334ef4abb7d67da054806e37c142d7"
+      },
+      {
+        "period": "2025Q3",
+        "label": "출하량",
+        "page": "17",
+        "url": "https://irsvc.teletogether.com/sec/pdf/2025Q3_script_kor.pdf",
+        "pdfSha256": "7f73d0fdf89567bea723ba8da86c7e6a24cd394f012cffbb2dec10dd0e6b259b"
+      },
+      {
+        "period": "2025Q4",
+        "label": "출하량",
+        "page": "17",
+        "url": "https://irsvc.teletogether.com/sec/pdf/2025Q4_script_kor.pdf",
+        "pdfSha256": "33237cd2bbb67495bd6a80636b1986b4cf39760283b71379afcf014e275797c6"
+      }
+    ],
+    "annual": [
+      {
+        "year": "2023",
+        "dartPct": 6.0,
+        "computedPct": 6.265229696120755,
+        "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20240312000736"
+      },
+      {
+        "year": "2024",
+        "dartPct": 2.0,
+        "computedPct": 2.026651860077733,
+        "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20250311001085"
+      },
+      {
+        "year": "2025",
+        "dartPct": -3.0,
+        "computedPct": -2.593537414965985,
+        "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820"
+      }
+    ],
+    "moves": [
+      {
+        "end": "2024Q1",
+        "quarter": 8,
+        "quantity": -0.12790697674418605,
+        "price": 0.07346959778165263,
+        "rounding": [
+          [
+            -0.14230769230769236,
+            -0.11328125
+          ],
+          [
+            0.06835742066648987,
+            0.07860846248863451
+          ]
+        ]
+      },
+      {
+        "end": "2024Q2",
+        "quarter": 9,
+        "quantity": -0.07377049180327866,
+        "price": 0.03913382498969109,
+        "rounding": [
+          [
+            -0.08943089430894313,
+            -0.05785123966942152
+          ],
+          [
+            0.03414168235206705,
+            0.04414461661909641
+          ]
+        ]
+      },
+      {
+        "end": "2024Q3",
+        "quarter": 10,
+        "quantity": -0.04255319148936165,
+        "price": 0.048973416170069006,
+        "rounding": [
+          [
+            -0.05907172995780585,
+            -0.025751072961373356
+          ],
+          [
+            0.0437945545159677,
+            0.05417858350430027
+          ]
+        ]
+      },
+      {
+        "end": "2024Q4",
+        "quarter": 11,
+        "quantity": -0.02608695652173909,
+        "price": 0.038996957684152234,
+        "rounding": [
+          [
+            -0.0431034482758621,
+            -0.00877192982456143
+          ],
+          [
+            0.03379591367599488,
+            0.04422532437021398
+          ]
+        ]
+      },
+      {
+        "end": "2025Q1",
+        "quarter": 12,
+        "quantity": 0.0,
+        "price": 0.011505953482632947,
+        "rounding": [
+          [
+            -0.017621145374449365,
+            0.017937219730941756
+          ],
+          [
+            0.006669743826448249,
+            0.01636594152480786
+          ]
+        ]
+      },
+      {
+        "end": "2025Q2",
+        "quarter": 13,
+        "quantity": 0.01777777777777767,
+        "price": -0.007266285937392425,
+        "rounding": [
+          [
+            0.0,
+            0.03587443946188351
+          ],
+          [
+            -0.012147606307142511,
+            -0.00236038394313276
+          ]
+        ]
+      },
+      {
+        "end": "2025Q3",
+        "quarter": 14,
+        "quantity": 0.026548672566371723,
+        "price": -0.0066893067303916975,
+        "rounding": [
+          [
+            0.00877192982456143,
+            0.044642857142857206
+          ],
+          [
+            -0.011513448872494614,
+            -0.0018418260821966292
+          ]
+        ]
+      },
+      {
+        "end": "2025Q4",
+        "quarter": 15,
+        "quantity": 0.06666666666666665,
+        "price": -0.023869489471292304,
+        "rounding": [
+          [
+            0.048458149779735615,
+            0.08520179372197312
+          ],
+          [
+            -0.02874436107269962,
+            -0.0189710024980827
+          ]
+        ]
+      }
+    ],
+    "months": 15
+  },
+  "271560": {
+    "months": 24,
+    "sources": [
+      {
+        "year": 2021,
+        "receipt": "20220323000300",
+        "xmlZipSha256": "50dd7dd5307686f30f889fff2dda09d489d91afb9d32ef4d907c429f146cb782",
+        "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20220323000300"
+      },
+      {
+        "year": 2022,
+        "receipt": "20230315001259",
+        "xmlZipSha256": "fba29a17e9015a88ac53d97eae8de294678cfaa4d26e5c4e1cac076fc7a102a1",
+        "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20230315001259"
+      },
+      {
+        "year": 2023,
+        "receipt": "20240313000527",
+        "xmlZipSha256": "6f090d94cf2eddd2fac9d218dc7582be2f3f6b97646fb23f39d9eebac4a20e30",
+        "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20240313000527"
+      },
+      {
+        "year": 2024,
+        "receipt": "20250808000624",
+        "xmlZipSha256": "ce1cacf98f4803f490ca07e64b4523354f42da15115b00e9fd4b154854698e50",
+        "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20250808000624"
+      },
+      {
+        "year": 2025,
+        "receipt": "20260318001320",
+        "xmlZipSha256": "b49bd56bdbc15148c02f1a6bdf0c0d3ad62aa1981e3a9e5d15afbe4b39a42806",
+        "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260318001320"
+      }
+    ],
+    "moves": [
+      {
+        "end": 2021,
+        "quarter": 8084,
+        "price": 0.014317784904910535,
+        "quantity": 0.09641622133396366,
+        "net": 0.11211447295727806,
+        "equalWeightPrice": 0.012686430981080576,
+        "grossResidual": 0.09693092202410636
+      },
+      {
+        "end": 2022,
+        "quarter": 8088,
+        "price": 0.043340488285142253,
+        "quantity": 0.09017576398975069,
+        "net": 0.1374245139176944,
+        "equalWeightPrice": 0.03516750690547488,
+        "grossResidual": 0.08688059906443746
+      },
+      {
+        "end": 2023,
+        "quarter": 8092,
+        "price": 0.14897774955462983,
+        "quantity": 0.10416250387339399,
+        "net": 0.2686581488430575,
+        "equalWeightPrice": 0.1410554081085218,
+        "grossResidual": 0.10128817795625866
+      },
+      {
+        "end": 2024,
+        "quarter": 8096,
+        "price": 0.08124671551040308,
+        "quantity": 0.09424917847977499,
+        "net": 0.1831533301812136,
+        "equalWeightPrice": 0.07721611242790405,
+        "grossResidual": 0.10503648680484767
+      },
+      {
+        "end": 2025,
+        "quarter": 8100,
+        "price": -0.00923651844515161,
+        "quantity": 0.09241206266194935,
+        "net": 0.08232197849546607,
+        "equalWeightPrice": -0.009356967222689416,
+        "grossResidual": 0.1100633332712091
+      }
+    ],
+    "baseWon": 530712923363,
+    "grossWon": 591666000000,
+    "revised": [
+      2022
+    ]
+  }
+}
