@@ -1,19 +1,17 @@
 import { income, percent } from "@/lib/common-size";
 import type { Input, Output, Report } from "@/lib/report-types";
+import { chartRows, revenueCoverage, type Part } from "@/lib/revenue-coverage";
 
-type Part = { name: string; ratio: number };
 type Mix = {period: string; scope: string; kind: string; rows: Part[]};
 const colors = ["#2459e7","#91acf8","#8271c8","#129e91","#e69a23","#9ca7ba"];
 
-function Breakdown({parts,title,caption}:{parts:Part[];title:string;caption:string}){
-  const sorted=parts.filter(p=>p.ratio>0).sort((a,b)=>b.ratio-a.ratio);
-  const rows=sorted.slice(0,5);
-  const rest=sorted.slice(5);
-  if(rest.length) rows.push({name:"나머지 "+rest.length+"개 항목",ratio:rest.reduce((s,p)=>s+p.ratio,0)});
+function Breakdown({parts,title,caption,remainder,note}:{parts:Part[];title:string;caption:string;remainder?:Part;note?:string}){
+  const {rows,rest}=chartRows(parts,remainder);
+  const color=(i:number)=>rows[i]===remainder ? "#9ca7ba" : colors[i];
   const offset=rows.reduce((sum,p)=>sum+p.ratio,0);
   const stops=rows.map(({ratio},i)=>{
     const start=rows.slice(0,i).reduce((sum,p)=>sum+p.ratio,0);
-    return colors[i]+" "+start+"% "+(start+ratio)+"%";
+    return color(i)+" "+start+"% "+(start+ratio)+"%";
   });
   return <section className="rounded-2xl bg-wash p-4 sm:p-5">
     <h2 className="font-bold">{title}</h2>
@@ -24,10 +22,11 @@ function Breakdown({parts,title,caption}:{parts:Part[];title:string;caption:stri
         <span className="grid size-24 place-items-center rounded-full bg-wash font-bold">100%</span>
       </div>
       <ul className="min-w-[min(100%,10rem)] flex-1 space-y-2 text-note">{rows.map(({name,ratio},i)=>
-        <li key={i} className="flex items-baseline gap-2"><i className="size-2.5 shrink-0 rounded-full" style={{background:colors[i]}}/>
-          <span className="mr-auto">{name}</span><b>{percent(ratio,100)}</b></li>)}</ul>
+        <li key={i} className="flex items-baseline gap-2"><i className="size-2.5 shrink-0 rounded-full" style={{background:color(i)}}/>
+          <span className="mr-auto">{name}</span><b className="shrink-0 tabular-nums">{percent(ratio,100)}</b></li>)}</ul>
     </div> : <p className="mt-4">같은 기준으로 나눌 수 있는 구성 자료가 부족해요.</p>}
-    {!!rest.length && <details><summary className="cursor-pointer py-3 font-semibold text-blue">나머지 항목 보기</summary>
+    {note && <p className="mt-3 text-sm text-ink-soft">{note}</p>}
+    {!!rest.length && <details><summary className="cursor-pointer py-3 font-semibold text-blue">묶은 항목 보기</summary>
       {rest.map((p,i)=><p key={i}>{p.name} · {percent(p.ratio,100)}</p>)}</details>}
   </section>;
 }
@@ -42,11 +41,7 @@ function expenseSplit(input?:Input) {
 }
 
 export function RatioOverview({mix,input,output,sales,op,revenue,period}:{mix?:Mix|null;input?:Input;output?:Output;sales:number;op:number;revenue:string;period:string}){
-  const businesses=output?.report.businesses ?? [];
-  const sum=businesses.reduce((s,x)=>s+x.amount,0);
-  const excess=sum>sales;
-  const parts=businesses.map(b=>({name:input?.questions.find(q=>q.active&&q.group===b.name)?.product??b.name,ratio:100*b.amount/Math.max(sum,sales)}));
-  if(sum>0 && sum<sales) parts.push({name:"답을 적용하지 않는 범위",ratio:100*(sales-sum)/sales});
+  const coverage=!mix && input ? revenueCoverage(input,output?.report.businesses ?? [],sales,revenue) : undefined;
   const valid=sales>0 && Number.isFinite(op);
   const profit=100*op/sales;
   const split=expenseSplit(input);
@@ -55,7 +50,10 @@ export function RatioOverview({mix,input,output,sales,op,revenue,period}:{mix?:M
   const palette=["#2459e7",...(split?["#91acf8"]:[]),"#10988c"];
   return <div className="mt-5 grid items-start gap-4 lg:grid-cols-2">
     {mix ? <Breakdown parts={mix.rows} title={(mix.kind==="reported-geography"?"지역별 ":"공시 항목별 ")+revenue+" 구성"} caption={mix.period+" · "+mix.scope+" · "+(mix.kind.startsWith("reported-")?"OpenDART":"회사 공시")}/>
-      : input && parts.length ? <Breakdown parts={parts} title="내 답을 적용하는 범위" caption={period+" · 나루 계산용 가정. "+(excess?"사업 금액 합계가 전사 수익을 넘어, 선택한 사업 합계 안에서만 나눴어요.":"전사 "+revenue+" 기준이에요. 제품별 실제 판매 비중과 다를 수 있어요.")}/>
+      : coverage?.parts.length ? <Breakdown parts={coverage.parts} remainder={coverage.remainder} note={coverage.note}
+          title="내 답을 적용하는 범위" caption={period+" · "+(coverage.excess
+            ? "사업 금액 합계가 전사 수익을 넘어, 선택한 사업 합계 안에서만 나눴어요."
+            : "전체 "+revenue+" 대비 나루 계산용 비중이에요.")}/>
       : <section className="rounded-2xl bg-wash p-5"><h2 className="font-bold">{revenue} 구성</h2><p className="mt-2 text-ink-soft">사업별 비중은 확인되지 않아 회사 전체의 수익성을 보여 드려요.</p></section>}
     <section className="rounded-2xl bg-wash p-4 sm:p-5">
       <h2 className="font-bold">{revenue}에서 영업이익은 얼마나 남을까요?</h2>
