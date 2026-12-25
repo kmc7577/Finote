@@ -1,4 +1,4 @@
-import {automatic} from './automatic.mjs';
+import {legacy54,automatic} from './automatic.mjs';
 import {studies} from './studies.mjs';
 import { applyQ4 } from "./q4.mjs";
 import { createHash } from "node:crypto";
@@ -183,6 +183,10 @@ for (const [code, entry] of Object.entries(catalog)) {
   fs.writeFileSync(path.join(products, code + "-" + data.inputDigest + ".json"), JSON.stringify(data));
   const options=studies(data);
   const selected=automatic(data,options);
+  const prior=legacy54(data,options);
+  if(prior.inputDigest!==selected.inputDigest) {
+    fs.writeFileSync(path.join(studyDir,code+"-"+prior.inputDigest+".json"),JSON.stringify(prior));
+  }
   if(selected) {
     active[code]={digest:selected.inputDigest,questions:selected.questions.length};
     fs.writeFileSync(path.join(studyDir,code+"-"+selected.inputDigest+".json"),JSON.stringify(selected));
