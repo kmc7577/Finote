@@ -15,7 +15,7 @@ export function basis(q:Question,index?:number|null) {
     return (q.axis==="quantity" ? "국내 파이·스낵은 매출에서 가격 영향을 빼고 팔린 양을 추정했어요."
       : "국내 파이·스낵은 초코파이와 포카칩의 무게당 가격을 참고했어요.")+" 나머지 과자와 감소 폭에는 시장 통계를 썼어요.";
   }
-  if (index!=null && c.version==="Q5.4" && c.fallback && status && status.startsWith("이 방향")) {
+  if (index!=null && (c.version==="Q5.4" || c.version==="Q5.5") && c.fallback && status && status.startsWith("이 방향")) {
     return status+" "+c.fallback.why;
   }
   if (index!=null && c.rates[index]<0 && (c.version==="Q5.2-issuer" || c.version==="Q5.4-split") && c.fallback) {
@@ -102,7 +102,9 @@ export function productStory(input:Input,output:Output) {
     (r.method==="pbr"?"번 돈에서 배당을 뺀 몫을 순자산에 반영했어요. ":"보통주 몫의 이익을 주식 수로 나눴어요. ")+
     `${metric}은 ${perShare(original)} → ${perShare(v)}이에요. 여기에 약 ${fmt.nf(multiple,4)}배를 적용한 예상 한 주 가치는 ${perShare(r.valuation.value)}이에요.`
     : r.valuation.reason;
-  const guide="나루는 과거 변화 폭을 작은 순서로 놓고 25% 지점을 ‘조금’, 75% 지점을 ‘많이’로 삼았어요. "+
+  const guide=input.questions.some(q=>q.calibration.version==="Q5.5")
+    ? "과거에 오른 폭과 내린 폭을 따로 봤어요. 작은 순서로 25% 지점은 ‘조금’, 75% 지점은 ‘많이’로 잡았어요. 사례가 적은 방향은 기존 가정을 유지했어요. 기간이 겹칠 수 있어요."
+    : "나루는 과거 변화 폭을 작은 순서로 놓고 25% 지점을 ‘조금’, 75% 지점을 ‘많이’로 삼았어요. "+
     (input.questions.some(q=>q.calibration.status) ? "기간이 겹치면 같은 실적이 여러 번 포함돼요. 회사 사례가 적은 방향은 시장 자료로 가정했어요."
       : "한 방향의 사례가 3건보다 적으면 두 방향의 변동 크기를 함께 참고해요. "+(input.questions.some(q=>!q.calibration.n && q.calibration.version!=="Q5.4-mix")?"공사 일정은 남은 계약 기간을 써요.":""));
   return {groups,rule,earnings,valuation,guide};

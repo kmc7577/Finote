@@ -97,7 +97,7 @@ function addQuestion(d,ref,rec,n) {
     driver_key:axis==='quantity'?'volume':axis,choices:[...up,'잘 모르겠어요','건너뛰기'],...rest,
     calibration};
 }
-export function automatic(base,opts) {
+export function legacy54(base,opts) {
   const {code}=base;
   const x=structuredClone(code==='005930'?opts.study:opts.focus??base);
   x.automatic='Q5.4';
@@ -136,4 +136,9 @@ export function automatic(base,opts) {
   assert.equal(n,(review?.candidates?.length??0)+(additions[code]?.length??0));
   x.inputDigest=createHash('sha256').update(JSON.stringify([x.automatic,x.inputDigest,x.intro,x.questions,x.study])).digest('hex').slice(0,16);
   return x;
+}
+
+import {applyEvidence} from './evidence.mjs';
+export function automatic(base,opts) {
+  return applyEvidence(legacy54(base,opts));
 }

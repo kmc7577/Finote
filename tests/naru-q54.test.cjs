@@ -38,7 +38,7 @@ test('Q5.4 preserves saved inputs and every historical question mapping',()=>{
             if(c.used.includes(side)) assert(panels[q.id].moves.filter(x=>x.rate*side>0).length>=3);
             else for(const n of [2+side,2+side*2])assert.equal(r[n],old.calibration.rates[n]);
           }
-        } else assert(q.holdReason);
+        } else assert(q.holdReason || (c.version==="Q5.5" && q.priorHold));
       }
     }
   }
