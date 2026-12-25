@@ -36,6 +36,11 @@ self.onmessage = ({data: request}) => {
       if (!legacy && m.state!=="적용 불가" && peerMethods.includes(m.id) && !result.projection.peerSet[m.id])
         return {...m,ready:false,usable:false,value:null,state:"자료 부족",
           reason:profile?.missing[m.id] || "비교기업과 같은 기준으로 확인한 과거 배수가 필요해요."};
+      // PEG can be a valid diagnostic, but the result is a ratio. Never label
+      // it as an available won-denominated valuation in this workflow.
+      if (m.ready && m.id==="peg" && m.unit==="비율")
+        return {...m,usable:false,referenceOnly:true,state:"적용 불가",
+          reason:"PEG는 이익이 늘어나는 속도에 비해 배수가 얼마나 큰지 보는 비율이에요. 한 주의 가치를 원으로 계산할 수 없어요."};
       return {...m,usable:usable(m)};
     });
     const chosen = methods.find(m=>m.id === (method || data.recommended));

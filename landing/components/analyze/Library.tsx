@@ -7,7 +7,7 @@ import {
 } from "@/lib/analysis-library";
 import { issuers } from "@/lib/company-list";
 import { ENGINE_BASE, fmt } from "@/lib/engine";
-import { exactProduct } from "@/lib/product-catalog";
+import { exactProduct, productFor } from "@/lib/product-catalog";
 import { methodName, type Input, type Output } from "@/lib/report-types";
 import { saveFile } from "@/lib/save-file";
 import { Btn, Note, Title } from "./ui";
@@ -124,6 +124,12 @@ function SavedResult({analysis:a,code}:{analysis:Analysis;code:string}) {
 
 function RecordRow({item,refresh}:{item:Entry;refresh:()=>void}) {
   const legacy=item.analysis && !exactProduct(item.code,item.analysis.product);
+  const current=productFor(item.code);
+  const issuer=issuers.find(c=>c.code===item.code);
+  // Unversioned saved URLs point to classic inputs. Start a separate, versioned
+  // draft instead of silently copying the old answers or resetting a live draft.
+  const fresh=current && issuer ? "#saved/"+item.id+"/"+current.kind+"/"+issuer.id : null;
+  const [unavailable,setUnavailable]=useState(false);
   const [mode,setMode]=useState<"edit"|"delete"|"open"|null>(null);
   const [text,setText]=useState(item.note);
   const original=useRef(item);
@@ -133,12 +139,14 @@ function RecordRow({item,refresh}:{item:Entry;refresh:()=>void}) {
   async function open() {
     const controller=new AbortController();
     request.current=controller;
+    setUnavailable(false);
     setMode("open");
     setMessage("저장 당시의 자료와 결과를 확인하고 있어요.");
     try { await reopen(item,controller.signal); }
     catch {
       if (!controller.signal.aborted) {
         setMode(null);
+        setUnavailable(true);
         setMessage("같은 자료와 결과를 확인하지 못했거나 이 탭에 사본을 만들 수 없어요. 저장한 답과 결과는 여기에서 볼 수 있어요.");
       }
     }
@@ -164,9 +172,10 @@ function RecordRow({item,refresh}:{item:Entry;refresh:()=>void}) {
       {!mode ? <>
         {legacy ? <div>
           <p className="text-note text-ink-soft">이전 기준으로 저장한 결과예요. 당시 계산은 위에서 확인할 수 있어요.</p>
-          <a className={link} href={"#saved/"+item.id+"/"+(issuers.find(c=>c.code===item.code)?.id??"")}>새 기준으로 다시 답하기</a>
+          {fresh && <a className={link} href={fresh}>새 기준으로 다시 답하기</a>}
         </div> : item.analysis ? <Btn variant="primary" onClick={open}>분석 다시 열기</Btn> :
           <a className={link} href={"#"+(issuers.find(c=>c.code===item.code)?.id??"")}>회사 보기</a>}
+        {unavailable && !legacy && fresh && <a className={link} href={fresh}>새 기준으로 다시 답하기</a>}
         <button className={action} onClick={()=>{original.current=item;setText(item.note);setMode("edit");setMessage("");}}>{item.note?"메모 수정":"메모 추가"}</button>
         <button className="min-h-11 min-w-11 text-ink-soft" onClick={()=>{original.current=item;setMode("delete");setMessage("");}}>삭제</button>
       </> : <>

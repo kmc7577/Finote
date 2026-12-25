@@ -18,6 +18,12 @@ export function gapWon(n: number | null) {
 }
 
 function checkNext(input: Input, q: Question) {
+  if(q.id==="030200-q513-devices") return "KT가 기기를 판 금액과 사 온 비용이 얼마나 벌어졌는지 확인해 보세요. 통신 요금은 따로 봐요.";
+  if(q.id==="163280-q516-capture") return "수주한 금액 중 올해 설치를 끝내 고객에게 넘긴 설비가 얼마인지 확인해 보세요.";
+  if(q.group==="톡비즈 광고") return "카카오톡에서 광고를 보여 준 횟수와 같은 광고 한 번에 받은 돈을 나눠 보세요.";
+  if(q.group==="톡비즈 커머스") return "선물 주문이 늘었는지, 한 번에 더 비싼 선물을 샀는지 나눠 보세요.";
+  if(q.id==="185750-q513-bone") return "한 약에서 다른 약으로 바꾼 경우를 빼고 두 골다공증 약을 합쳐 얼마나 더 썼는지 보세요.";
+  if(q.id==="002390-q513-sleep") return "한독이 계속 약을 공급하는지, 처방 한 건당 수량이 달라졌는지 확인해 보세요.";
   if (input.study && input.code === "005930") {
     if (q.group === "스마트폰") return q.axis === "quantity"
       ? "출하한 대수와 실제로 팔린 대수는 다를 수 있어요. 발표한 대수가 어느 쪽인지 확인해 보세요."
@@ -72,7 +78,11 @@ function businessChange(r: Report, focus: Question, changed: Question[], revenue
   const combined = rest.length ? rest.map(q => q.driver+" "+rateText(r.answers[q.id].pct)).join(" · ")+
     (offset ? "가 반대 방향으로 작용했어요. " : "도 함께 반영했어요. ") : "";
   const opposite = counter && other ? ` 반대로 ${counter.product} ${revenue}은 ${gapEok(other.delta)}이에요.` : "";
-  return `${combined}${subject} ${revenue}은 기준 ${eok(group.amount)} 대비 ${gapEok(group.delta)}이에요.${opposite}`;
+  const both = rest.length && group.amount>0 ? ` (${rateText(group.delta/group.amount*100)})` : "";
+  const relation = rest.length && !group.segments?.length && group.quantity!==1 && group.unitFactor!==1 &&
+    group.quantity!=null && group.unitFactor!=null && Number.isFinite(group.interaction) && Math.abs(group.interaction)>=1
+    ? ` 수량이 달라진 부분에도 새 ${same.some(q=>q.axis==="price")?"가격":"단위당 금액"}을 적용한 차이 ${gapEok(group.interaction)}도 들어 있어요.` : "";
+  return `${combined}${subject} ${revenue} 변화는 기준 ${eok(group.amount)} 대비 ${gapEok(group.delta)}${both}입니다.${relation}${opposite}`;
 }
 
 // 단계별 변화는 기본 비중에서 시작한다. 답 하나를 되돌리는 비교는 최종 비중을 고정한다.

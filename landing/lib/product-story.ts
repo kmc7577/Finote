@@ -43,6 +43,22 @@ function pairedEvidence(input:Input,group:string,qRate:number,pRate:number) {
 
 // The bridge follows the actual ordered multiplications. The leave-one-out
 // figures in effects have a different counterfactual and must not be summed.
+// Stress the disclosure gap without allocating it to either business or changing the forecast.
+export function eliminationRange(code:string,amount:number,change:number) {
+  const ranges:Record<string,[number,number]>={
+    "001680":[876367e6,5277672e6],
+    "298050":[573497e6,3856542e6],
+  };
+  const values=ranges[code];
+  if(!values || !change || amount<=0) return "";
+  const [removed,gross]=values;
+  // Under the stress assumption all adjustments are internal sales, each at most its segment's revenue.
+  const minimum=Math.max(0,amount-removed);
+  const maximum=Math.min(amount,gross-removed);
+  const ends=[change*minimum/amount,change*maximum/amount].sort((a,b)=>a-b);
+  return "그룹 안에서 판 몫이 얼마인지 따로 공시하지 않았어요. 조정액을 모두 내부 거래로 보고 외부 판매에만 같은 비율을 적용하면 이 사업의 매출 변화는 "+delta(ends[0])+"에서 "+delta(ends[1])+" 사이예요. 이 범위는 계산 결과에 다시 더하지 않아요.";
+}
+
 export function productStory(input:Input,output:Output) {
   const {report:r,base}=output;
   const bank=input.code==="323410";
@@ -77,7 +93,7 @@ export function productStory(input:Input,output:Output) {
     const caution=g.delta>g.amount?"기준 금액의 두 배를 넘었어요. 이만큼 판매할 수 있을지 확인해 보세요.":"";
     const alternative=rule?.segment && g.delta && g.companyMarginDelta!=null
       ? "회사 전체 평균을 대신 쓰면 영업이익 차이는 "+delta(g.companyMarginDelta)+"이에요." : "";
-    const limit=[rule?.why,alternative,caution,pairedEvidence(input,g.name,qRate,pRate)].filter(Boolean).join(" ");
+    const limit=[rule?.why,alternative,caution,input.automatic==="Q5.17" && eliminationRange(input.code,g.amount,g.delta),pairedEvidence(input,g.name,qRate,pRate)].filter(Boolean).join(" ");
     return {title:qs[0].product,group:g.name,bridge,interaction,cost,limit,rows,
       scopes:[...new Set(rows.map(row=>row.scope))],source:qs[0].source};
   });
@@ -102,7 +118,9 @@ export function productStory(input:Input,output:Output) {
     (r.method==="pbr"?"번 돈에서 배당을 뺀 몫을 순자산에 반영했어요. ":"보통주 몫의 이익을 주식 수로 나눴어요. ")+
     `${metric}은 ${perShare(original)} → ${perShare(v)}이에요. 여기에 약 ${fmt.nf(multiple,4)}배를 적용한 예상 한 주 가치는 ${perShare(r.valuation.value)}이에요.`
     : r.valuation.reason;
-  const guide=input.questions.some(q=>q.calibration.version==="Q5.5")
+  const guide=input.questions.some(q=>q.id==="163280-q516-capture")
+    ? "질소 분리 부품에는 과거 변화 폭을, 포집 설비에는 실제 납품 한 건의 크기를 참고했어요. 설비 납품 다섯 건을 금액순으로 놓고 둘째와 넷째 금액을 각각 조금, 많이로 봤어요."
+    : input.questions.some(q=>q.calibration.version==="Q5.5")
     ? "과거에 오른 폭과 내린 폭을 따로 봤어요. 작은 순서로 25% 지점은 ‘조금’, 75% 지점은 ‘많이’로 잡았어요. 사례가 적은 방향은 기존 가정을 유지했어요. 기간이 겹칠 수 있어요."
     : "나루는 과거 변화 폭을 작은 순서로 놓고 25% 지점을 ‘조금’, 75% 지점을 ‘많이’로 삼았어요. "+
     (input.questions.some(q=>q.calibration.status) ? "기간이 겹치면 같은 실적이 여러 번 포함돼요. 회사 사례가 적은 방향은 시장 자료로 가정했어요."

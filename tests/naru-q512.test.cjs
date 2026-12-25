@@ -8,7 +8,7 @@ const {recalibrate} = require('../landing/scripts/recalibrate.mjs');
 const {basis} = require('../landing/lib/product-story.ts');
 const {revenueCoverage,chartRows} = require('../landing/lib/revenue-coverage.ts');
 const prior = require('../landing/lib/q55-catalog.json');
-const current = require('../landing/lib/active-catalog.json');
+const current = require('../landing/lib/q512-catalog.json');
 const mix = require('../landing/lib/reviewed-mix.json');
 const records = require('../tools/q512/series.json');
 

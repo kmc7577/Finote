@@ -53,8 +53,8 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
   const calculator = isReady() && !!g().__naruCalculator;
   // 제품별 분석은 회사 이름표와 그 회사의 자료만으로 연다. 나머지 화면만 전체 계산 자료를 받는다.
   const menu = route === "library" || route === "learn";
-  const saved = route.match(/^saved\/[^/]+\/(?:(?:reviewed|latest|auto|classic|focus|study)\/)?([^/]+)$/);
-  const issuer = resume || menu ? undefined : issuerFor(saved?.[1] ?? route.replace(/^(?:reviewed|latest|auto|classic|focus|study)\//,""));
+  const saved = route.match(/^saved\/[^/]+\/(?:(?:aligned|reviewed|latest|auto|classic|focus|study)\/)?([^/]+)$/);
+  const issuer = resume || menu ? undefined : issuerFor(saved?.[1] ?? route.replace(/^(?:aligned|reviewed|latest|auto|classic|focus|study)\//,""));
   const reviewed = issuer && productFor(issuer.code);
   const old = !!reviewed && step === "old";
   const product = !!reviewed && !old && !calculator;

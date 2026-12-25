@@ -73,7 +73,7 @@ function expenseSplit(input?:Input) {
 }
 
 export function RatioOverview({mix,input,output,sales,op,revenue,period}:{mix?:Mix|null;input?:Input;output?:Output;sales:number;op:number;revenue:string;period:string}){
-  const coverage=!mix && input ? revenueCoverage(input,output?.report.businesses ?? [],sales,revenue) : undefined;
+  const coverage=(!mix || input?.automatic==="Q5.17") && input ? revenueCoverage(input,output?.report.businesses ?? [],sales,revenue) : undefined;
   const valid=sales>0 && Number.isFinite(op);
   const profit=100*op/sales;
   const split=expenseSplit(input);
@@ -81,7 +81,7 @@ export function RatioOverview({mix,input,output,sales,op,revenue,period}:{mix?:M
     [["영업비용",percent(sales-op,sales)]];
   const palette=["#2459e7",...(split?["#91acf8"]:[]),"#10988c"];
   return <div className="mt-5 grid items-start gap-4 lg:grid-cols-2">
-    {mix ? <Breakdown parts={mix.rows} title={(mix.kind==="reported-geography"?"지역별 ":"공시 항목별 ")+revenue+" 구성"} caption={mix.period+" · "+mix.scope+" · "+(mix.kind.startsWith("reported-")?"OpenDART":"회사 공시")}/>
+    {mix && !coverage?.remainder?.breakdown ? <Breakdown parts={mix.rows} title={(mix.kind==="reported-geography"?"지역별 ":"공시 항목별 ")+revenue+" 구성"} caption={mix.period+" · "+mix.scope+" · "+(mix.kind.startsWith("reported-")?"OpenDART":"회사 공시")}/>
       : coverage?.parts.length ? <Breakdown parts={coverage.parts} remainder={coverage.remainder} note={coverage.note}
           title={coverage.remainder?.breakdown ? input?.code==="323410" ? "카카오뱅크는 어디서 돈을 벌까요?" : input?.name+"의 "+revenue+" 구성" : "내 답을 적용하는 범위"}
           caption={input?.code==="323410" && coverage.remainder?.breakdown ? period+" 영업수익에서 차지하는 비중이에요." : period+" · "+(coverage.excess

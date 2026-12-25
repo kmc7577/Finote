@@ -101,19 +101,19 @@ function Delta({value, perShare=false}:{value:number|null; perShare?:boolean}) {
 function AnswerPreview({q,index,output,revenue}:{q:Question;index?:number;output?:Output;revenue:string}) {
   const effect=output?.effects.find(e=>e.id===q.id);
   const answer=output?.report.answers[q.id];
-  return <div className="mt-3 max-w-3xl rounded-2xl bg-wash px-4 py-3 leading-relaxed">
+  return <div className="mt-1 sm:mt-2 max-w-3xl rounded-2xl bg-wash px-4 py-2 sm:py-3 leading-relaxed">
     <div role="status" aria-atomic="true">
       {index===undefined ? <p>답을 고르면 {revenue}과 영업이익이 얼마나 달라지는지 보여 드려요.</p>
         : !effect || !answer ? <p>이 답으로 다시 계산하고 있어요.</p>
         : index>=5 ? <p><b>{index===5?"아직 잘 모르는 항목이에요.":"이 질문은 건너뛰었어요."}</b> 전망을 정하지 않고 계산할 때만 기존 수준을 써요.</p>
         : index===2 ? <p><b>{q.driver} 유지 (0%)</b>를 골랐어요. 이 답으로 인한 실적 변화는 없어요.</p>
         : <>
-          <p className="font-bold text-blue-deep">{q.choices[index]} → {q.driver} {rateText(answer.pct)}</p>
+          <p className="font-bold text-blue-deep">{q.driver} {rateText(answer.pct)}</p>
           <dl className="mt-1 flex flex-wrap gap-x-6 gap-y-1">
             <div className="flex flex-wrap items-baseline gap-x-2"><dt>{revenue}</dt><dd className="text-lg font-bold"><Delta value={effect.sales}/></dd></div>
             <div className="flex flex-wrap items-baseline gap-x-2"><dt>영업이익</dt><dd className="text-lg font-bold"><Delta value={effect.op}/></dd></div>
           </dl>
-          <p className="text-note text-ink-soft">다른 답은 그대로 두고 이 항목만 유지했을 때와 비교했어요.</p>
+          <p className="text-note text-ink-soft">다른 답은 그대로 두고 이 답만 비교했어요.</p>
         </>}
     </div>
   </div>;
@@ -137,6 +137,22 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
   const wanted = Math.min(Number(step)||0, n+3);
   const page = missing<0 ? wanted : wanted>1 && missing===0 ? 0 : Math.min(wanted, missing+1);
   const q = qs[page-1];
+  const advance = useRef<HTMLDivElement>(null);
+  const picked = useRef<{id:string; scroll:number} | null>(null);
+  // Only reveal the existing controls after a deliberate choice. Never steal focus,
+  // hide the chosen answer, or move a page that the reader has already scrolled.
+  useEffect(()=>{
+    if(!output || !picked.current) return;
+    const intent=picked.current;
+    picked.current=null;
+    const bar=advance.current;
+    if(!bar || intent.id!==q?.id || Math.abs(window.scrollY-intent.scroll)>2 ||
+       !window.matchMedia("(max-width: 767px)").matches) return;
+    const active=bar.parentElement?.querySelector('[aria-pressed="true"]');
+    const distance=bar.getBoundingClientRect().bottom+12-window.innerHeight;
+    if(active && distance>0 && active.getBoundingClientRect().top-distance>=76)
+      window.scrollBy({top:distance,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+  },[output,q]);
   const address = (p:number|"old") => "#"+route+(p ? "/"+p : "");
   useEffect(()=>{
     if(page!==wanted) location.replace("#"+route+(page?"/"+page:""));
@@ -210,7 +226,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
   const sources = `금융감독원 OpenDART ${input.engineReceipts.some(id=>id!==input.receipt)?"사업·분기보고서":"사업보고서"}`;
   const asOf = input.engineEnd.replaceAll("-",".")+" 기준";
   const peerLeg=byValue && !!comp;
-  const river = <div className={"mx-[calc(50%-50vw)] "+(q?"mb-4 short:mb-2.5 sm:mb-8":"mb-8 sm:mb-10")}>
+  const river = <div className={"mx-[calc(50%-50vw)] "+(q?"mb-2 short:mb-2 sm:mb-8":"mb-8 sm:mb-10")}>
     <River
       slim={!!q}
       at={at+(peerLeg?1:0)}
@@ -241,7 +257,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     {!input.intro.includes("2027") && <div className="mt-5 flex flex-wrap gap-x-3 gap-y-1 text-note font-semibold text-muted">
       <span>{input.period} 실적</span><span aria-hidden>→</span><span className="text-blue">{input.target_period} 전망</span>
     </div>}
-    {input.reviewNotice && (input.automatic!=="Q5.12" || !hasBreakdown(input.code) || input.code==="051900") &&
+    {input.reviewNotice && (!(input.automatic==="Q5.12" || input.automatic==="Q5.17") || !hasBreakdown(input.code) || input.code==="051900") &&
       <p className="mt-3 rounded-lg bg-wash p-3">{input.reviewNotice}</p>}
     {overview?.samsung && <SamsungOverview {...overview.samsung}/>}
     <CompanyInsights code={input.code} input={input} output={output} samsung={!!overview?.samsung}/>
@@ -253,16 +269,16 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     const group=output?.report.businesses?.find(g=>g.name===q.group);
     return <>
     {river}
-    <p className="mb-2 font-semibold text-blue short:mb-1">질문 {page} / {n} · {q.product}</p>
+    <p className="mb-1 sm:mb-2 font-semibold text-blue">질문 {page} / {n} · {q.product}</p>
     <Title focusKey={q.id} dense>{q.question}</Title>
-    <p className="mb-3 mt-2 max-w-3xl whitespace-pre-line sm:mb-5 sm:mt-3 short:mb-2 short:mt-1 leading-relaxed text-ink-soft short:leading-normal sm:text-lg">{q.lead}</p>
-    <p className="mb-2 font-semibold">{q.driver} <span className="font-normal text-ink-soft">· 한 번만 적용해요</span></p>
+    <p className="mb-2 mt-1 max-w-3xl whitespace-pre-line sm:mb-5 sm:mt-3 short:mb-2 short:mt-1 leading-relaxed text-ink-soft short:leading-normal sm:text-lg">{q.lead}</p>
+    <p className="mb-2 font-semibold">{q.driver} <span className="font-normal text-ink-soft">· 전망 기간 전체 변화</span></p>
     <div className="[&_button]:text-base [&_button_span]:min-w-0 [&_button_span_span]:whitespace-normal">
       <AnswerScale label={q.question} notes={percentages(q).map(rateText)} choices={q.choices} picked={answers[q.id]}
-        onPick={i=>calculate({...answers,[q.id]:i},method)}/>
+        onPick={i=>{picked.current={id:q.id,scroll:window.scrollY};calculate({...answers,[q.id]:i},method);}}/>
     </div>
     <AnswerPreview q={q} index={answers[q.id]} output={output} revenue={revenue}/>
-    <div className="max-sm:[&>div]:mt-4 max-sm:[&>div]:pt-3">
+    <div ref={advance} className="max-sm:[&>div]:mt-2 max-sm:[&>div]:pt-2">
       <Footer>{back}<Btn variant="primary" disabled={!output || answers[q.id]===undefined} onClick={()=>go(page+1)}>{page===n?"내 전망 보기":"다음 질문"}</Btn></Footer>
     </div>
     <div className="mt-5">
@@ -435,7 +451,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     <p className="mt-2 max-w-3xl text-base leading-relaxed text-muted">내 답과 나루의 가정으로 계산했어요. {comp && "뱃길의 마지막 구간은 비교기업 선택의 영향이에요. "}실제 주가를 예측하거나 거래를 권하는 정보가 아니에요.</p>
     {r.noDifference && <p className="mt-3 text-ink-soft">어느 비교기업을 선택해도 결과가 같아 기본 비중을 적용했어요.</p>}
     </>}
-    {input.reviewNotice && <p className="mt-3 rounded-lg bg-wash p-3"><b>{input.automatic==="Q5.12" ? "계산할 때 참고해 주세요" : "검토 중인 계산 예시예요."}</b> {input.reviewNotice}</p>}
+    {input.reviewNotice && <p className="mt-3 rounded-lg bg-wash p-3"><b>{(input.automatic==="Q5.12" || input.automatic==="Q5.17") ? "계산할 때 참고해 주세요" : "검토 중인 계산 예시예요."}</b> {input.reviewNotice}</p>}
     <ReportStory input={input} output={shown} feedback={feedback}/>
     <details id="impact-list" className="mt-6 border-y border-line"><summary className="cursor-pointer py-4 font-semibold text-blue">질문별 영향과 답변 수정</summary>
       {impacts}

@@ -1,3 +1,4 @@
+import {aligned, updatedMix} from "./aligned.mjs";
 import {reviewed} from "./reviewed.mjs";
 import {legacy54,automatic} from './automatic.mjs';
 import {studies} from './studies.mjs';
@@ -156,7 +157,10 @@ for(let batch=1;batch<=20;batch++) {
     patches[patch.code]=patch;
   }
 }
-const variants = {}, active = {};
+const variants = {}, active = {}, mix = {};
+const supplement = process.env.NARU_Q517_PEERS_FILE;
+const peerReview = supplement ? JSON.parse(fs.readFileSync(supplement,"utf8")) : null;
+if (peerReview && !profiles) throw Error("기존 비교기업 입력을 함께 지정하세요.");
 const studyDir = path.join(out, "studies");
 fs.mkdirSync(studyDir);
 const products = path.join(out, "products");
@@ -184,7 +188,13 @@ for (const [code, entry] of Object.entries(catalog)) {
   fs.writeFileSync(path.join(products, code + "-" + data.inputDigest + ".json"), JSON.stringify(data));
   const options=studies(data);
   const previous=automatic(data,options);
-  const selected=reviewed(previous);
+  const baseline=reviewed(previous);
+  const selected=aligned(baseline,peerReview);
+  if (selected!==baseline) {
+    fs.writeFileSync(path.join(studyDir,code+"-"+baseline.inputDigest+".json"),JSON.stringify(baseline));
+    const revisedMix=updatedMix(baseline,selected);
+    if(revisedMix) mix[code]=revisedMix;
+  }
   if(previous.inputDigest!==selected.inputDigest) {
     fs.writeFileSync(path.join(studyDir,code+"-"+previous.inputDigest+".json"),JSON.stringify(previous));
   }
@@ -203,6 +213,7 @@ for (const [code, entry] of Object.entries(catalog)) {
   writeCompany(code);
 }
 
+fs.writeFileSync(path.resolve(here,"../lib/q517-mix.json"),JSON.stringify(mix,null,2)+"\n");
 fs.writeFileSync(path.resolve(here,"../lib/active-catalog.json"),JSON.stringify(active,null,2)+"\n");
 fs.writeFileSync(path.resolve(here,"../lib/study-catalog.json"),JSON.stringify(variants,null,2)+"\n");
 fs.writeFileSync(path.resolve(here,"../lib/q4-catalog.json"),JSON.stringify(q4Catalog,null,2)+"\n");

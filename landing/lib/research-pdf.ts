@@ -215,7 +215,7 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   page();
   heading("내가 예상한 변화");
   if (input.study) para(input.study.note);
-  if (input.reviewNotice) para((input.automatic === "Q5.12" ? "답을 적용하는 범위 · " : "검토 중인 계산 예시예요. ")+input.reviewNotice, { color: BLUE });
+  if (input.reviewNotice) para(((input.automatic === "Q5.12" || input.automatic === "Q5.17") ? "답을 적용하는 범위 · " : "검토 중인 계산 예시예요. ")+input.reviewNotice, { color: BLUE });
   para(story.headline, { color: BLUE, size: 10.4 });
   if (story.answerText) para(story.answerText, { color: INK });
   if (story.impact) para(story.impact, { color: INK });

@@ -83,6 +83,14 @@ for(const code of codes){
   assert.deepEqual(extract(project({answers:same})),base);
   const trial=project({answers:first});
   for(const m of def.methods){
+    for(const row of [m,trial.methods.find(entry=>entry.id===m.id)]){
+      if(row.ready && row.id==='peg' && row.unit==='비율'){
+        assert.equal(row.state,'적용 불가',code);
+        assert.equal(row.usable,false);
+        assert.equal(row.referenceOnly,true);
+      }
+      if(row.usable) assert.equal(row.unit,'원',code);
+    }
     stats.states[m.state]=(stats.states[m.state]||0)+1;stats.methods++;
     const v=project({method:m.id});
     assert.equal(v.report.method,m.id);
