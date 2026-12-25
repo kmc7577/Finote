@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const catalog = require('../landing/lib/q4-catalog.json');
 const variants = require('../landing/lib/study-catalog.json');
 const mode = process.argv[3] ?? 'classic';
-assert.ok(['classic','focus','study'].includes(mode));
+assert.ok(['classic','focus','study','auto'].includes(mode));
 const engine = path.resolve(__dirname, '../landing/public/engine');
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const out = process.argv[2];
@@ -60,7 +60,7 @@ const scenarios=[],joint=[],all=[],bulk=[],ids=new Set();
 const near=(a,b)=>assert.ok(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<Math.max(1,Math.abs(b)*1e-12),a+' ≠ '+b);
 stats.companies=0;
 for(const code of codes){
-  const select=mode==='classic'?catalog[code]:variants[code]?.[mode];
+  const select=mode==='auto'?require('../landing/lib/active-catalog.json')[code]:mode==='classic'?catalog[code]:variants[code]?.[mode];
   if(!select) continue;
   const input=read(path.join(engine,mode==='classic'?'products':'studies',code+'-'+select.digest+'.json'));
   assert.equal(input.questions.length,select.questions);
@@ -126,7 +126,11 @@ for(const code of codes){
     for(const g of r.businesses){
       const factors=qs.filter(q=>q.group===g.name);
       const product=factors.reduce((a,q)=>a*(1+q.calibration.rates[index]),1);
-      near(g.delta,g.amount*(product-1));
+      if(factors[0].segments) {
+        const expected=factors[0].segments.reduce((sum,seg,j)=>sum+seg.base*(
+          factors.reduce((p,q)=>p*(1+q.segments[j].rates[index]),1)-1),0);
+        near(g.delta,expected);
+      } else near(g.delta,g.amount*(product-1));
       near(g.delta,g.quantityDelta+g.unitDelta+g.interaction);
       near(g.opDelta,g.delta-g.costDelta);
       total+=g.delta;op+=g.opDelta;

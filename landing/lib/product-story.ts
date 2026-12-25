@@ -11,8 +11,14 @@ export function basis(q:Question,index?:number|null) {
   const c=q.calibration;
   const each=c.parts>1 ? " 전체 물량의 변화를 "+c.parts+"개 요인에 같은 비율로 나눠 곱해요." : "";
   const status=index!=null && c.rates[index] && c.status?.[index];
-  // 오리온 국내 실험은 감소 사례가 적어 하락 쪽에만 시장 지표를 쓴다.
-  if (index!=null && c.rates[index]<0 && c.version==="Q5.2-issuer" && c.fallback) {
+  if(c.version==="Q5.4-split" && (index==null || c.rates[index]>=0)) {
+    return (q.axis==="quantity" ? "국내 파이·스낵은 매출에서 가격 영향을 빼고 팔린 양을 추정했어요."
+      : "국내 파이·스낵은 초코파이와 포카칩의 무게당 가격을 참고했어요.")+" 나머지 과자와 감소 폭에는 시장 통계를 썼어요.";
+  }
+  if (index!=null && c.version==="Q5.4" && c.fallback && status && status.startsWith("이 방향")) {
+    return status+" "+c.fallback.why;
+  }
+  if (index!=null && c.rates[index]<0 && (c.version==="Q5.2-issuer" || c.version==="Q5.4-split") && c.fallback) {
     return [status,c.fallback.why].filter(Boolean).join(" · ");
   }
   return (status ? status+" · " : "") + c.why.replace(/ 전체 폭을 넘지 않도록 [0-9]+가지에 나눴어요[.]/,"") + each;
@@ -58,7 +64,10 @@ export function productStory(input:Input,output:Output) {
     const equation=[g.quantity,g.unitFactor].filter((v):v is number=>v!=null)
       .map(v=>v.toLocaleString("ko-KR",{maximumFractionDigits:7})+"배").join(" × ");
     const factors=[qty.length?qName+" "+rateText(100*qRate):"",unit?unit.driver+" "+rateText(100*pRate):""].filter(Boolean);
-    const bridge = g.delta===0 && !qs.some(q=>r.answers[q.id].pct)
+    const bridge = g.segments ? g.segments.map(s=>
+      s.title+" "+amount(s.base)+" · 판매량 "+rateText(100*(s.quantity-1))+" · 가격 "+rateText(100*(s.unit-1))+
+      " → "+amount(s.base*s.quantity*s.unit)).join(". ")+". 두 범위를 더한 매출은 "+amount(g.amount+g.delta)+"이에요."
+      : g.delta===0 && !qs.some(q=>r.answers[q.id].pct)
       ? "기준 금액 "+amount(g.amount)+" 그대로 계산했어요."
       : `${factors.join(" · ")}. ${revenue} ${amount(g.amount)} × ${equation} ≈ ${amount(g.amount+g.delta)}`;
     const interaction=qRate && pRate && unit
@@ -94,7 +103,7 @@ export function productStory(input:Input,output:Output) {
     `${metric}은 ${perShare(original)} → ${perShare(v)}이에요. 여기에 약 ${fmt.nf(multiple,4)}배를 적용한 예상 한 주 가치는 ${perShare(r.valuation.value)}이에요.`
     : r.valuation.reason;
   const guide="나루는 과거 변화 폭을 작은 순서로 놓고 25% 지점을 ‘조금’, 75% 지점을 ‘많이’로 삼았어요. "+
-    (input.questions.some(q=>q.calibration.status) ? "기간이 겹치면 같은 실적이 여러 번 포함돼요. 자료가 적은 방향은 비교용 가정이라고 표시했어요."
-      : "한 방향의 사례가 3건보다 적으면 두 방향의 변동 크기를 함께 참고해요. "+(input.questions.some(q=>!q.calibration.n)?"공사 일정은 남은 계약 기간을 써요.":""));
+    (input.questions.some(q=>q.calibration.status) ? "기간이 겹치면 같은 실적이 여러 번 포함돼요. 회사 사례가 적은 방향은 시장 자료로 가정했어요."
+      : "한 방향의 사례가 3건보다 적으면 두 방향의 변동 크기를 함께 참고해요. "+(input.questions.some(q=>!q.calibration.n && q.calibration.version!=="Q5.4-mix")?"공사 일정은 남은 계약 기간을 써요.":""));
   return {groups,rule,earnings,valuation,guide};
 }

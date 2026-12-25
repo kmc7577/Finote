@@ -42,10 +42,30 @@ const NaruQ28 = (() => {
           g.unitFactor=1+pct/100;
         }
       }
+      if (q.segments) {
+        requireThat(q4 && scale===1 && q.segments.length===2,'세부 매출 범위 오류');
+        g.segments ??= q.segments.map(({title,base})=>({title,base,quantity:1,unit:1}));
+        let weighted=0;
+        for (const [n,s] of q.segments.entries()) {
+          const part=g.segments[n];
+          requireThat(part.title===s.title && part.base===s.base && finite(s.base) && s.base>0,'세부 금액 불일치');
+          const factor=i===null ? 1 : 1+s.rates[i];
+          requireThat(finite(factor) && factor>0,'세부 변화 폭 오류');
+          part[q.axis==='quantity'?'quantity':'unit']*=factor;
+          weighted+=s.base*(factor-1);
+        }
+        requireThat(Math.abs(weighted/g.base-pct/100)<1e-10 && g.segments.reduce((t,s)=>t+s.base,0)===g.base,'가중 변화 폭 불일치');
+      }
       g.factor*=1+pct/100;
       groups.set(q.group,g);
     }
     requireThat(Object.keys(answers).every(k=>Object.hasOwn(states,k)),'지원하지 않는 과거 문항');
+    for (const g of groups.values()) if (g.segments) {
+      const inputs=questions.filter(q=>q.group===g.name);
+      requireThat(inputs.length===2 && inputs.every(q=>q.segments) && g.quantity!=null && g.unitFactor!=null,'세부 수량과 가격을 함께 확인해 주세요');
+      // Apply each price to its own quantity, then sum the sales once.
+      g.factor=g.segments.reduce((sum,s)=>sum+s.base*s.quantity*s.unit,0)/g.base;
+    }
     const steps=Array.from(groups.values(), g=>({...g,amount:g.base*scale,delta:g.base*scale*(g.factor-1)}));
     return {states,steps};
   }
@@ -296,7 +316,7 @@ const NaruQ28 = (() => {
           const q=(step.quantity??1)-1, p=(step.unitFactor??1)-1;
           step.quantityDelta=step.amount*q;
           step.unitDelta=step.amount*p;
-          step.interaction=step.amount*q*p;
+          step.interaction=step.segments ? step.segments.reduce((sum,s)=>sum+s.base*(s.quantity-1)*(s.unit-1),0) : step.amount*q*p;
           step.opDelta=step.costDelta=0;
         }
         if (!step.delta) continue;

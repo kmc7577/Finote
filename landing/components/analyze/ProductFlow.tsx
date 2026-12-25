@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { ENGINE_BASE, fmt, nextRequest, projectionWorker } from "@/lib/engine";
-import StudyChoice from "./StudyChoice";
 import { productFor } from "@/lib/product-catalog";
 import { SamsungOverview } from "./SamsungFlow";
 import CompanyInsights from "./CompanyInsights";
@@ -242,10 +241,6 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     {!input.intro.includes("2027") && <div className="mt-5 flex flex-wrap gap-x-3 gap-y-1 text-note font-semibold text-muted">
       <span>{input.period} 실적</span><span aria-hidden>→</span><span className="text-blue">{input.target_period} 전망</span>
     </div>}
-    {n<4 && <p className="mt-3 max-w-3xl leading-relaxed text-ink-soft">
-      <b>짧은 분석이에요.</b> 판매량에 영향을 주는 행동은 한 번만 물어요. 질문에 없는 사업은 그대로 둬요.
-    </p>}
-    <StudyChoice input={input} id={inputRoute!} copy={route.startsWith("saved/")}/>
     {input.reviewNotice && <p className="mt-3 rounded-lg bg-wash p-3"><b>적용 범위를 확인 중이에요.</b> {input.reviewNotice}</p>}
     {overview?.samsung && <SamsungOverview {...overview.samsung}/>}
     <CompanyInsights code={input.code} input={input} output={output} samsung={!!overview?.samsung}/>
@@ -414,7 +409,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
   </details>;
 
   const story=productStory(input,shown);
-  const feedback = <Feedback key={input.inputDigest} code={input.code} name={input.name} studyDigest={input.study ? input.inputDigest : undefined}
+  const feedback = <Feedback key={input.inputDigest} code={input.code} name={input.name} studyDigest={input.study || input.automatic ? input.inputDigest : undefined}
     options={[...qs.map(item=>({id:item.id,text:item.question})),...(choice!=="default"&&input.peerProfile?[{id:"peer",text:input.peerProfile.question}]:[]),{id:"none",text:"어려운 질문은 없었어요"}]}/>;
   const isRecommended = methods.some(m=>m.id===r.method && m.state==="추천");
   const gap=r.valuation.value==null || base.valuation.value==null ? null : r.valuation.value-base.valuation.value;

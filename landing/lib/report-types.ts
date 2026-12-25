@@ -6,6 +6,7 @@ export type Question = {
   lead: string; scope: string; choices: string[];
 };
 export type Input = {
+  automatic?:string;
   study?: {name:string;note:string;paired?:{group:string;moves:[number,number][]};links?:{label:string;url:string}[]};
   reviewNotice?:string;expenseBasis?:{sales:number;cogs:number;sga:number;end:string;receipts:string};
   inputDigest:string; modelVersion:string; financial_source:string;
@@ -20,7 +21,7 @@ export type Method = { id: string; usable: boolean; state: string; reason: strin
 export type Report = {
   comparison?: Comparison; noDifference?: boolean;
   answers: Record<string, { index?: number | null; pct: number; status: string }>;
-  businesses?: { name: string; base: number; amount: number; delta: number; quantity?:number; unitFactor?:number; quantityDelta:number; unitDelta:number; interaction:number; opDelta:number; costDelta:number; companyMarginDelta?:number }[];
+  businesses?: { name: string; base: number; amount: number; delta: number; quantity?:number; unitFactor?:number; quantityDelta:number; unitDelta:number; interaction:number;segments?:{title:string;base:number;quantity:number;unit:number}[]; opDelta:number; costDelta:number; companyMarginDelta?:number }[];
   scope?: string;
   salesWon: number; opWon: number; netWon: number; eps: number; bps: number;
   limitations?: string; method: string; assumptions: string[]; note: string;

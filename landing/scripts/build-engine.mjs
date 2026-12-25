@@ -1,3 +1,4 @@
+import {automatic} from './automatic.mjs';
 import {studies} from './studies.mjs';
 import { applyQ4 } from "./q4.mjs";
 import { createHash } from "node:crypto";
@@ -154,7 +155,7 @@ for(let batch=1;batch<=20;batch++) {
     patches[patch.code]=patch;
   }
 }
-const variants = {};
+const variants = {}, active = {};
 const studyDir = path.join(out, "studies");
 fs.mkdirSync(studyDir);
 const products = path.join(out, "products");
@@ -180,13 +181,20 @@ for (const [code, entry] of Object.entries(catalog)) {
     data.recommendationReason = p.recommendationReason;
   }
   fs.writeFileSync(path.join(products, code + "-" + data.inputDigest + ".json"), JSON.stringify(data));
-  for (const [kind, alt] of Object.entries(studies(data))) {
+  const options=studies(data);
+  const selected=automatic(data,options);
+  if(selected) {
+    active[code]={digest:selected.inputDigest,questions:selected.questions.length};
+    fs.writeFileSync(path.join(studyDir,code+"-"+selected.inputDigest+".json"),JSON.stringify(selected));
+  }
+  for (const [kind, alt] of Object.entries(options)) {
     (variants[code]??={})[kind]={digest:alt.inputDigest,questions:alt.questions.length};
     fs.writeFileSync(path.join(studyDir, code+"-"+alt.inputDigest+".json"),JSON.stringify(alt));
   }
   writeCompany(code);
 }
 
+fs.writeFileSync(path.resolve(here,"../lib/active-catalog.json"),JSON.stringify(active,null,2)+"\n");
 fs.writeFileSync(path.resolve(here,"../lib/study-catalog.json"),JSON.stringify(variants,null,2)+"\n");
 fs.writeFileSync(path.resolve(here,"../lib/q4-catalog.json"),JSON.stringify(q4Catalog,null,2)+"\n");
 
