@@ -1,3 +1,4 @@
+import aligned from "./q517-mix.json" with {type:"json"};
 import updated from "./reviewed-mix.json" with {type:"json"};
 import disclosures from "./disclosure-mix.json" with {type:"json"};
 import type { Input } from "./report-types";
@@ -46,11 +47,13 @@ type Disclosure = {
 };
 const byCode:Record<string,Disclosure>=disclosures;
 const revised:Record<string,Disclosure>=updated;
+const latest:Record<string,Disclosure>=aligned;
 export const hasBreakdown=(code:string)=>Object.hasOwn(revised,code);
 
 // Never carry an old filing across a changed basis, even if the overall total still agrees.
 function matchDisclosure(input:CoverageInput, businesses:Business[], sales:number, sum:number) {
-  const record=input.automatic==="Q5.12"?revised[input.code]:undefined;
+  const record=input.automatic==="Q5.17" ? latest[input.code] ?? revised[input.code] :
+    input.automatic==="Q5.12" ? revised[input.code] : undefined;
   const d=record && businesses.every(b=>record.groups[b.name]===Math.round(b.amount)) && Object.keys(record.groups).length===businesses.length ? record : byCode[input.code];
   if(!d || sales<=0 || d.receipt!==input.receipt || d.scope!==input.engineScope || d.end!==input.engineEnd ||
     d.sales!==Math.round(sales) || businesses.length!==Object.keys(d.groups).length ||

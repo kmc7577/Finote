@@ -8,10 +8,12 @@ base_url=sys.argv[1].rstrip('/')+'/'
 out=Path(sys.argv[2])
 catalog=json.loads(Path('landing/lib/q4-catalog.json').read_text())
 variations=json.loads(Path('landing/lib/active-catalog.json').read_text())
-refs={m:{r['code']:r for r in json.loads((out/m/'bulk.json').read_text())}
+reference=out/'ref' if '--ref' in sys.argv else out
+refs={m:{r['code']:r for r in json.loads((reference/m/'bulk.json').read_text())}
       for m in ['auto']}
 samples='005930 271560 000660 003230 003490 272450 035420 247540 323410 471820 014680 000990 004370 030200 185750 028260 036580 041510 005180 002960 183190 267290'.split()
-prior=json.loads(Path('landing/lib/q55-catalog.json').read_text())
+prior_name='q512' if '--q517' in sys.argv else 'q55'
+prior=json.loads(Path(f'landing/lib/{prior_name}-catalog.json').read_text())
 samples+=[c for c in variations if c not in samples and variations[c]['digest']!=prior[c]['digest']]
 limit=asyncio.Semaphore(3)
 def norm(s):
@@ -52,6 +54,10 @@ async def test(browser,code,width,mode=None,zoom=False,existing=None):
             await start.wait_for()
             await check('intro')
             assert '분석 기준 바꾸기' not in await p.locator('body').inner_text()
+            if '--q517' in sys.argv and code in ('035720','030200','185750','036580'):
+                await p.get_by_text("내 답에 따라 달라져요", exact=True).wait_for()
+                await p.get_by_text("기준 금액을 그대로 둬요", exact=True).wait_for()
+                await check('disclosure')
             await start.click()
             for i,q in enumerate(inp['questions']):
                 group=p.get_by_role('group',name=q['question'],exact=True)
@@ -102,7 +108,7 @@ async def test(browser,code,width,mode=None,zoom=False,existing=None):
                         assert '세제곱미터' in pt, 'PDF 단위'
                     if expected['final'] is not None:assert f"{expected['final']:,.0f}원" in pt
                     item['pages']=len(doc)
-                if code in ['005930','035900']:
+                if code in (['035720','471820','036580','001680','163280','030200'] if '--q517' in sys.argv else ['005930','035900']):
                     await file.save_as(out/'browser'/f'{label}.pdf')
                 await file.delete()
             await button('분석 저장').click()

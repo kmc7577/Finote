@@ -74,7 +74,7 @@ def verify(archive):
     from finance_proof import EVIDENCE, amounts
 
     lib = ROOT / "landing/lib"
-    prior, current = read(lib / "q55-catalog.json"), read(lib / "active-catalog.json")
+    prior, current = read(lib / "q55-catalog.json"), read(lib / "q512-catalog.json")
     changed = read(lib / "reviewed-mix.json")
     for code, expected in amounts().items():
         def inputs(meta):
