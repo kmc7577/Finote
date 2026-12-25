@@ -4,7 +4,7 @@ const {applyQ4} = require('../landing/scripts/q4.mjs');
 const {studies} = require('../landing/scripts/studies.mjs');
 const {automatic,calibrate}=require('../landing/scripts/automatic.mjs');
 const {worker,original}=require('../tools/q51/worker.cjs');
-const active=require('../landing/lib/active-catalog.json');
+const active=require('../landing/lib/q55-catalog.json');
 const proposals=require('../tools/q54/short.json');
 const panels=require('../tools/q54/observed.json');
 

@@ -2,7 +2,7 @@
 // 예상 한 주 가치와 계산 근거는 화면 리포트와 같은 결과 객체에서만 읽는다.
 import { productStory } from "./product-story.ts";
 import { income } from "./common-size.ts";
-import { gapWon, reportStory } from "./report-story.ts";
+import { gapEok, gapWon, reportStory } from "./report-story.ts";
 import { fmt } from "./format.ts";
 import { createPdf, PAGE_H, PAGE_W, rgb, type Color, type Fonts } from "./pdf-writer.ts";
 import { methodName, peerSummary, percentages, rateText, type Input, type Output, type Sensitivity } from "./report-types.ts";
@@ -15,10 +15,6 @@ const nf = (n: number, d = 0) => n.toLocaleString("ko-KR", { maximumFractionDigi
 const won = (n: number | null) => (n == null ? "계산 보류" : nf(n) + "원");
 const eok = (n: number) => fmt.krw(n / 1e8);
 const sign = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "");
-const gapEok = (n: number) => {
-  if (!n) return "변화 없음";
-  return Math.abs(n) < 10000 ? (n > 0 ? "0.0001억 원 미만 증가" : "0.0001억 원 미만 감소") : sign(n) + eok(Math.abs(n));
-};
 const tone = (n: number | null): Color => (!n ? MUTED : n > 0 ? UP : BLUE);
 const growth = (from: number, to: number) => {
   if (!(from > 0)) return "비교 안 함";
@@ -219,11 +215,14 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   page();
   heading("내가 예상한 변화");
   if (input.study) para(input.study.note);
-  if (input.reviewNotice) para("검토 중인 계산 예시예요. "+input.reviewNotice, { color: BLUE });
+  if (input.reviewNotice) para((input.automatic === "Q5.12" ? "답을 적용하는 범위 · " : "검토 중인 계산 예시예요. ")+input.reviewNotice, { color: BLUE });
   para(story.headline, { color: BLUE, size: 10.4 });
+  if (story.answerText) para(story.answerText, { color: INK });
+  if (story.impact) para(story.impact, { color: INK });
   para(story.detail);
+  if (story.combined) para(story.combined);
   if (story.unresolved) para(story.unresolved);
-  para("다음에 볼 것 · "+story.next);
+  para("다음 공시에서 "+story.next, { color: BLUE });
   heading("내 생각이 "+revenue+"로 이어지는 과정");
   para("기준은 "+input.period+", 전망은 "+input.target_period+"이에요. 변화 폭은 한 번만 적용해요. "+products.guide);
   for (const g of products.groups) {

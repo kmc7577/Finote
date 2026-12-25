@@ -1,3 +1,4 @@
+import {reviewed} from "./reviewed.mjs";
 import {legacy54,automatic} from './automatic.mjs';
 import {studies} from './studies.mjs';
 import { applyQ4 } from "./q4.mjs";
@@ -182,7 +183,11 @@ for (const [code, entry] of Object.entries(catalog)) {
   }
   fs.writeFileSync(path.join(products, code + "-" + data.inputDigest + ".json"), JSON.stringify(data));
   const options=studies(data);
-  const selected=automatic(data,options);
+  const previous=automatic(data,options);
+  const selected=reviewed(previous);
+  if(previous.inputDigest!==selected.inputDigest) {
+    fs.writeFileSync(path.join(studyDir,code+"-"+previous.inputDigest+".json"),JSON.stringify(previous));
+  }
   const prior=legacy54(data,options);
   if(prior.inputDigest!==selected.inputDigest) {
     fs.writeFileSync(path.join(studyDir,code+"-"+prior.inputDigest+".json"),JSON.stringify(prior));

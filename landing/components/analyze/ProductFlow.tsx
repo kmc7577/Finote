@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { ENGINE_BASE, fmt, nextRequest, projectionWorker } from "@/lib/engine";
+import { hasBreakdown } from "@/lib/revenue-coverage";
 import { productFor } from "@/lib/product-catalog";
 import { SamsungOverview } from "./SamsungFlow";
 import CompanyInsights from "./CompanyInsights";
@@ -115,7 +116,6 @@ function AnswerPreview({q,index,output,revenue}:{q:Question;index?:number;output
           <p className="text-note text-ink-soft">다른 답은 그대로 두고 이 항목만 유지했을 때와 비교했어요.</p>
         </>}
     </div>
-    <p className="mt-2 text-base text-ink-soft"><b>변화 폭의 근거</b> · {basis(q,index)}</p>
   </div>;
 }
 
@@ -241,7 +241,8 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     {!input.intro.includes("2027") && <div className="mt-5 flex flex-wrap gap-x-3 gap-y-1 text-note font-semibold text-muted">
       <span>{input.period} 실적</span><span aria-hidden>→</span><span className="text-blue">{input.target_period} 전망</span>
     </div>}
-    {input.reviewNotice && <p className="mt-3 rounded-lg bg-wash p-3"><b>적용 범위를 확인 중이에요.</b> {input.reviewNotice}</p>}
+    {input.reviewNotice && (input.automatic!=="Q5.12" || !hasBreakdown(input.code) || input.code==="051900") &&
+      <p className="mt-3 rounded-lg bg-wash p-3">{input.reviewNotice}</p>}
     {overview?.samsung && <SamsungOverview {...overview.samsung}/>}
     <CompanyInsights code={input.code} input={input} output={output} samsung={!!overview?.samsung}/>
     <p className="mt-3 text-note text-ink-soft">실적 질문 {n}개 · 모르는 질문은 건너뛰어도 돼요.</p>
@@ -252,10 +253,10 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     const group=output?.report.businesses?.find(g=>g.name===q.group);
     return <>
     {river}
-    <p className="mb-2 font-semibold text-blue short:mb-1">질문 {n}개 중 {page}번째 · {q.product}</p>
+    <p className="mb-2 font-semibold text-blue short:mb-1">질문 {page} / {n} · {q.product}</p>
     <Title focusKey={q.id} dense>{q.question}</Title>
     <p className="mb-3 mt-2 max-w-3xl whitespace-pre-line sm:mb-5 sm:mt-3 short:mb-2 short:mt-1 leading-relaxed text-ink-soft short:leading-normal sm:text-lg">{q.lead}</p>
-    <p className="mb-2 font-semibold">{q.driver} <span className="font-normal text-ink-soft">· 나루가 적용하는 변화 폭</span></p>
+    <p className="mb-2 font-semibold">{q.driver} <span className="font-normal text-ink-soft">· 한 번만 적용해요</span></p>
     <div className="[&_button]:text-base [&_button_span]:min-w-0 [&_button_span_span]:whitespace-normal">
       <AnswerScale label={q.question} notes={percentages(q).map(rateText)} choices={q.choices} picked={answers[q.id]}
         onPick={i=>calculate({...answers,[q.id]:i},method)}/>
@@ -270,7 +271,8 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
       <p>이 범위에만 변화 폭을 한 번 적용해요. {q.scope}</p>
       <p className="text-[0.8125rem] text-muted">{input.period} · {q.source}</p>
       <p><b>이익을 계산할 때</b> · {plainCost(input.cost.groups?.[q.group]?.why || input.cost.why)}</p>
-      <p><b>변화 폭의 근거와 한계</b> · {evidence(q)}</p>
+      <p><b>변화 폭의 근거</b> · {basis(q,answers[q.id])}</p>
+      <p>{evidence(q)}</p>
     </Details>
     <CompanyInsights key={"insights-"+q.id} code={input.code} compact/>
     </div>
@@ -433,7 +435,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     <p className="mt-2 max-w-3xl text-base leading-relaxed text-muted">내 답과 나루의 가정으로 계산했어요. {comp && "뱃길의 마지막 구간은 비교기업 선택의 영향이에요. "}실제 주가를 예측하거나 거래를 권하는 정보가 아니에요.</p>
     {r.noDifference && <p className="mt-3 text-ink-soft">어느 비교기업을 선택해도 결과가 같아 기본 비중을 적용했어요.</p>}
     </>}
-    {input.reviewNotice && <p className="mt-3 rounded-lg bg-wash p-3"><b>검토 중인 계산 예시예요.</b> {input.reviewNotice}</p>}
+    {input.reviewNotice && <p className="mt-3 rounded-lg bg-wash p-3"><b>{input.automatic==="Q5.12" ? "계산할 때 참고해 주세요" : "검토 중인 계산 예시예요."}</b> {input.reviewNotice}</p>}
     <ReportStory input={input} output={shown} feedback={feedback}/>
     <details id="impact-list" className="mt-6 border-y border-line"><summary className="cursor-pointer py-4 font-semibold text-blue">질문별 영향과 답변 수정</summary>
       {impacts}
