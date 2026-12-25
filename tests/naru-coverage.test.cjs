@@ -16,14 +16,21 @@ test('카카오뱅크 2025 별도 영업수익에서 질문 밖 금액은 8,440�
   assert.equal(total,residual+businesses.reduce((s,b)=>s+b.amount,0));
   const x=revenueCoverage(bank,businesses,total,'영업수익');
   assert.equal(x.remainder.ratio,100*residual/total);
-  assert.match(x.note,/채권 이자/);
+  assert.equal(x.note,undefined);
+  const fixed=x.remainder.breakdown;
+  assert.equal(fixed.length,5);
+  assert.ok(Math.abs(fixed.reduce((s,p)=>s+p.ratio,0)-x.remainder.ratio)<1e-12);
   const {rows}=chartRows(x.parts,x.remainder);
   assert.deepEqual(rows.map(r=>[r.name,percent(r.ratio,100)]),[
-    ['대출 이자','65.6%'],['카드 수수료','5.6%'],['대출 중개 수수료','1.4%'],['나머지 영업수익','27.3%']]);
+    ['대출 이자','65.6%'],['카드 수수료','5.6%'],['대출 중개 수수료','1.4%'],
+    ['채권·예치금 등에서 받은 이자','14.0%'],['금융상품 거래·평가 이익 등','8.6%'],
+    ['전자금융·광고·송금 수수료 등','3.0%'],['대출금을 받을 권리를 팔아 얻은 이익','1.3%'],
+    ['외화 거래 이익 등','0.5%']]);
+  assert.ok(Math.abs(rows.reduce((s,r)=>s+r.ratio,0)-100)<1e-12);
   for(const data of [{engineEnd:'2026-12-31'},{engineScope:'CFS'},{receipt:'amended'}]){
-    assert.doesNotMatch(revenueCoverage({...bank,...data},businesses,total,'영업수익').note,/채권/);
+    assert.equal(revenueCoverage({...bank,...data},businesses,total,'영업수익').remainder.breakdown,undefined);
   }
-  assert.doesNotMatch(revenueCoverage(bank,businesses.slice(1),total,'영업수익').note,/채권/);
+  assert.equal(revenueCoverage(bank,businesses.slice(1),total,'영업수익').remainder.breakdown,undefined);
 });
 test('나머지는 비중이 가장 높아도 마지막에 단독 표시하며 질문 사업과 함께 묶지 않는다',()=>{
   const parts=[1,4,2,5,3,6].map(n=>({name:String(n),ratio:n}));

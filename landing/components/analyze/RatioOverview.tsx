@@ -1,13 +1,20 @@
 import { income, percent } from "@/lib/common-size";
 import type { Input, Output, Report } from "@/lib/report-types";
-import { chartRows, revenueCoverage, type Part } from "@/lib/revenue-coverage";
+import { chartRows, revenueCoverage, type Part, type Remainder } from "@/lib/revenue-coverage";
 
 type Mix = {period: string; scope: string; kind: string; rows: Part[]};
 const colors = ["#2459e7","#91acf8","#8271c8","#129e91","#e69a23","#9ca7ba"];
 
-function Breakdown({parts,title,caption,remainder,note}:{parts:Part[];title:string;caption:string;remainder?:Part;note?:string}){
+function Breakdown({parts,title,caption,remainder,note}:{parts:Part[];title:string;caption:string;remainder?:Remainder;note?:string}){
   const {rows,rest}=chartRows(parts,remainder);
-  const color=(i:number)=>rows[i]===remainder ? "#9ca7ba" : colors[i];
+  const splitAt=rows.length-(remainder?.breakdown?.length ?? 0);
+  const fixedColors=["#506788","#8195ad","#a2b5c9","#becbd9","#d1dae5"];
+  const color=(i:number)=>i>=splitAt ? fixedColors[i-splitAt] : rows[i]===remainder ? "#9ca7ba" : colors[i];
+  const legend=(start:number,end:number)=><ul className="space-y-2 text-note">
+    {rows.slice(start,end).map(({name,ratio},i)=>
+      <li key={i} className="flex items-baseline gap-2"><i className="size-2.5 shrink-0 rounded-full" style={{background:color(start+i)}}/>
+        <span className="mr-auto break-keep">{name}</span><b className="shrink-0 tabular-nums">{percent(ratio,100)}</b></li>)}
+  </ul>;
   const offset=rows.reduce((sum,p)=>sum+p.ratio,0);
   const stops=rows.map(({ratio},i)=>{
     const start=rows.slice(0,i).reduce((sum,p)=>sum+p.ratio,0);
@@ -21,9 +28,14 @@ function Breakdown({parts,title,caption,remainder,note}:{parts:Part[];title:stri
       <div aria-hidden="true" style={{background:"conic-gradient("+stops.join(",")+")"}} className="mx-auto grid size-32 place-items-center rounded-full">
         <span className="grid size-24 place-items-center rounded-full bg-wash font-bold">100%</span>
       </div>
-      <ul className="min-w-[min(100%,10rem)] flex-1 space-y-2 text-note">{rows.map(({name,ratio},i)=>
-        <li key={i} className="flex items-baseline gap-2"><i className="size-2.5 shrink-0 rounded-full" style={{background:color(i)}}/>
-          <span className="mr-auto">{name}</span><b className="shrink-0 tabular-nums">{percent(ratio,100)}</b></li>)}</ul>
+      <div className={remainder?.breakdown ? "min-w-[min(100%,17rem)] flex-1" : "min-w-[min(100%,10rem)] flex-1"}>
+        {remainder?.breakdown && <h3 className="mb-2 text-sm font-bold text-blue">내 답에 따라 달라져요</h3>}
+        {legend(0,splitAt)}
+        {remainder?.breakdown && <>
+          <h3 className="mt-4 mb-2 border-t border-line pt-3 text-sm font-bold text-ink-soft">2025년 금액을 그대로 둬요</h3>
+          {legend(splitAt,rows.length)}
+        </>}
+      </div>
     </div> : <p className="mt-4">같은 기준으로 나눌 수 있는 구성 자료가 부족해요.</p>}
     {note && <p className="mt-3 text-sm text-ink-soft">{note}</p>}
     {!!rest.length && <details><summary className="cursor-pointer py-3 font-semibold text-blue">묶은 항목 보기</summary>
@@ -51,7 +63,8 @@ export function RatioOverview({mix,input,output,sales,op,revenue,period}:{mix?:M
   return <div className="mt-5 grid items-start gap-4 lg:grid-cols-2">
     {mix ? <Breakdown parts={mix.rows} title={(mix.kind==="reported-geography"?"지역별 ":"공시 항목별 ")+revenue+" 구성"} caption={mix.period+" · "+mix.scope+" · "+(mix.kind.startsWith("reported-")?"OpenDART":"회사 공시")}/>
       : coverage?.parts.length ? <Breakdown parts={coverage.parts} remainder={coverage.remainder} note={coverage.note}
-          title="내 답을 적용하는 범위" caption={period+" · "+(coverage.excess
+          title={coverage.remainder?.breakdown ? "카카오뱅크는 어디서 돈을 벌까요?" : "내 답을 적용하는 범위"}
+          caption={coverage.remainder?.breakdown ? period+" 영업수익에서 차지하는 비중이에요." : period+" · "+(coverage.excess
             ? "사업 금액 합계가 전사 수익을 넘어, 선택한 사업 합계 안에서만 나눴어요."
             : "전체 "+revenue+" 대비 나루 계산용 비중이에요.")}/>
       : <section className="rounded-2xl bg-wash p-5"><h2 className="font-bold">{revenue} 구성</h2><p className="mt-2 text-ink-soft">사업별 비중은 확인되지 않아 회사 전체의 수익성을 보여 드려요.</p></section>}
