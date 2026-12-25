@@ -8,32 +8,52 @@ const colors = ["#2459e7","#91acf8","#8271c8","#129e91","#e69a23","#9ca7ba"];
 function Breakdown({parts,title,caption,remainder,note}:{parts:Part[];title:string;caption:string;remainder?:Remainder;note?:string}){
   const {rows,rest}=chartRows(parts,remainder);
   const splitAt=rows.length-(remainder?.breakdown?.length ?? 0);
-  const fixedColors=["#506788","#8195ad","#a2b5c9","#becbd9","#d1dae5"];
-  const color=(i:number)=>i>=splitAt ? fixedColors[i-splitAt] : rows[i]===remainder ? "#9ca7ba" : colors[i];
+  const deduction=rows.findIndex(p=>p.ratio<0);
+  const signed=deduction>=0;
+  const fixedCount=(signed ? deduction : rows.length)-splitAt;
+  const color=(i:number)=>i>=splitAt
+    ? `hsl(214 25% ${37+45*(i-splitAt)/Math.max(1,fixedCount-1)}%)`
+    : rows[i]===remainder ? "#9ca7ba" : colors[i] ?? "#47769b";
   const legend=(start:number,end:number)=><ul className="space-y-2 text-note">
-    {rows.slice(start,end).map(({name,ratio},i)=>
-      <li key={i} className="flex items-baseline gap-2"><i className="size-2.5 shrink-0 rounded-full" style={{background:color(start+i)}}/>
-        <span className="mr-auto break-keep">{name}</span><b className="shrink-0 tabular-nums">{percent(ratio,100)}</b></li>)}
+    {rows.slice(start,end).map(({name,ratio,contents},i)=>
+      <li key={i}>
+        <div className="flex items-baseline gap-2">
+          {!signed && <i className="size-2.5 shrink-0 rounded-full" style={{background:color(start+i)}}/>}
+          <span className="mr-auto min-w-0 break-keep [overflow-wrap:anywhere]">{name}</span>
+          <b className="shrink-0 tabular-nums">{percent(ratio,100)}</b>
+        </div>
+        {signed && <div aria-hidden="true" className="my-1 h-1 rounded-full bg-line">
+          <div className="h-full rounded-full" style={{background:ratio<0?"#bc603b":start+i<splitAt?colors[0]:"#8195ad",width:Math.abs(ratio)*100/scale+"%"}}/>
+        </div>}
+        {contents && <p className="mt-1 text-sm text-muted">{contents.join(", ")}</p>}
+      </li>)}
   </ul>;
+  const scale=Math.max(100,...rows.map(p=>Math.abs(p.ratio)));
   const offset=rows.reduce((sum,p)=>sum+p.ratio,0);
-  const stops=rows.map(({ratio},i)=>{
-    const start=rows.slice(0,i).reduce((sum,p)=>sum+p.ratio,0);
-    return color(i)+" "+start+"% "+(start+ratio)+"%";
+  let cursor=0;
+  const stops=signed ? [] : rows.map(({ratio},i)=>{
+    const start=cursor;
+    cursor+=ratio*100/offset;
+    return color(i)+" "+start+"% "+cursor+"%";
   });
   return <section className="rounded-2xl bg-wash p-4 sm:p-5">
     <h2 className="font-bold">{title}</h2>
     <p className="mt-1 text-sm text-muted">{caption}</p>
-    {Math.abs(offset-100)<0.01 && parts.every(p=>Number.isFinite(p.ratio)&&p.ratio>=0) ?
+    {Math.abs(offset-100)<0.01 && rows.every(p=>Number.isFinite(p.ratio)) && (!signed || !!remainder?.breakdown) ?
     <div className="mt-5 flex flex-wrap items-center gap-5">
-      <div aria-hidden="true" style={{background:"conic-gradient("+stops.join(",")+")"}} className="mx-auto grid size-32 place-items-center rounded-full">
+      {!signed && <div aria-hidden="true" style={{background:"conic-gradient("+stops.join(",")+")"}} className="mx-auto grid size-32 place-items-center rounded-full">
         <span className="grid size-24 place-items-center rounded-full bg-wash font-bold">100%</span>
-      </div>
+      </div>}
       <div className={remainder?.breakdown ? "min-w-[min(100%,17rem)] flex-1" : "min-w-[min(100%,10rem)] flex-1"}>
         {remainder?.breakdown && <h3 className="mb-2 text-sm font-bold text-blue">내 답에 따라 달라져요</h3>}
         {legend(0,splitAt)}
         {remainder?.breakdown && <>
-          <h3 className="mt-4 mb-2 border-t border-line pt-3 text-sm font-bold text-ink-soft">2025년 금액을 그대로 둬요</h3>
-          {legend(splitAt,rows.length)}
+          <h3 className="mt-4 mb-2 border-t border-line pt-3 text-sm font-bold text-ink-soft">기준 금액을 그대로 둬요</h3>
+          {legend(splitAt,signed ? deduction : rows.length)}
+          {signed && <>
+            <h3 className="mt-4 mb-2 border-t border-line pt-3 text-sm font-bold text-ink-soft">합계에서 빼는 금액</h3>
+            {legend(deduction,rows.length)}
+          </>}
         </>}
       </div>
     </div> : <p className="mt-4">같은 기준으로 나눌 수 있는 구성 자료가 부족해요.</p>}
@@ -63,8 +83,8 @@ export function RatioOverview({mix,input,output,sales,op,revenue,period}:{mix?:M
   return <div className="mt-5 grid items-start gap-4 lg:grid-cols-2">
     {mix ? <Breakdown parts={mix.rows} title={(mix.kind==="reported-geography"?"지역별 ":"공시 항목별 ")+revenue+" 구성"} caption={mix.period+" · "+mix.scope+" · "+(mix.kind.startsWith("reported-")?"OpenDART":"회사 공시")}/>
       : coverage?.parts.length ? <Breakdown parts={coverage.parts} remainder={coverage.remainder} note={coverage.note}
-          title={coverage.remainder?.breakdown ? "카카오뱅크는 어디서 돈을 벌까요?" : "내 답을 적용하는 범위"}
-          caption={coverage.remainder?.breakdown ? period+" 영업수익에서 차지하는 비중이에요." : period+" · "+(coverage.excess
+          title={coverage.remainder?.breakdown ? input?.code==="323410" ? "카카오뱅크는 어디서 돈을 벌까요?" : input?.name+"의 "+revenue+" 구성" : "내 답을 적용하는 범위"}
+          caption={input?.code==="323410" && coverage.remainder?.breakdown ? period+" 영업수익에서 차지하는 비중이에요." : period+" · "+(coverage.excess
             ? "사업 금액 합계가 전사 수익을 넘어, 선택한 사업 합계 안에서만 나눴어요."
             : "전체 "+revenue+" 대비 나루 계산용 비중이에요.")}/>
       : <section className="rounded-2xl bg-wash p-5"><h2 className="font-bold">{revenue} 구성</h2><p className="mt-2 text-ink-soft">사업별 비중은 확인되지 않아 회사 전체의 수익성을 보여 드려요.</p></section>}

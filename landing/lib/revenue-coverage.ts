@@ -1,13 +1,14 @@
+import disclosures from "./disclosure-mix.json" with {type:"json"};
 import type { Input } from "./report-types";
 
-export type Part = { name: string; ratio: number };
+export type Part = { name: string; ratio: number; contents?: string[] };
 export type Remainder = Part & { breakdown?: Part[] };
 type Business = { name: string; amount: number };
 
 // Keep the part held at its baseline out of both the ranking and the overflow group.
 export function chartRows(parts:Part[], remainder?:Remainder) {
   const sorted=parts.filter(p=>p.ratio>0).sort((a,b)=>b.ratio-a.ratio);
-  const slots=remainder ? 5 : 6;
+  const slots=remainder?.breakdown ? sorted.length : remainder ? 5 : 6;
   const visible=sorted.length>slots ? slots-1 : slots;
   const rows=sorted.slice(0,visible);
   const rest=sorted.slice(visible);
@@ -38,10 +39,49 @@ type CoverageInput = Pick<Input,"code"|"receipt"|"engineScope"|"engineEnd"> & {
   questions: Pick<Input["questions"][number],"active"|"group"|"product">[];
 };
 
+type Disclosure = {
+  receipt:string; scope:string; end:string; sales:number; groups:Record<string,number>;
+  rows:Business[]; rounding:number; source:string; note:string;
+};
+const byCode:Record<string,Disclosure>=disclosures;
+
+// Never carry an old filing across a changed basis, even if the overall total still agrees.
+function matchDisclosure(input:CoverageInput, businesses:Business[], sales:number, sum:number) {
+  const d=byCode[input.code];
+  if(!d || sales<=0 || d.receipt!==input.receipt || d.scope!==input.engineScope || d.end!==input.engineEnd ||
+    d.sales!==Math.round(sales) || businesses.length!==Object.keys(d.groups).length ||
+    new Set(businesses.map(b=>b.name)).size!==businesses.length ||
+    !businesses.every(b=>Object.hasOwn(d.groups,b.name) && d.groups[b.name]===Math.round(b.amount)) ||
+    Math.abs(d.rounding)>2e6 || Math.abs(d.rounding)>=sales/10000 ||
+    Math.abs(sales-sum-d.rounding-d.rows.reduce((s,r)=>s+r.amount,0))>=1) return;
+  return d;
+}
+
+// Display policy only. Keep deductions, scope differences and estimates separate.
+function fixedParts(d:Disclosure):Part[] {
+  const parts=d.rows.map(r=>({name:r.name,ratio:100*r.amount/d.sales})).sort((a,b)=>b.ratio-a.ratio);
+  const small:Part[]=[];
+  let ratio=0;
+  for(const p of [...parts].reverse()){
+    if(p.ratio<=0 || /차이|조정|추정|차감/.test(p.name)) continue;
+    if(p.ratio>=1 || ratio+p.ratio>3) break;
+    small.unshift(p);
+    ratio+=p.ratio;
+  }
+  if(small.length<2) return parts;
+  return [
+    ...parts.filter(p=>p.ratio>0 && !small.includes(p)),
+    {name:"기타",ratio,contents:small.map(p=>p.name)},
+    ...parts.filter(p=>p.ratio<0),
+  ];
+}
+
 export function revenueCoverage(input:CoverageInput, businesses:Business[], sales:number, revenue:string) {
   const sum=businesses.reduce((s,b)=>s+b.amount,0);
   // 전사 기준값은 만 원 단위로 반올림된다. 그 오차를 별도 사업으로 표시하지 않는다.
-  const total=sales>=10000 && sum>0 && Math.abs(sum-sales)<=5000 ? sum : sales;
+  const detail=matchDisclosure(input,businesses,sales,sum);
+  const unitOnly=detail?.rows.length===0;
+  const total=unitOnly || (sales>=10000 && sum>0 && Math.abs(sum-sales)<=5000) ? sum : sales;
   const bank=input.code==="323410" && input.receipt==="20260318000884" &&
     input.engineEnd==="2025-12-31" && input.engineScope==="OFS" && sales===3086291000000 &&
     bankIncome.reduce((s,item)=>s+item.amount,0)*1e6===sales-sum &&
@@ -53,9 +93,9 @@ export function revenueCoverage(input:CoverageInput, businesses:Business[], sale
     ratio:100*b.amount/Math.max(sum,total),
   }));
   const remainder:Remainder|undefined=sum>0 && sum<total ? {
-    name:"나머지 "+revenue,ratio:100*(total-sum)/total,
-    breakdown:bank ? bankIncome.map(({name,amount})=>({name,ratio:100*amount*1e6/total})) : undefined,
+    name:"질문에 없는 "+revenue+" (세부 내역 미확인)",ratio:100*(total-sum)/total,
+    breakdown:bank ? bankIncome.map(({name,amount})=>({name,ratio:100*amount*1e6/total})) : detail ? fixedParts(detail) : undefined,
   } : undefined;
-  const note=remainder && !bank ? "질문에 포함되지 않은 "+revenue+"은 그대로 둬요." : undefined;
+  const note=detail?.note || undefined;
   return {parts,remainder,excess:sum>total,note};
 }
