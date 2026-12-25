@@ -15,7 +15,7 @@ export function basis(q:Question,index?:number|null) {
     return (q.axis==="quantity" ? "국내 파이·스낵은 매출에서 가격 영향을 빼고 팔린 양을 추정했어요."
       : "국내 파이·스낵은 초코파이와 포카칩의 무게당 가격을 참고했어요.")+" 나머지 과자와 감소 폭에는 시장 통계를 썼어요.";
   }
-  if (index!=null && (c.version==="Q5.4" || c.version==="Q5.5") && c.fallback && status && status.startsWith("이 방향")) {
+  if (index!=null && (c.version==="Q5.4" || c.version==="Q5.5" || c.version==="Q5.10") && c.fallback && status && status.startsWith("이 방향")) {
     return status+" "+c.fallback.why;
   }
   if (index!=null && c.rates[index]<0 && (c.version==="Q5.2-issuer" || c.version==="Q5.4-split") && c.fallback) {

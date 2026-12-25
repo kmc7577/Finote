@@ -5,7 +5,7 @@ const {studies}=require('../landing/scripts/studies.mjs');
 const {legacy54,automatic}=require('../landing/scripts/automatic.mjs');
 const {applyEvidence}=require('../landing/scripts/evidence.mjs');
 const historical=require('../landing/lib/q54-catalog.json');
-const current=require('../landing/lib/active-catalog.json');
+const current=require('../landing/lib/q55-catalog.json');
 const evidence=require('../tools/q55/selected.json');
 
 test('Q5.5 keeps historical digests and never overwrites the unsupported side',()=>{

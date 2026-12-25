@@ -68,7 +68,7 @@ for(const code of codes){
   assert.ok(input.peerProfile,'Build with NARU_PEERS_FILE');
   const old=read(path.join(__dirname,'../landing/q31',code+'.json'));
   const qs=input.questions;
-  assert.deepEqual(qs.flatMap(q=>q.oldIds??[q.id]).sort(),old.questions.map(q=>q.id).sort());
+  assert.deepEqual(qs.flatMap(q=>q.oldIds??[q.id]).concat(input.retiredIds??[]).sort(),old.questions.map(q=>q.id).sort());
   const def=project({input}),base=extract(def);
   assert.deepEqual(standalone(input)({input}),def);
   stats.workerMatches++;
@@ -171,6 +171,7 @@ for(const code of codes){
   const story=productStory(input,result);
   assert.ok(!/NaN|undefined|Infinity/.test(JSON.stringify(story)));
   const pdf=researchPdf({input,output:result,answers:first,sensitivity,date:'2026.12.24',fonts});
+  if(mode==='auto')assert.deepEqual(pdf.missing,[],code+' PDF에 없는 글자');
   if(process.env.NARU_PDF_CHECK) {
     const info={code, questions:qs.map(q=>q.question),base:base.value,final:extract(result).value,blocked:result.blocked};
     require('node:child_process').execFileSync('python3',[process.env.NARU_PDF_CHECK,out,JSON.stringify(info)],{input:pdf.bytes});

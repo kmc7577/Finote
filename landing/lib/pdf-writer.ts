@@ -33,14 +33,17 @@ export function createPdf(fonts: Fonts) {
   const pages: Page[] = [];
   let cur: Page = { ops: [], links: [] };
 
-  const chars = (s: string) => [...s.normalize("NFC")];
+  // The embedded font lacks the single-character cubic metre symbol.
+  // Substitute before both line measurement and glyph encoding.
+  const printable = (s: string) => s.replaceAll("㎥", "세제곱미터");
+  const chars = (s: string) => [...printable(s).normalize("NFC")];
   const glyph = (m: Glyphs, c: string) => m.get(c.codePointAt(0)!) ?? m.get(63)!;
   function width(s: string, size: number) {
     return chars(s).reduce((n, c) => n + (glyph(body, c)[1] * size) / 1000, 0);
   }
   function wrap(s: string, size: number, max: number) {
     const out: string[] = [];
-    for (const row of s.split("\n")) {
+    for (const row of printable(s).split("\n")) {
       let line = "";
       for (const word of row.trim().split(/\s+/)) {
         const next = line ? line + " " + word : word;

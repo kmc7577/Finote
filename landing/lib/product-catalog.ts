@@ -1,9 +1,10 @@
 import catalog from "./q4-catalog.json";
 import prior from "./q54-catalog.json";
-import current from "./active-catalog.json";
+import current from "./q55-catalog.json";
+import reviewed from "./active-catalog.json";
 import alternatives from "./study-catalog.json";
 
-type Scope = "latest" | "auto" | "classic" | "focus" | "study";
+type Scope = "reviewed" | "latest" | "auto" | "classic" | "focus" | "study";
 type Entry = {name:string; digest:string; questions:number; kind:Scope; folder:"products"|"studies"};
 const extras:Record<string,Partial<Record<Scope,Pick<Entry,"digest"|"questions">>>>=alternatives;
 export function versions(code:string):Entry[] {
@@ -18,16 +19,18 @@ export function versions(code:string):Entry[] {
   const old=prior[code as keyof typeof prior];
   if (old) choices.push({...old,name:base.name,kind:"auto",folder:"studies"});
   if (active && active.digest!==old?.digest) choices.push({...active,name:base.name,kind:"latest",folder:"studies"});
+  const fresh=reviewed[code as keyof typeof reviewed];
+  if(fresh && fresh.digest!==active?.digest) choices.push({...fresh,name:base.name,kind:"reviewed",folder:"studies"});
   return choices;
 }
 
 export function productFor(code:string,route=""):Entry|undefined {
   const items=versions(code);
-  const kind=route.match(/^(?:saved\/[^/]+\/)?(latest|auto|focus|study|classic)\//)?.[1];
+  const kind=route.match(/^(?:saved\/[^/]+\/)?(reviewed|latest|auto|focus|study|classic)\//)?.[1];
   if (kind) return items.find(x=>x.kind===kind);
   // Legacy copies have no route marker. Never reinterpret their answers.
   if (route.startsWith("saved/")) return items[0];
-  return items.find(x=>x.kind==="latest") ?? items.find(x=>x.kind==="auto") ?? items.find(x=>x.kind==="focus") ?? items[0];
+  return items.find(x=>x.kind==="reviewed") ?? items.find(x=>x.kind==="latest") ?? items.find(x=>x.kind==="auto") ?? items.find(x=>x.kind==="focus") ?? items[0];
 }
 
 export function exactProduct(code:string,digest:string) {
