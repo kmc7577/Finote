@@ -1,8 +1,35 @@
+import { reasons522 } from "./reasons522.ts";
 import { fmt } from "./format.ts";
 import { peerSummary, rateText, type Input, type Output, type Question, type Report } from "./report-types.ts";
 
 const won = (n: number | null) => n == null ? "계산 보류" : fmt.nf(n) + "원";
 const eok = (n: number) => fmt.krw(n / 1e8);
+
+// 특정 검토 메모만 풀어 쓴다. 다른 버전의 추천 이유나 뒤에 붙은 계산 경고는 덮어쓰지 않는다.
+const explanations = new Map([
+  ["재검토 후 4개. 터미널과 임대의 독립 수익 금액, 연료비의 전가율·회수 시점 부족. 연료비 변화를 운임과 별도로 중복시키지 않음. 경기·가격에 따른 이익 변동을 감안해 순자산 기준을 우선 검토.",
+    "경기와 운임에 따라 한 해 이익이 크게 달라질 수 있어 순자산을 기준으로 봐요. 터미널과 임대 수입은 따로 구분하기 어려워요. 연료비가 운임에 언제 얼마나 반영될지 몰라 연료비 변화도 따로 더하지 않았어요."],
+  ["발전 설비와 규제 요금의 영향을 고려했다. 가정과 공장의 사용량 차이가 커 고객 수로 나누지 않고 구입비 정산은 제외한다.",
+    "전기요금은 규제를 받고 이익은 요금에 따라 달라져요. 발전 설비 같은 자산도 반영하는 순자산을 봐요. 가정과 공장의 전기 사용량이 달라 고객 수로 나누지 않았고, 전기를 사 온 비용의 정산은 따로 계산하지 않았어요."],
+  ["보고서는 PER을 쓰지만 날씨와 원재료에 따른 단기 변동을 줄이기 위해 비교 가능한 이익의 중앙값에 배수를 적용한다.",
+    "날씨와 원재료 가격에 따라 해마다 이익이 달라져요. 유난히 많이 벌거나 적게 번 해의 영향을 줄이려고 여러 해의 이익 중 가운데 값을 써요."],
+  ["메모리 업황에 민감한 이익보다 예상 순자산을 기준으로 비교한다. 증권사 표의 산식 유형만 참고하고 제시 배수를 쓰지 않는다.",
+    "메모리 경기에 따라 한 해 이익이 크게 달라질 수 있어 예상 순자산을 비교해요. 증권사 자료는 계산 방법만 참고했어요."],
+  ["PER과 사업 합산 평가가 모두 확인된다. 사업별 지분·비상장 가치 입력이 부족해 광고와 거래 활동을 반영하는 연결 이익을 쓴다.",
+    "사업별로 보유한 지분과 그 가치를 따로 확인하기 어려워요. 광고와 쇼핑 거래에서 얻은 이익을 자회사까지 합쳐서 봐요."],
+  ["항공사 리서치의 EV/EBITDA와 PBR 중 기재·차입과 연결 자본을 반영할 수 있는 PBR 채택. 비교 EV 배수는 확인이 더 필요하다.",
+    "비행기 같은 자산과 빌린 돈을 함께 볼 수 있어 순자산을 써요. 회사 전체의 가치를 비교할 배수는 더 확인해야 해요."],
+  ["두 보고서의 SOTP와 달리 보유 지분별 시장가치 자료가 부족해 장부 NAV만 참고한다. 주요 건설 이익 미연결.",
+    "보유 지분의 시장 가치를 각각 확인하기 어려워 장부에 적힌 순자산을 참고해요. 주요 건설 사업의 이익은 이 계산에 연결되지 않았어요."],
+]);
+export function plainReason(input:Input, text = input.recommendationReason) {
+  const before = input.recommendationReason;
+  const reviewed = reasons522[input.code];
+  const after = reviewed && reviewed.digest===input.inputDigest && reviewed.before===before
+    ? reviewed.after : explanations.get(before);
+  return after && text.startsWith(before) ? after+text.slice(before.length) : text;
+}
+
 export function gapEok(n: number) {
   if (!Number.isFinite(n)) return "미확인";
   if (!n) return "변화 없음";
@@ -15,6 +42,39 @@ export function gapWon(n: number | null) {
   const a = Math.abs(n);
   if (a < 0.00001) return n > 0 ? "0.00001원 미만 증가" : "0.00001원 미만 감소";
   return (n > 0 ? "+" : "−") + a.toLocaleString("ko-KR", { maximumFractionDigits: a < 1 ? 5 : 0 }) + "원";
+}
+
+// 평가법마다 워커가 실제로 사용한 항목을 읽는다. 평소 이익을 이번 전망 EPS로 대체하지 않는다.
+export function valueExplanation(r: Report) {
+  const {value,steps,inputs}=r.valuation;
+  if(value==null || !Number.isFinite(value) || !steps?.length) return "";
+  const step=(key:string,unit:string)=>{
+    const v=steps.find(([k,,u])=>k===key && u===unit)?.[1];
+    return typeof v==="number" && Number.isFinite(v) ? v : undefined;
+  };
+  const metric=step("주당 기준","원"), multiple=step("입력한 배수","배");
+  const name:Record<string,string>={pbr:"한 주당 순자산",per:"한 주당 이익","per-normal":"평소 한 주당 이익",pffo:"한 주당 운영 이익"};
+  if(name[r.method] && metric!=null && multiple!=null) {
+    const why=r.method==="pbr" ? "회사의 손익과 배당을 순자산에 반영했어요." :
+      r.method==="per-normal" ? "여러 해의 이익을 크기순으로 놓고 가운데 값을 썼어요." :
+      r.method==="per" ? "보통주에 돌아가는 이익을 한 주 기준으로 봐요." : "";
+    return [why,name[r.method]+" "+fmt.nf(metric,2)+"원 × "+fmt.nf(multiple,4)+"배 ≈ "+won(value)].filter(Boolean).join(" ");
+  }
+  if(r.method==="rim") {
+    const book=step("기초 보통주 BPS","원"), first=step("예상 기간 초과이익 현재가치","원"), later=step("이후 초과이익 현재가치","원");
+    if(book!=null && first!=null && later!=null) {
+      const term=(v:number,label:string)=> (v<0?" − ":" + ")+label+" "+won(Math.abs(v));
+      return "주주가 기대한 이익과의 차이를 오늘 돈으로 바꿔 순자산에 반영했어요. 처음 한 주당 순자산 "+won(book)+term(first,"전망 기간")+term(later,"그 이후")+" ≈ "+won(value);
+    }
+  }
+  if(r.method==="ddm") {
+    const first=step("예상 기간 배당 현재가치","원"), later=step("이후 배당 현재가치","원");
+    if(first!=null && later!=null) return "한 주에 받을 배당을 오늘 돈으로 바꿨어요. 전망 기간 "+won(first)+" + 그 이후 "+won(later)+" ≈ "+won(value);
+  }
+  const equity=step("보통주 몫","억 원") ?? step("보통주 지분가치","억 원");
+  if(equity!=null && inputs?.shares && inputs.shares>0)
+    return "보통주에 돌아가는 금액을 주식 수로 나눠요. "+fmt.nf(equity,2)+"억 원 ÷ "+fmt.nf(inputs.shares)+"주 ≈ "+won(value);
+  return "";
 }
 
 function checkNext(input: Input, q: Question) {
@@ -158,6 +218,8 @@ export function reportStory(input: Input, output: Output) {
   const performance = `${input.target_period} 전망 · ${revenue} ${eok(r.salesWon)}, ${operating}`;
   const combined = businessChange(r,focus,changed,revenue);
   const next = `‘${focus.product} · ${focus.driver}’부터 확인해 보세요. ${checkNext(input,focus)}`;
-  const rounding = "차이는 반올림 전에 계산해서 표시한 금액을 직접 뺀 값과 1원 차이가 날 수 있어요.";
-  return { focusId: focus.id, headline, answerText, impact, detail, combined, performance, steps, explanation, unresolved, rounding, next };
+  const formula=value==null ? "" : valueExplanation(r);
+  const rounding = (formula ? "식에 표시한 숫자는 읽기 쉽게 반올림했어요. " : "")+
+    "차이는 반올림 전에 계산해서 표시한 금액을 직접 뺀 값과 1원 차이가 날 수 있어요.";
+  return { focusId: focus.id, headline, answerText, impact, detail, combined, performance, steps, formula, explanation, unresolved, rounding, next };
 }

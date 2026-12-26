@@ -1,6 +1,7 @@
 "use client";
 import {useState} from "react";
 import {methodName, peerSummary, type Input, type Report} from "@/lib/report-types";
+import {plainReason} from "@/lib/report-story";
 
 const guides:Record<string,[string,string]>={
  per:["한 해에 번 돈으로 보면","보통주 한 주에 돌아오는 이익(EPS)에 몇 배를 인정할지 정해요. 적자거나 이익이 유난히 큰 해라면 한 해만으로 판단하기 어려워요."],
@@ -22,7 +23,7 @@ const guides:Record<string,[string,string]>={
 };
 export function MethodIntro({input,report,blocked}:{input:Input;report:Report;blocked?:string|null}){
  const {method:id,valuation,comparison}=report;
- const reason=id===input.recommended ? input.recommendationReason : undefined;
+ const reason=id===input.recommended ? plainReason(input) : undefined;
  const unit:Record<string,string>={per:"한 주당 이익","per-normal":"평소 한 주당 이익",pbr:"한 주당 순자산",psr:"한 주당 매출",pffo:"한 주당 운영 이익"};
  const amount=valuation.steps.find(([k])=>k==="주당 기준")?.[1];
  const multiple=comparison?.base ?? valuation.inputs?.multiple;

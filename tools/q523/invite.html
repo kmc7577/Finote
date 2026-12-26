@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나루 베타 참여</title>
+<style>
+  body {max-width:26rem;margin:8vh auto;padding:0 1rem;color:#142341;font:1rem/1.6 system-ui;word-break:keep-all;overflow-wrap:anywhere}
+  a {color:#164ccb}
+  h1 {font-size:1.5rem}
+  input,button {display:block;width:100%;box-sizing:border-box;padding:.75rem;margin:.5rem 0;border:1px solid #627290;border-radius:.75rem;font:inherit}
+  button {background:#2459e7;border:0;color:white;font-weight:700;cursor:pointer}
+  p {margin:1.25rem 0}
+</style>
+<main>
+  <h1>나루 베타 참여</h1>
+  <p>초대 코드를 붙여 넣어 주세요. 발급 후 15분 안에 한 번 쓸 수 있어요. 들어가면 30분 동안 참여할 수 있어요.</p>
+  <form autocomplete="off">
+    <label for="code">초대 코드</label>
+    <input id="code" type="password" autocomplete="one-time-code" required>
+    <button>회사 고르러 가기</button>
+    <p role="status"></p>
+  </form>
+  <p>분석과 메모는 이 브라우저에 남아요. 개인 기기를 이용해 주세요. 설문은 건너뛰어도 돼요.</p>
+  <p>참여가 끝나도 같은 브라우저에서 <a href="/withdraw">보낸 설문 삭제</a>를 할 수 있어요. 먼저 삭제한 뒤 사이트 데이터를 지워 주세요.</p>
+  <noscript>참여하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+</main>
+<script>
+const form = document.querySelector("form");
+const field = document.querySelector("#code");
+const statusText = document.querySelector("[role=status]");
+const button = document.querySelector("button");
+form.onsubmit = async event => {
+  event.preventDefault();
+  button.disabled = true;
+  const code = field.value.trim();
+  field.value = "";
+  try {
+    const result = await fetch("/invite", {
+      method:"POST", mode:"same-origin", redirect:"error", cache:"no-store",
+      headers:{"Content-Type":"application/json","X-Naru-Invite":"1"}, body:JSON.stringify({code})
+    });
+    if (result.status === 403) {
+      statusText.textContent = "코드를 확인해 주세요. 이미 사용했거나 시간이 지났다면 새 초대를 요청해 주세요.";
+    } else if (result.status === 429) {
+      statusText.textContent = "1분 뒤에 다시 시도해 주세요.";
+    } else if (result.ok) {
+      const {start} = await result.json();
+      location.replace(start);
+    } else throw Error();
+  } catch {
+    statusText.textContent = "연결을 확인할 수 없어요. 다시 시도해 주세요.";
+  } finally {
+    button.disabled = false;
+  }
+};
+</script>
+</html>

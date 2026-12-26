@@ -13,7 +13,7 @@ export function PeerChoice({input,comparison:b,onChange,method,onBack}:Props & {
   return <section className="max-w-3xl pt-6 leading-relaxed [overflow-wrap:anywhere]">
     <p className="mb-2 font-semibold text-blue">기업 비교 · {methodName(method)}</p>
     <Title focusKey="peer">{p.question}</Title>
-    <p className="mt-2 text-ink-soft">가장 닮은 한 곳을 골라 주세요. 실적 전망은 그대로 두고, 한 주의 가치를 구할 때 그 회사의 배수를 더 많이 반영해요.</p>
+    <p className="mt-2 text-ink-soft">돈을 버는 방식이 가장 닮은 한 곳을 골라 보세요. 그 회사의 배수에 더 큰 비중을 둬요. <b>내 실적 전망은 그대로예요.</b></p>
     {!split && <div className="mt-5 border-l-4 border-blue pl-4">
       <h2 className="font-bold">사업의 공통점과 차이</h2>
       {lines.map((line,i)=><p key={i} className="mt-2 leading-relaxed text-ink-soft">{line}</p>)}
@@ -28,7 +28,7 @@ export function PeerChoice({input,comparison:b,onChange,method,onBack}:Props & {
     </div>
     <div className="mt-5 rounded-2xl bg-blue-tint p-4">
       <h2 className="font-bold text-blue-deep">나루의 가정 · {input.name} 과거 40% + 비교기업 60%</h2>
-      <p className="mt-1">한 곳을 고르면 그 회사에 {selectedShare}%, 나머지는 한 곳에 {selectedShare/2}%씩 둘게요. 한 곳을 고르지 않으면 비교기업을 모두 같은 비중으로 봐요.</p>
+      <p className="mt-1">한 곳을 고르면 그 회사에 {selectedShare}%, 나머지 회사에 각각 {selectedShare/2}%를 반영해요. 한 곳을 고르지 않거나 건너뛰면 비교기업에 {60/p.peers.length}%씩 똑같이 나눠요.</p>
       {b.count<6 && <p className="mt-2 font-medium">함께 비교할 수 있는 월말이 {b.count}개뿐이라 시기에 따라 차이가 클 수 있어요.</p>}
       <p className="mt-2 text-[0.8125rem] text-muted">{peerSummary(input,b).source}</p>
     </div>

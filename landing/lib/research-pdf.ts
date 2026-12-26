@@ -2,7 +2,7 @@
 // 예상 한 주 가치와 계산 근거는 화면 리포트와 같은 결과 객체에서만 읽는다.
 import { productStory } from "./product-story.ts";
 import { income } from "./common-size.ts";
-import { gapEok, gapWon, reportStory } from "./report-story.ts";
+import { gapEok, gapWon, plainReason, reportStory } from "./report-story.ts";
 import { fmt } from "./format.ts";
 import { createPdf, PAGE_H, PAGE_W, rgb, type Color, type Fonts } from "./pdf-writer.ts";
 import { methodName, peerSummary, percentages, rateText, type Input, type Output, type Sensitivity } from "./report-types.ts";
@@ -164,7 +164,7 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
     ["재무 범위", r.scope === "CFS" ? "연결" : r.scope === "OFS" ? "별도" : "공시 기준"],
     ["예상 한 주당 이익", won(r.eps)], ["예상 한 주당 순자산", won(r.bps)],
     ...(multiple ? [["적용한 배수", nf(multiple, 4) + "배"] as [string, string]] : []),
-    ["답한 실적 질문", `${qs.filter((q) => answered(q.id)).length} / ${qs.length}개`], ["작성일", date],
+    ["반영한 실적 답", `${qs.filter((q) => answered(q.id)).length} / ${qs.length}개`], ["작성일", date],
   ];
   p.rule(L, sy - 10, L + sideW, BLUE, 1);
   for (const [k, v] of facts) {
@@ -199,12 +199,8 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   p.text(mx, y, "어떻게 이 값이 나왔나요?", 11, BLUE, { bold: true }); y += 17;
   const products=productStory(input,output);
   para(products.earnings, { x: mx, w: mw });
-  const last = r.valuation.steps?.at(-1);
-  if (value != null) para(multiple && (r.method==="per" || r.method==="pbr")
-    ? products.valuation
-    : last?.[0] === "보통주 몫" && typeof last[1] === "number" && r.valuation.inputs?.shares
-      ? `여기서 구한 보통주 몫 ${nf(last[1])}억 원을 보통주 ${nf(r.valuation.inputs.shares)}주로 나누면 ${won(value)}이에요. 자세한 순서는 ‘가치 계산’에 있어요.`
-      : `이 전망을 ${methodName(r.method)} 방법에 넣으면 ${won(value)}이에요. 대입한 숫자와 순서는 ‘가치 계산’에 있어요.`, { x: mx, w: mw, after: 12 });
+  if (value != null) para(story.formula ||
+    `이 전망을 ${methodName(r.method)} 방법에 넣으면 ${won(value)}이에요. 대입한 숫자와 순서는 ‘가치 계산’에 있어요.`, { x: mx, w: mw, after: 12 });
   if (value != null && changed.length) bars("실적 답마다 달라진 예상 한 주 가치", changed.map((e) => ({ name: `${titleOf(qs.find((q) => q.id === e.id)!)} (${applied(e.id)})`, v: e.value })), mx, mw);
   const money = (k: string, a: number, b: number, f = eok): Cell[] => [k, { t: f(a), c: SOFT }, { t: f(b), b: true }, { t: growth(a, b), c: tone(b - a) }];
   const forecast = [money(revenue, base.salesWon, r.salesWon), money("영업이익", base.opWon, r.opWon), money("순이익", base.netWon, r.netWon), money("한 주당 이익", base.eps, r.eps, won), money("한 주당 순자산", base.bps, r.bps, won)];
@@ -263,9 +259,9 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
   heading("가치 계산");
   if(peer) para("같은 실적이라도 비교기업을 고르면 한 주당 금액에 곱하는 배수가 달라질 수 있어요.");
 
-  const reason = output.blocked || r.valuation.reason;
+  const reason = output.blocked || plainReason(input,r.valuation.reason);
   para(reason, { after: 8 });
-  if (recommended && !reason.includes(input.recommendationReason)) para(`추천한 이유: ${input.recommendationReason}`, { after: 10 });
+  if (recommended && !reason.includes(plainReason(input))) para(`추천한 이유 · ${plainReason(input)}`, { after: 10 });
   if (story.steps.length) {
     table("예상 한 주 가치가 달라진 과정", "", [
       { h: "어디까지 반영했나요?", w: W * 0.43, left: true }, { h: "예상 한 주 가치", w: W * 0.29 }, { h: "직전 단계와 차이", w: W * 0.28 },

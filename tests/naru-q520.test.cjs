@@ -9,7 +9,7 @@ const {aligned}=require('../landing/scripts/aligned.mjs');
 const {spaced}=require('../landing/scripts/spacing.mjs');
 const {strengthen}=require('../landing/scripts/strengthen.mjs');
 const {basis,evidence,scaleNote}=require('../landing/lib/product-story.ts');
-const current=require('../landing/lib/active-catalog.json');
+const current=require('../landing/lib/q520-catalog.json');
 const checks=require('../tools/q520/basis.json');
 const edits=require('../tools/q520/edits.json');
 

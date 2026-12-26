@@ -15,7 +15,7 @@ import River from "../River";
 import CompanyLogo from "../CompanyLogo";
 import { AnswerScale } from "../AnswerScale";
 import { basis, evidence, productStory } from "@/lib/product-story";
-import { gapWon } from "@/lib/report-story";
+import { gapEok, gapWon, plainReason } from "@/lib/report-story";
 import { methodName, percentages, rateText, type Input, type Output, type Question, type Sensitivity } from "@/lib/report-types";
 import { PeerChoice, PeerResult } from "./PeerChoice";
 import PdfButton from "./PdfButton";
@@ -116,7 +116,7 @@ function AnswerPreview({q,index,output,revenue}:{q:Question;index?:number;output
             <div className="flex flex-wrap items-baseline gap-x-2"><dt>{revenue}</dt><dd className="text-lg font-bold"><Delta value={effect.sales}/></dd></div>
             <div className="flex flex-wrap items-baseline gap-x-2"><dt>영업이익</dt><dd className="text-lg font-bold"><Delta value={effect.op}/></dd></div>
           </dl>
-          <p className="text-note text-ink-soft">다른 답은 그대로 두고 이 답만 비교했어요.</p>
+          <p className="text-note text-ink-soft">다른 답은 그대로 두고 이 항목만 ‘{q.choices[2]}’일 때와 비교했어요.</p>
         </>}
     </div>
   </div>;
@@ -260,11 +260,13 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     {!input.intro.includes("2027") && <div className="mt-5 flex flex-wrap gap-x-3 gap-y-1 text-note font-semibold text-muted">
       <span>{input.period} 실적</span><span aria-hidden>→</span><span className="text-blue">{input.target_period} 전망</span>
     </div>}
+    <p className="mt-3 max-w-3xl leading-relaxed text-ink-soft">
+      <b className="text-ink">실적 질문 {n}개</b> · 답을 고를 때마다 {revenue}과 영업이익이 얼마나 달라지는지 볼 수 있어요. 모르는 질문은 건너뛰어도 돼요.
+    </p>
     {input.reviewNotice && (!(input.automatic==="Q5.12" || input.automatic==="Q5.17") || !hasBreakdown(input.code) || input.code==="051900") &&
       <p className="mt-3 rounded-lg bg-wash p-3">{input.reviewNotice}</p>}
     {overview?.samsung && <SamsungOverview {...overview.samsung}/>}
     <CompanyInsights code={input.code} input={input} output={output} samsung={!!overview?.samsung}/>
-    <p className="mt-3 text-note text-ink-soft">실적 질문 {n}개 · 모르는 질문은 건너뛰어도 돼요.</p>
     <Details summary="메모와 이전 분석"><CompanyNote code={input.code} name={input.name}/>{old}</Details>
   </article>;
 
@@ -275,7 +277,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     <p className="mb-1 sm:mb-2 font-semibold text-blue">질문 {page} / {n} · {q.product}</p>
     <Title focusKey={q.id} dense>{q.question}</Title>
     <p className="mb-2 mt-1 max-w-3xl whitespace-pre-line sm:mb-5 sm:mt-3 short:mb-2 short:mt-1 leading-relaxed text-ink-soft short:leading-normal sm:text-lg">{q.lead}</p>
-    <p className="mb-2 font-semibold">{q.driver} <span className="font-normal text-ink-soft">· 전망 기간 전체 변화</span></p>
+    <p className="mb-2 font-semibold">{q.driver} <span className="font-normal text-ink-soft">· 전망 기간 전체 변화율은 나루의 가정이에요.</span></p>
     <div className="[&_button]:text-base [&_button_span]:min-w-0 [&_button_span_span]:whitespace-normal">
       <AnswerScale label={q.question} notes={percentages(q).map(rateText)} choices={q.choices} picked={answers[q.id]}
         onPick={i=>{picked.current={id:q.id,scroll:window.scrollY};calculate({...answers,[q.id]:i},method);}}/>
@@ -345,7 +347,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     <h2 className="font-bold text-xl tracking-[-0.02em] text-ink sm:text-2xl">내 답이 만든 차이</h2>
     <p className="mt-2 max-w-3xl leading-relaxed text-ink-soft">
       {alone && <>{byValue?"한 주의 가치를":"영업이익을"} 가장 크게 움직인 답은 <b className="text-ink">{qs[top].product}의 {qs[top].driver}</b>{copula(qs[top].driver)}. </>}
-      다른 답을 그대로 두고, 각 항목을 하나씩 기준 수준으로 되돌렸을 때와 비교했어요. 답을 바꾸면 바로 다시 계산해요.
+      다른 답은 그대로 두고 각 항목만 기준 수준일 때와 비교했어요. 여러 답이 함께 만든 변화가 겹칠 수 있어 아래 차이는 더하지 않아요.
     </p>
     <div role="status" className="z-10 -mx-5 @min-[32rem]:sticky @min-[32rem]:top-16 mt-4 flex flex-wrap items-baseline gap-x-3 border-y border-line bg-paper px-5 py-3 sm:mx-0 sm:px-0">
       <span className="text-note text-ink-soft">{byValue?"내 예상 한 주 가치":`${input.target_period} 영업이익 전망`}</span>
@@ -362,7 +364,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
               <span className="ml-2 text-muted">{choice>=5?"판단 보류":choice===2?"지금 수준 유지":qs[i].driver+" "+rateText(r.answers[e.id].pct)}</span></p>
           </div>
           <div>
-            <p className="text-lg font-bold"><span className="sr-only">{thing} </span>{v===0?<span className="font-medium text-muted">변화 없음</span>:<Delta value={v} perShare={byValue}/>}</p>
+            <p className="flex flex-wrap items-baseline gap-x-2 text-lg font-bold"><span className="text-note font-medium text-ink-soft">{thing}</span>{v===0?<span className="font-medium text-muted">변화 없음</span>:<Delta value={v} perShare={byValue}/>}</p>
             <div aria-hidden="true" className="relative mt-1.5 h-2.5 rounded-full bg-line-soft">
               <i className="absolute inset-y-[-3px] left-1/2 w-px bg-muted"/>
               {!!v && <i className={`absolute inset-y-0 rounded-full ${v>0?"left-1/2 bg-up":"right-1/2 bg-down"}`} style={{width:`max(3px,${Math.abs(v)/widest*50}%)`}}/>}
@@ -394,6 +396,11 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
   if(page===n+1) return <>
     {river}
     <Title focusKey="forecast">내 생각대로면 {input.target_period} 실적은 이렇게 돼요</Title>
+    <div className="mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-1 tabular-nums [overflow-wrap:anywhere]" role="status">
+      <span className="text-ink-soft">기준 실적과의 차이</span>
+      <b>{revenue} {gapEok(r.salesWon-base.salesWon)}</b>
+      <b>영업이익 {gapEok(r.opWon-base.opWon)}</b>
+    </div>
     <CommonSize input={input} base={base} report={r} revenue={revenue} period={input.period} target={input.target_period}/>
     <p className="mt-2 text-sm text-muted">{sources} · {asOf} · {input.engineScope==="CFS"?"연결":"별도"}</p>
     <Details summary="실제 금액과 비용 가정">{summary}<p>{plainCost(input.cost.why)}</p></Details>
@@ -485,7 +492,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
       </div>
     </details>
     <details className="mt-5 border-t border-line"><summary className="cursor-pointer py-4 font-semibold text-blue">평가법과 비교 기준 자세히 보기</summary>
-    {isRecommended && <p className="max-w-3xl leading-relaxed"><b>{label(r.method)} 추천 이유</b> · {input.recommendationReason}</p>}
+    {isRecommended && <p className="max-w-3xl leading-relaxed"><b>{label(r.method)} 추천 이유</b> · {plainReason(input)}</p>}
     {comp && <PeerResult input={input} comparison={comp} onChange={choose} edit={()=>go(n+2)}/>}
     <MethodHint id={r.method}/>
     </details>
@@ -495,7 +502,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     </Details>
     <Details summary="계산 근거와 한계">
       <p>{input.intro}</p><p>{input.financial_source}</p>
-      <p>{r.valuation.reason?.replace("성장률을 역산하려면 비교할 한 주 가격을 입력해 주세요.","나루에서는 현재 주가를 입력받지 않아요.")}</p>
+      <p>{plainReason(input,r.valuation.reason)?.replace("성장률을 역산하려면 비교할 한 주 가격을 입력해 주세요.","나루에서는 현재 주가를 입력받지 않아요.")}</p>
       {r.valuation.steps?.map(([key,x,u],i)=><p key={i}>{key} {typeof x==="number"?fmt.nf(x,4):x}{u}</p>)}
       {[input.cost.why,r.limitations,...r.assumptions,...(r.valuation.warnings??[])].filter(Boolean).map((s,i)=><p key={i}>{s}</p>)}
       <p>한 주의 가치는 원 단위로 반올림해요. 차이는 반올림 전에 계산하고 1원 미만이면 소수점 아래까지 표시해요.</p>

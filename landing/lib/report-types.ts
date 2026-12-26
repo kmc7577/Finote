@@ -1,4 +1,5 @@
 type BasisCheck = {
+  note521?:string; method521?:string; block521?:number;
   revised:boolean; market:boolean; label:string; n:number; ind:number|null; pooled:boolean;
   risk:number; raw:number[]; limit:string; finding:string; source:string; ref:string;
 };

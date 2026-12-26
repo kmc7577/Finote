@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright, expect
 
 out=Path(sys.argv[1])
 db=sqlite3.connect(out/'test/run.sqlite')
-preview='q520' if '--q520' in sys.argv else 'q519'
+preview='q524' if '--q524' in sys.argv else 'q520' if '--q520' in sys.argv else 'q519'
 url=f'http://127.0.0.1:3520/{preview}/analyze/'
 endpoint='http://127.0.0.1:3520/api/naru-survey/v1'
 def check(token,total):
