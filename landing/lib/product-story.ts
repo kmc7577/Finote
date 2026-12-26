@@ -7,7 +7,7 @@ const delta = (v:number) => !Number.isFinite(v) ? "미확인" : Math.abs(v)<1 ? 
   (v>0?"+":"−")+amount(Math.abs(v));
 const pct = (x:number) => (100*x).toLocaleString("ko-KR",{maximumFractionDigits:2})+"%";
 
-export function basis(q:Question,index?:number|null) {
+function sourceBasis(q:Question,index?:number|null) {
   const c=q.calibration;
   const each=c.parts>1 ? " 전체 물량의 변화를 "+c.parts+"개 요인에 같은 비율로 나눠 곱해요." : "";
   const status=index!=null && c.rates[index] && c.status?.[index];
@@ -23,13 +23,26 @@ export function basis(q:Question,index?:number|null) {
   }
   return (status ? status+" · " : "") + c.why.replace(/ 전체 폭을 넘지 않도록 [0-9]+가지에 나눴어요[.]/,"") + each;
 }
+export function basis(q:Question,index?:number|null) {
+  const explanation=sourceBasis(q,index);
+  const {spacing,rates}=q.calibration;
+  if(!spacing) return explanation;
+  const describe=(a:number,b:number)=>{
+    const pair=(v:number[])=>[a,b].map(i=>rateText(v[i]*100)).join(" / ");
+    return "원래 두 폭("+pair(spacing.original)+")의 간격이 넓어 보기를 조정했어요("+pair(rates)+").";
+  };
+  const changed=([[1,0],[3,4]] as const).filter(([a,b])=>
+    rates[b]!==spacing.original[b] && (index==null || a===index || b===index));
+  if(!changed.length) return explanation;
+  return explanation+" "+changed.map(([a,b])=>describe(a,b)).join(" ")+" 조정한 폭은 나루의 가정이에요.";
+}
 export function evidence(q:Question) {
   const c=q.calibration;
   const span=c.years?.length ? c.years.join(", ")+"년 종료분" : "";
   const flat=c.up!=null && c.down!=null ? c.n-c.up-c.down : 0;
   const sample = c.n ? `${c.horizon}개월 간격 ${c.n}건`+
     (c.up!=null&&c.down!=null?` (증가 ${c.up}건, 감소 ${c.down}건${flat>0?", 보합 "+flat+"건":""})`:"") : "직접 표본 없음";
-  return [c.grade,sample,span,c.method,c.source,c.limit,c.version].filter(Boolean).join(" · ");
+  return [c.grade,sample,span,c.method,c.source,c.limit,c.version,c.spacing && "보기 간격 조정 "+c.spacing.version].filter(Boolean).join(" · ");
 }
 
 // 같은 방향의 구간 수는 참고용이다. 겹치는 기간도 들어 있으므로 확률로 쓰지 않는다.
@@ -118,11 +131,13 @@ export function productStory(input:Input,output:Output) {
     (r.method==="pbr"?"번 돈에서 배당을 뺀 몫을 순자산에 반영했어요. ":"보통주 몫의 이익을 주식 수로 나눴어요. ")+
     `${metric}은 ${perShare(original)} → ${perShare(v)}이에요. 여기에 약 ${fmt.nf(multiple,4)}배를 적용한 예상 한 주 가치는 ${perShare(r.valuation.value)}이에요.`
     : r.valuation.reason;
-  const guide=input.questions.some(q=>q.id==="163280-q516-capture")
+  const guide=input.questions.some(q=>q.calibration.spacing)
+    ? "과거 자료에서 변화가 작은 쪽과 큰 쪽을 골랐어요. 두 값의 간격이 유난히 넓으면 큰 쪽을 더 많이, 작은 쪽을 조금 안으로 옮겼어요. 적용한 수치는 아래에서 확인할 수 있어요."
+    : input.questions.some(q=>q.id==="163280-q516-capture")
     ? "질소 분리 부품에는 과거 변화 폭을, 포집 설비에는 실제 납품 한 건의 크기를 참고했어요. 설비 납품 다섯 건을 금액순으로 놓고 둘째와 넷째 금액을 각각 조금, 많이로 봤어요."
     : input.questions.some(q=>q.calibration.version==="Q5.5")
-    ? "과거에 오른 폭과 내린 폭을 따로 봤어요. 작은 순서로 25% 지점은 ‘조금’, 75% 지점은 ‘많이’로 잡았어요. 사례가 적은 방향은 기존 가정을 유지했어요. 기간이 겹칠 수 있어요."
-    : "나루는 과거 변화 폭을 작은 순서로 놓고 25% 지점을 ‘조금’, 75% 지점을 ‘많이’로 삼았어요. "+
+    ? "과거에 오른 폭과 내린 폭을 따로 봤어요. 작은 순서로 25%와 75% 지점을 두 보기의 기준으로 잡았어요. 사례가 적은 방향은 기존 가정을 유지했어요. 기간이 겹칠 수 있어요."
+    : "나루는 과거 변화 폭을 작은 순서로 놓고 25%와 75% 지점을 두 보기의 기준으로 삼았어요. "+
     (input.questions.some(q=>q.calibration.status) ? "기간이 겹치면 같은 실적이 여러 번 포함돼요. 회사 사례가 적은 방향은 시장 자료로 가정했어요."
       : "한 방향의 사례가 3건보다 적으면 두 방향의 변동 크기를 함께 참고해요. "+(input.questions.some(q=>!q.calibration.n && q.calibration.version!=="Q5.4-mix")?"공사 일정은 남은 계약 기간을 써요.":""));
   return {groups,rule,earnings,valuation,guide};

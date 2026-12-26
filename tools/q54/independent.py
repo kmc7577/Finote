@@ -47,7 +47,7 @@ def verify(engine,root):
                     assert len(a)>=3
                     small,_,big=quantiles(a,method='inclusive')
                     for size,n in [(small,2+sign),(big,2+sign*2)]:
-                        assert math.isclose(c['rates'][n],sign*size,abs_tol=1e-14)
+                        assert math.isclose(c.get('spacing',{}).get('original',c['rates'])[n],sign*size,abs_tol=1e-14)
                     count['directions']+=1
             for i,r in enumerate(c['rates']):
                 if code=='271560':

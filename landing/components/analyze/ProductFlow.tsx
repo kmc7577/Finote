@@ -108,7 +108,8 @@ function AnswerPreview({q,index,output,revenue}:{q:Question;index?:number;output
         : index>=5 ? <p><b>{index===5?"아직 잘 모르는 항목이에요.":"이 질문은 건너뛰었어요."}</b> 전망을 정하지 않고 계산할 때만 기존 수준을 써요.</p>
         : index===2 ? <p><b>{q.driver} 유지 (0%)</b>를 골랐어요. 이 답으로 인한 실적 변화는 없어요.</p>
         : <>
-          <p className="font-bold text-blue-deep">{q.driver} {rateText(answer.pct)}</p>
+          <p className="font-bold text-blue-deep">{q.driver} {rateText(answer.pct)}
+            {q.relativeLabels && Math.abs(answer.pct)>=50 && <span> · 기존의 약 {(1+answer.pct/100).toLocaleString("ko-KR",{maximumFractionDigits:2})}배</span>}</p>
           <dl className="mt-1 flex flex-wrap gap-x-6 gap-y-1">
             <div className="flex flex-wrap items-baseline gap-x-2"><dt>{revenue}</dt><dd className="text-lg font-bold"><Delta value={effect.sales}/></dd></div>
             <div className="flex flex-wrap items-baseline gap-x-2"><dt>영업이익</dt><dd className="text-lg font-bold"><Delta value={effect.op}/></dd></div>
