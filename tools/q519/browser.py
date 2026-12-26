@@ -5,16 +5,17 @@ from playwright.async_api import async_playwright
 from urllib.parse import urlsplit
 
 url=sys.argv[1].rstrip('/')+'/'
-assert urlsplit(url).hostname in ('127.0.0.1','localhost') and urlsplit(url).port==3520 and urlsplit(url).path=='/q519/'
+assert urlsplit(url).hostname in ('127.0.0.1','localhost') and urlsplit(url).port==3520 and urlsplit(url).path in ('/q519/', '/q520/')
 o=Path(sys.argv[2])
 o.mkdir(exist_ok=True,parents=True)
-catalog=json.loads(Path('landing/lib/active-catalog.json').read_text())
+version='q519' if url.endswith('/q519/') else 'active'
+catalog=json.loads(Path(f'landing/lib/{version}-catalog.json').read_text())
 def entry(code):
     return json.loads(Path('landing/out/engine/studies/'+code+'-'+catalog[code]['digest']+'.json').read_text())
 def route(c):
     return {'005930':'ss','000660':'sk','035420':'nv'}.get(c,'d'+c)
 async def tab(b,codes):
-    api=url.split('/q519/')[0].rstrip('/')+'/api/naru-survey/v1'
+    api=url.rsplit('/',2)[0].rstrip('/')+'/api/naru-survey/v1'
     calls=[]
     ctx=await b.new_context(viewport={'width':390,'height':844},reduced_motion='reduce')
     await ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) or r.request.url==api else r.abort())
@@ -80,6 +81,7 @@ async def tab(b,codes):
             res['view']=(await p.locator('body').inner_text())[:140]
             print(res,flush=True)
             await p.evaluate('localStorage.clear()')
+            await p.goto('about:blank')
         f.write_text(json.dumps(res,ensure_ascii=False))
         print(c,res['ok'],flush=True)
     await ctx.close()

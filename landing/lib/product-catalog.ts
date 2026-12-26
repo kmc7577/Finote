@@ -1,3 +1,4 @@
+import prior519 from "./q519-catalog.json";
 import catalog from "./q4-catalog.json";
 import prior from "./q54-catalog.json";
 import current from "./q55-catalog.json";
@@ -6,7 +7,7 @@ import previousDefault from "./q517-catalog.json";
 import activeCatalog from "./active-catalog.json";
 import alternatives from "./study-catalog.json";
 
-type Scope = "spaced" | "aligned" | "reviewed" | "latest" | "auto" | "classic" | "focus" | "study";
+type Scope = "grounded" | "spaced" | "aligned" | "reviewed" | "latest" | "auto" | "classic" | "focus" | "study";
 type Entry = {name:string; digest:string; questions:number; kind:Scope; folder:"products"|"studies"};
 const extras:Record<string,Partial<Record<Scope,Pick<Entry,"digest"|"questions">>>>=alternatives;
 export function versions(code:string):Entry[] {
@@ -25,18 +26,20 @@ export function versions(code:string):Entry[] {
   if(fresh && fresh.digest!==active?.digest) choices.push({...fresh,name:base.name,kind:"reviewed",folder:"studies"});
   const aligned=previousDefault[code as keyof typeof previousDefault];
   if(aligned && aligned.digest!==fresh?.digest) choices.push({...aligned,name:base.name,kind:"aligned",folder:"studies"});
-  const spaced=activeCatalog[code as keyof typeof activeCatalog];
+  const spaced=prior519[code as keyof typeof prior519];
   if(spaced && spaced.digest!==aligned?.digest) choices.push({...spaced,name:base.name,kind:"spaced",folder:"studies"});
+  const grounded=activeCatalog[code as keyof typeof activeCatalog];
+  if(grounded && grounded.digest!==spaced?.digest) choices.push({...grounded,name:base.name,kind:"grounded",folder:"studies"});
   return choices;
 }
 
 export function productFor(code:string,route=""):Entry|undefined {
   const items=versions(code);
-  const kind=route.match(/^(?:saved\/[^/]+\/)?(spaced|aligned|reviewed|latest|auto|focus|study|classic)\//)?.[1];
+  const kind=route.match(/^(?:saved\/[^/]+\/)?(grounded|spaced|aligned|reviewed|latest|auto|focus|study|classic)\//)?.[1];
   if (kind) return items.find(x=>x.kind===kind);
   // Legacy copies have no route marker. Never reinterpret their answers.
   if (route.startsWith("saved/")) return items[0];
-  return items.find(x=>x.kind==="spaced") ?? items.find(x=>x.kind==="aligned") ?? items.find(x=>x.kind==="reviewed") ?? items.find(x=>x.kind==="latest") ?? items.find(x=>x.kind==="auto") ?? items.find(x=>x.kind==="focus") ?? items[0];
+  return items.find(x=>x.kind==="grounded") ?? items.find(x=>x.kind==="spaced") ?? items.find(x=>x.kind==="aligned") ?? items.find(x=>x.kind==="reviewed") ?? items.find(x=>x.kind==="latest") ?? items.find(x=>x.kind==="auto") ?? items.find(x=>x.kind==="focus") ?? items[0];
 }
 
 export function exactProduct(code:string,digest:string) {

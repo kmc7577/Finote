@@ -23,7 +23,39 @@ function sourceBasis(q:Question,index?:number|null) {
   }
   return (status ? status+" · " : "") + c.why.replace(/ 전체 폭을 넘지 않도록 [0-9]+가지에 나눴어요[.]/,"") + each;
 }
+function checkedSide(q:Question,index?:number|null) {
+  const rates=q.calibration.rates;
+  if(index==null || !rates[index])return;
+  return q.calibration.review520?.[rates[index]>0?"up":"down"];
+}
+
+// Company IR uses a different interval. Its caveat belongs next to the
+// cross-check in the sources, never next to the 15-month market calibration.
+function samsungContext(q:Question) {
+  return q.id==="005930-Q52-03" || q.id==="005930-Q52-04";
+}
+
+export function scaleNote(q:Question,index?:number) {
+  const side=checkedSide(q,index);
+  if(!side)return "";
+  const note=(side.market?"시장 기준 · ":"제품 기준 · ")+side.label;
+  return note+(side.risk>.1?" · 어느 해를 보느냐에 따라 큰 폭이 달라져요.":"");
+}
+
 export function basis(q:Question,index?:number|null) {
+  const side=checkedSide(q,index);
+  if(side && index!=null) {
+    const up=q.calibration.rates[index]>0;
+    const pair=[up?3:1,up?4:0].map(i=>q.calibration.rates[i]);
+    const adjusted=pair.some((v,i)=>Math.abs(Math.abs(v)-side.raw[i])>1e-7);
+    return (side.market?"시장 자료":"제품 자료")+"("+side.label+")에서 "+
+      (side.pooled?"오르내린":up?"오른":"내린")+" 폭을 작은 순서로 놓고 25%와 75% 지점을 골랐어요. "+
+      (adjusted?"두 값("+side.raw.map(v=>rateText((up?100:-100)*v)).join(" / ")+")의 간격을 좁혔어요. ":"")+
+      "계산에 쓴 두 값은 "+pair.map(v=>rateText(100*v)).join(" / ")+"입니다. "+
+      (samsungContext(q) ? "15개월 간격으로 비교했어요. 삼성전자 실적은 기간이 달라 이 숫자에 섞지 않았어요." : side.limit);
+  }
+  if(q.calibration.review520 && (index==null || !q.calibration.rates[index]))
+    return index==null?"오를 때와 내릴 때 참고한 과거 변화 폭이 달라요. 답을 고르면 어떤 자료를 썼는지 보여 드려요.":"변화 폭을 적용하지 않고 기존 수준을 유지했어요.";
   const explanation=sourceBasis(q,index);
   const {spacing,rates}=q.calibration;
   if(!spacing) return explanation;
@@ -36,7 +68,18 @@ export function basis(q:Question,index?:number|null) {
   if(!changed.length) return explanation;
   return explanation+" "+changed.map(([a,b])=>describe(a,b)).join(" ")+" 조정한 폭은 나루의 가정이에요.";
 }
-export function evidence(q:Question) {
+export function evidence(q:Question,index?:number|null) {
+  const side=checkedSide(q,index);
+  if(side) {
+    const count=side.ind!=null ? " (이 방향에서 기간이 겹치지 않는 구간 "+side.ind+"건)" : "";
+    return ["나루의 가정",q.calibration.horizon+"개월 차이로 비교한 "+side.n+"건"+count+(side.pooled?" · 양쪽 방향을 함께 참고":""),
+      side.revised && "매년 비교해 같은 해의 실적이 여러 구간에 들어갈 수 있어요.",
+      side.source,"별도로 확인한 내용 · "+side.finding+(samsungContext(q)?" "+side.limit:""),side.ref ? "공시 "+side.ref :
+        q.id==="005930-Q52-03" && (index===0 || index===1?"삼성전자 2022년 3분기 실적 발표 31쪽":"삼성전자 2023년 4분기 실적 발표 22~23쪽"),
+      side.risk>.1 && "한 건을 빼면 큰 쪽의 폭이 최대 "+(100*side.risk).toFixed(1)+"%p 달라져요.","Q5.20"].filter(Boolean).join(" · ");
+  }
+  if(q.calibration.review520 && (index==null || !q.calibration.rates[index]))
+    return index==null?"":"기준 실적 유지 · "+q.source;
   const c=q.calibration;
   const span=c.years?.length ? c.years.join(", ")+"년 종료분" : "";
   const flat=c.up!=null && c.down!=null ? c.n-c.up-c.down : 0;
@@ -83,7 +126,7 @@ export function productStory(input:Input,output:Output) {
       const response=a.index==null?"미응답":q.choices[a.index];
       const text=a.status==="선택" ? rateText(a.pct) :
         a.status==="유지"?"기준 수준 유지":"판단을 보류해 계산할 때만 그대로 뒀어요.";
-      return {id:q.id,driver:q.driver,answer:response+" → "+text,why:basis(q,a.index),source:evidence(q),scope:q.scope};
+      return {id:q.id,driver:q.driver,answer:response+" → "+text,why:basis(q,a.index),source:evidence(q,a.index),scope:q.scope};
     });
     const rule=input.cost.groups?.[g.name];
     const qRate=(g.quantity??1)-1, pRate=(g.unitFactor??1)-1;

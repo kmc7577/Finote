@@ -19,9 +19,9 @@ DAYS = 30
 DAY = 86400
 
 
-def catalog(build):
+def catalog(build, version='active'):
     entries = {}
-    for code, meta in json.loads((ROOT/'landing/lib/active-catalog.json').read_bytes()).items():
+    for code, meta in json.loads((ROOT/'landing/lib'/f'{version}-catalog.json').read_bytes()).items():
         digest = meta['digest']
         data = json.loads((build/'engine/studies'/f'{code}-{digest}.json').read_bytes())
         questions = {q['id']: q['question'] for q in data['questions']}
@@ -181,7 +181,7 @@ def main():
     dbpath = a.db.resolve()
     if any(dbpath.is_relative_to(p) for p in roots+[ROOT,a.build.resolve()]):
         parser.error('Use a private database outside the static directories and checkout')
-    entries = catalog(a.build)
+    entries = {**catalog(a.build, 'q519'), **catalog(a.build)}
     dbpath.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
     if a.command == 'report' and not dbpath.is_file():
         parser.error('Missing database')
