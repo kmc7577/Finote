@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright,expect
 url='http://127.0.0.1:3520/q520/'
 out=Path(sys.argv[1])
 load=lambda p:json.loads(Path(p).read_bytes())
-catalog=load('landing/lib/active-catalog.json')
+catalog=load('landing/lib/q520-catalog.json')
 focus=load('tools/q520/basis.json')
 cum=set()
 with sync_playwright() as pw:

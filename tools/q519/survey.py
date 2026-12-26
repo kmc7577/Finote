@@ -181,7 +181,7 @@ def main():
     dbpath = a.db.resolve()
     if any(dbpath.is_relative_to(p) for p in roots+[ROOT,a.build.resolve()]):
         parser.error('Use a private database outside the static directories and checkout')
-    entries = {**catalog(a.build, 'q519'), **catalog(a.build)}
+    entries = {**catalog(a.build, 'q519'), **catalog(a.build, 'q520'), **catalog(a.build)}
     dbpath.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
     if a.command == 'report' and not dbpath.is_file():
         parser.error('Missing database')

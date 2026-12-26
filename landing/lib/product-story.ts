@@ -39,6 +39,7 @@ export function scaleNote(q:Question,index?:number) {
   const side=checkedSide(q,index);
   if(!side)return "";
   const note=(side.market?"시장 기준 · ":"제품 기준 · ")+side.label;
+  if(side.note521) return note+" · "+side.note521;
   return note+(side.risk>.1?" · 어느 해를 보느냐에 따라 큰 폭이 달라져요.":"");
 }
 
@@ -48,6 +49,11 @@ export function basis(q:Question,index?:number|null) {
     const up=q.calibration.rates[index]>0;
     const pair=[up?3:1,up?4:0].map(i=>q.calibration.rates[i]);
     const adjusted=pair.some((v,i)=>Math.abs(Math.abs(v)-side.raw[i])>1e-7);
+    if(side.method521) {
+      return [(side.market?"시장 자료":"제품 자료")+" · "+side.label,side.method521,
+        adjusted && "조정 전 "+side.raw.map(v=>rateText((up?100:-100)*v)).join(" / ")+" →",
+        "계산에 쓴 두 값은 "+pair.map(v=>rateText(100*v)).join(" / ")+"예요.",side.note521].filter(Boolean).join(" ");
+    }
     return (side.market?"시장 자료":"제품 자료")+"("+side.label+")에서 "+
       (side.pooled?"오르내린":up?"오른":"내린")+" 폭을 작은 순서로 놓고 25%와 75% 지점을 골랐어요. "+
       (adjusted?"두 값("+side.raw.map(v=>rateText((up?100:-100)*v)).join(" / ")+")의 간격을 좁혔어요. ":"")+
@@ -74,9 +80,11 @@ export function evidence(q:Question,index?:number|null) {
     const count=side.ind!=null ? " (이 방향에서 기간이 겹치지 않는 구간 "+side.ind+"건)" : "";
     return ["나루의 가정",q.calibration.horizon+"개월 차이로 비교한 "+side.n+"건"+count+(side.pooled?" · 양쪽 방향을 함께 참고":""),
       side.revised && "매년 비교해 같은 해의 실적이 여러 구간에 들어갈 수 있어요.",
-      side.source,"별도로 확인한 내용 · "+side.finding+(samsungContext(q)?" "+side.limit:""),side.ref ? "공시 "+side.ref :
+      side.source,"별도로 확인한 내용 · "+side.finding+(samsungContext(q) || side.method521?" "+side.limit:""),side.ref ? "공시 "+side.ref :
         q.id==="005930-Q52-03" && (index===0 || index===1?"삼성전자 2022년 3분기 실적 발표 31쪽":"삼성전자 2023년 4분기 실적 발표 22~23쪽"),
-      side.risk>.1 && "한 건을 빼면 큰 쪽의 폭이 최대 "+(100*side.risk).toFixed(1)+"%p 달라져요.","Q5.20"].filter(Boolean).join(" · ");
+      (side.method521 || side.risk>.1) && "한 건을 빼면 큰 쪽의 폭이 최대 "+(100*side.risk).toFixed(1)+"%p 달라져요.",
+      side.block521!=null && "한 해를 포함하는 구간을 모두 빼고 3건 이상 남은 경우, 큰 쪽의 폭이 최대 "+(100*side.block521).toFixed(1)+"%p 달라졌어요.",
+      side.method521 || side.note521 || side.block521!=null ? "Q5.21" : "Q5.20"].filter(Boolean).join(" · ");
   }
   if(q.calibration.review520 && (index==null || !q.calibration.rates[index]))
     return index==null?"":"기준 실적 유지 · "+q.source;
@@ -174,7 +182,9 @@ export function productStory(input:Input,output:Output) {
     (r.method==="pbr"?"번 돈에서 배당을 뺀 몫을 순자산에 반영했어요. ":"보통주 몫의 이익을 주식 수로 나눴어요. ")+
     `${metric}은 ${perShare(original)} → ${perShare(v)}이에요. 여기에 약 ${fmt.nf(multiple,4)}배를 적용한 예상 한 주 가치는 ${perShare(r.valuation.value)}이에요.`
     : r.valuation.reason;
-  const guide=input.questions.some(q=>q.calibration.spacing)
+  const guide=input.questions.some(q=>q.calibration.review520?.up?.method521 || q.calibration.review520?.down?.method521)
+    ? "보기의 숫자는 나루가 과거 자료를 참고해 정한 가정이에요. 제품과 방향에 따라 참고한 자료와 변화 폭이 달라요."
+    : input.questions.some(q=>q.calibration.spacing)
     ? "과거 자료에서 변화가 작은 쪽과 큰 쪽을 골랐어요. 두 값의 간격이 유난히 넓으면 큰 쪽을 더 많이, 작은 쪽을 조금 안으로 옮겼어요. 적용한 수치는 아래에서 확인할 수 있어요."
     : input.questions.some(q=>q.id==="163280-q516-capture")
     ? "질소 분리 부품에는 과거 변화 폭을, 포집 설비에는 실제 납품 한 건의 크기를 참고했어요. 설비 납품 다섯 건을 금액순으로 놓고 둘째와 넷째 금액을 각각 조금, 많이로 봤어요."

@@ -1,7 +1,7 @@
 // 회사 로고는 Logo.dev에서 종목코드로 불러온다. 로고 파일은 저장소에 두지 않는다.
 // 키는 화면에 넣어도 되는 공개용(pk_)만 쓴다. 비밀 키(sk_)를 잘못 넣으면 쓰지 않는다.
 const key = process.env.NEXT_PUBLIC_LOGO_DEV_KEY ?? "";
-export const logosOn = key.startsWith("pk_");
+export const logosOn = process.env.NEXT_PUBLIC_NARU_INVITE_BETA !== "1" && key.startsWith("pk_");
 
 // 첫 글자로 표시한다. 새 로고는 기업의 공식 로고와 대조한 뒤 목록에서 뺀다.
 const INITIAL_ONLY = new Set([

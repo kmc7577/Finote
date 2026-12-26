@@ -32,7 +32,7 @@ async function post(body:Record<string,string>, expected:string) {
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),10000);
   try {
-    const response=await fetch("/api/naru-survey/v1",{method:"POST",redirect:"error",mode:"same-origin",
+    const response=await fetch("/api/naru-survey/v1",{method:"POST",redirect:"error",mode:"same-origin",credentials:"same-origin",
       referrerPolicy:"no-referrer",cache:"no-store",signal:controller.signal,
       headers:{"Content-Type":"application/json","X-Naru-Survey":"1"},body:JSON.stringify(body)});
     if (!response.ok || (await response.json()).status!==expected) throw Error("unconfirmed");

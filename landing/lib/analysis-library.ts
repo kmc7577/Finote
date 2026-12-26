@@ -99,7 +99,7 @@ export function draftKey(input:Input,route:string) {
 function recordLabel(q:Input["questions"][number],i:number) {
   if (!q.calibration) return q.question+" "+q.choices[i];
   const rate=i<5 ? " · "+rateText(q.calibration.rates[i]*100) : "";
-  return q.question+" "+q.choices[i]+rate+" ["+(q.calibration.review520?"Q5.20":q.calibration.spacing?.version??q.calibration.version)+"]";
+  return q.question+" "+q.choices[i]+rate+" ["+(q.calibration.review520?.up?.method521 || q.calibration.review520?.down?.method521?"Q5.21":q.calibration.review520?"Q5.20":q.calibration.spacing?.version??q.calibration.version)+"]";
 }
 
 export function snapshot(input:Input, product:string, answers:Record<string,number>, output:Output):Analysis {

@@ -52,6 +52,7 @@ export default function ReportStory({ input, output, feedback }: { input: Input;
           </li>
         ))}
       </ol>
+      {story.formula && <p className="mt-3 font-medium tabular-nums text-blue-deep">{story.formula}</p>}
       {story.explanation && <p className="mt-3 text-ink-soft">{story.explanation}</p>}
       {output.report.comparison?.change ? <p className="mt-2 text-note text-ink-soft">위 표는 실적을 먼저, 비교기업 비중을 나중에 바꿨어요. 답 하나의 영향을 볼 때는 마지막에 고른 비중을 그대로 써서 차이가 다를 수 있어요.</p> : null}
       <p className="mt-2 text-note text-muted">{story.rounding}</p>

@@ -11,7 +11,7 @@ def digest(version,code):
 def study(version,code):
     return read(f"landing/out/engine/studies/{code}-{digest(version,code)}.json")
 def route_for(code,version):
-    return next(kind for ver,kind in [('q54','auto'),('q55','latest'),('q512','reviewed'),('q517','aligned'),('q519','spaced'),('active','grounded')]
+    return next(kind for ver,kind in [('q54','auto'),('q55','latest'),('q512','reviewed'),('q517','aligned'),('q519','spaced'),('q520','grounded'),('active','checked')]
                 if digest(ver,code)==digest(version,code))
 
 async def run(b,code,old):
@@ -23,7 +23,7 @@ async def run(b,code,old):
     page.on('pageerror',lambda err:issues.append(str(err)))
     def button(s):
         return page.get_by_role('button',name=s,exact=True)
-    version=('q519' if '--q520' in sys.argv else 'q517' if '--q518' in sys.argv else 'q512') if old else 'active'
+    version=('q520' if '--q524' in sys.argv else 'q519' if '--q520' in sys.argv else 'q517' if '--q518' in sys.argv else 'q512') if old else 'active'
     data=study(version,code)
     path={'005930':'ss','000660':'sk','035420':'nv'}.get(code,'d'+code)
     if old:
@@ -85,7 +85,7 @@ async def run(b,code,old):
 async def main():
     async with async_playwright() as api:
         b=await api.chromium.launch(executable_path='/usr/bin/chromium',headless=True)
-        for code in [s for s in sys.argv[2:] if s not in ('--q518','--q520')] or ['000890','035720','036580','189690','030200']:
+        for code in [s for s in sys.argv[2:] if s not in ('--q518','--q520','--q524')] or ['000890','035720','036580','189690','030200']:
             await run(b,code,code!='000890')
         await b.close()
 asyncio.run(main())
