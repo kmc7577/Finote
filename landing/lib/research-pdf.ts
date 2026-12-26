@@ -250,7 +250,7 @@ export function researchPdf({ input, output, answers, sensitivity, date, fonts }
       const e = effects.find(effect=>effect.id===q.id)!;
       return [`${i+1}. ${q.question}`, { t: answered(q.id) ? q.choices[indexOf(q.id)!]+" ("+applied(q.id)+")" : applied(q.id), b: true }, { t: gapEok(e.sales), c: tone(e.sales) }, { t: gapEok(e.op), c: tone(e.op) }, { t: gapWon(e.value), c: tone(e.value), b: true }];
     }));
-  if (value != null && sensitivity.length) table("답을 바꾸면 예상 한 주 가치는 얼마가 되나요?", "단위: 원", [{ h: "바꿔 볼 질문", w: 188, left: true }, ...["많이 감소","조금 감소","유지","조금 증가","많이 증가"].map((n) => ({ h: n, w: (W - 188) / 5 }))],
+  if (value != null && sensitivity.length) table("답을 바꾸면 예상 한 주 가치는 얼마가 되나요?", "단위: 원", [{ h: "바꿔 볼 질문", w: 188, left: true }, ...(qs.some(q=>q.relativeLabels)?["큰 감소","감소","유지","증가","큰 증가"]:["많이 감소","조금 감소","유지","조금 증가","많이 증가"]).map((n) => ({ h: n, w: (W - 188) / 5 }))],
     sensitivity.map((s) => { const q = qs.find((x) => x.id === s.id)!; return [titleOf(q), ...s.values.map((v, i): Cell => ({ t: rateText(percentages(q)[i])+"\n"+(v == null ? "보류" : nf(v)), b: indexOf(s.id) === i, c: indexOf(s.id) === i ? BLUE : INK }))]; }),
     { source: "한 줄에서 그 질문의 답만 바꾸고 나머지 답은 그대로 뒀어요. 굵은 파란 숫자가 내가 고른 답이에요." });
 

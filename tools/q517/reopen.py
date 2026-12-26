@@ -10,6 +10,10 @@ def digest(version,code):
     return read(f'landing/lib/{version}-catalog.json')[code]['digest']
 def study(version,code):
     return read(f"landing/out/engine/studies/{code}-{digest(version,code)}.json")
+def route_for(code,version):
+    return next(kind for ver,kind in [('q54','auto'),('q55','latest'),('q512','reviewed'),('q517','aligned'),('active','spaced')]
+                if digest(ver,code)==digest(version,code))
+
 async def run(b,code,old):
     context=await b.new_context(viewport={'width':390,'height':844},reduced_motion='reduce',accept_downloads=True)
     await context.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
@@ -19,11 +23,11 @@ async def run(b,code,old):
     page.on('pageerror',lambda err:issues.append(str(err)))
     def button(s):
         return page.get_by_role('button',name=s,exact=True)
-    version='q512' if old else 'active'
+    version=('q517' if '--q518' in sys.argv else 'q512') if old else 'active'
     data=study(version,code)
-    path='d'+code
+    path={'005930':'ss','000660':'sk','035420':'nv'}.get(code,'d'+code)
     if old:
-        kind=next(kind for ver,kind in [('q54','auto'),('q55','latest'),('q512','reviewed')] if digest(ver,code)==data['inputDigest'])
+        kind=route_for(code,version)
         path=kind+'/'+path
     await page.goto(URL+'analyze/#'+path)
     await button('답하러 가기').click()
@@ -72,7 +76,7 @@ async def run(b,code,old):
         fresh=study('active',code)
         group=page.get_by_role('group',name=fresh['questions'][0]['question'],exact=True)
         await group.wait_for()
-        assert '/aligned/' in page.url and not await group.locator('[aria-pressed=true]').count()
+        assert '/'+route_for(code,'active')+'/' in page.url and not await group.locator('[aria-pressed=true]').count()
         assert await page.evaluate("""JSON.parse(localStorage.getItem('naru-analysis-library-v1')).entries[0].analysis.product""")=='ffffffffffffffff'
     assert not issues,issues
     print(code,path,'reopen', 'and separate latest draft' if old else 'and PEG', 'OK',flush=True)
@@ -81,7 +85,7 @@ async def run(b,code,old):
 async def main():
     async with async_playwright() as api:
         b=await api.chromium.launch(executable_path='/usr/bin/chromium',headless=True)
-        for code in sys.argv[2:] or ['000890','035720','036580','189690','030200']:
+        for code in [s for s in sys.argv[2:] if s!='--q518'] or ['000890','035720','036580','189690','030200']:
             await run(b,code,code!='000890')
         await b.close()
 asyncio.run(main())

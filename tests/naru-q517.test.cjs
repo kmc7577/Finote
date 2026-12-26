@@ -8,7 +8,7 @@ const {reviewed}=require('../landing/scripts/reviewed.mjs');
 const {aligned,updatedMix}=require('../landing/scripts/aligned.mjs');
 const {revenueCoverage,chartRows}=require('../landing/lib/revenue-coverage.ts');
 const old=require('../landing/lib/q512-catalog.json');
-const current=require('../landing/lib/active-catalog.json');
+const current=require('../landing/lib/q517-catalog.json');
 const mix=require('../landing/lib/q517-mix.json');
 const issuers={};
 for(let n=1;n<=20;n++)for(const patch of require('../landing/q4/'+String(n).padStart(2,'0')+'.json')){
