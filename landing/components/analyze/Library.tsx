@@ -8,6 +8,8 @@ import {
 import { issuers } from "@/lib/company-list";
 import { ENGINE_BASE, fmt } from "@/lib/engine";
 import { changeFeedback, encodeFeedback, feedbackPrefix, listFeedback, type FeedbackRecord } from "@/lib/feedback";
+import {receiptKeys,receiptPrefix,surveyEnabled} from "@/lib/survey";
+import SurveySend from "./SurveySend";
 import { exactProduct, productFor } from "@/lib/product-catalog";
 import { methodName, type Input, type Output } from "@/lib/report-types";
 import { saveFile } from "@/lib/save-file";
@@ -245,7 +247,10 @@ function Backup({rows,refresh}:{rows:Entry[];refresh:()=>void}) {
 }
 
 function loadFeedback() {
-  try { return listFeedback(localStorage); }
+  try {
+    const saved=listFeedback(localStorage);
+    return {...saved,other:surveyEnabled?receiptKeys().filter(key=>!saved.rows.some(row=>row.key===key)):[]};
+  }
   catch { return null; }
 }
 
@@ -255,7 +260,7 @@ function FeedbackList() {
   const [message,setMessage]=useState("");
   useEffect(()=>{
     function sync(e:StorageEvent) {
-      if (!e.key || e.key.startsWith(feedbackPrefix)) {
+      if (!e.key || e.key.startsWith(feedbackPrefix)||e.key.startsWith(receiptPrefix)) {
         setData(loadFeedback());
         setDeleting(undefined);
         setMessage("");
@@ -275,7 +280,8 @@ function FeedbackList() {
   }
   async function download() {
     try {
-      const latest=listFeedback(localStorage);
+      const latest=loadFeedback();
+      if (!latest) throw Error();
       setData(latest);
       if (!latest.rows.length) throw Error();
       const file=new Blob([encodeFeedback(latest.rows)],{type:"application/json"});
@@ -284,27 +290,34 @@ function FeedbackList() {
     } catch { setMessage("응답을 내보내지 못했어요. 저장한 응답을 확인해 주세요."); }
   }
   return <details className="mt-4 border-t border-line py-1">
-    <summary className={action}>설문 응답{data && " "+data.rows.length+"건"}</summary>
+    <summary className={action}>설문 응답{data && " "+data.rows.length+"건"+(data.other.length?" · 전송 기록 "+data.other.length+"건":"")}</summary>
     {!data ? <Note tone="warn">설문을 읽을 수 없어요. 브라우저 저장 권한을 확인해 주세요.</Note> : <>
       {data.skipped>0 && <Note tone="warn">읽지 못한 응답 {data.skipped}건은 그대로 두고 목록과 파일에서 제외했어요.</Note>}
       {data.rows.length ? <>
-        <p>이 브라우저에 회사와 질문 버전별로 마지막 응답만 남아요. 나루에 전송하지 않아요.</p>
+        <p>이 브라우저에 회사와 질문 버전별로 마지막 응답만 남아요. {surveyEnabled?"브라우저에서 지워도 보낸 응답은 남아요. 전송을 취소하려면 ‘나루에서 삭제’를 눌러 주세요.":"나루에 전송하지 않아요."}</p>
         <ul>{data.rows.map(row=>{
           const older=productFor(row.code)?.digest!==row.digest;
           return <li key={row.key} className="border-b border-line pt-3">
             <p className="font-semibold text-ink">{row.text}</p>
+            <SurveySend storageKey={row.key} row={row}/>
             <div className="flex flex-wrap items-center gap-x-4">
               <span className="text-note text-muted">{older?"이전 질문":"현재 질문"}{row.savedAt && " · "+new Date(row.savedAt).toLocaleString("ko-KR")}</span>
               {deleting?.key===row.key ? <>
                 <Btn variant="dark" onClick={()=>remove(deleting)}>응답 삭제</Btn>
                 <Btn onClick={()=>setDeleting(undefined)}>취소</Btn>
-              </> : <button type="button" className={action} onClick={()=>{setDeleting(row);setMessage("");}}>응답 지우기</button>}
+              </> : <button type="button" className={action} onClick={()=>{setDeleting(row);setMessage("");}}>{surveyEnabled?"이 브라우저에서 지우기":"응답 지우기"}</button>}
             </div>
           </li>;
         })}</ul>
         <p className="mt-3">설문만 JSON 파일에 담아요. 분석과 메모는 포함하지 않아요. 파일은 누구나 읽을 수 있어요.</p>
         <button type="button" className={action} onClick={download}>설문 응답 내보내기</button>
       </> : !data.skipped && <p>이 브라우저에 저장한 설문 응답이 없어요.</p>}
+      {data.other.map(k=>{
+        const code=k.slice(feedbackPrefix.length,feedbackPrefix.length+6);
+        return <div className="mt-3" key={k}>{productFor(code)?.name??code} · 전송 기록
+          <SurveySend storageKey={k}/>
+        </div>;
+      })}
     </>}
     <p role="status">{message}</p>
   </details>;

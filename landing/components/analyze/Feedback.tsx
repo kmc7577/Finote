@@ -4,6 +4,10 @@ import {
   changeFeedback, feedbackKey, feedbackOption, matchingOption, readFeedback, type Option,
 } from "@/lib/feedback";
 
+import SurveySend from "./SurveySend";
+import {surveyEnabled} from "@/lib/survey";
+import {productFor} from "@/lib/product-catalog";
+
 function load(key:string) {
   try { return readFeedback(localStorage,key); }
   catch { return undefined; }
@@ -41,7 +45,7 @@ export default function Feedback({code,name,options,studyDigest}:{code:string;na
       const next=option?feedbackOption(code,name,option):null;
       setSaved(changeFeedback(localStorage,key,saved??null,next));
       setUnsaved(undefined);
-      setStatus(option?"이 브라우저에 저장했어요.":"저장한 응답을 지웠어요.");
+      setStatus(option?"이 브라우저에 저장했어요.":"이 브라우저의 응답을 지웠어요.");
     } catch {
       setSaved(load(key));
       setUnsaved(option);
@@ -61,10 +65,10 @@ export default function Feedback({code,name,options,studyDigest}:{code:string;na
 
   return <section className="my-6 border-y border-line py-5">
     <label htmlFor="hard-question" className="block text-lg font-bold">이번 분석에서 가장 답하기 어려웠던 질문은 무엇인가요?</label>
-    <p id="survey-help" className="mt-1 text-base text-muted">선택 사항이에요. 이 브라우저에만 자동 저장하고 나루에 전송하지 않아요. 이전 설문 응답도 ‘내 분석’에서 볼 수 있어요.</p>
+    <p id="survey-help" className="mt-1 text-base text-muted">선택 사항이에요. {surveyEnabled?"고르기만 하면 이 브라우저에만 저장돼요.":"이 브라우저에 저장돼요. ‘내 분석’에서 다시 볼 수 있어요."}</p>
     <select id="hard-question" aria-describedby="survey-help" className="mt-3 min-h-12 w-full min-w-0 max-w-full rounded-xl border border-muted bg-paper px-3"
       value={current?.id??""} onChange={e=>choose(options.find(o=>o.id===e.target.value))}>
-      <option value="">{unsaved?"변경 취소":current?"선택 안 함":"질문 선택하기"}</option>
+      <option value="">{unsaved?"변경 취소":current?(surveyEnabled?"이 브라우저에서 지우기":"선택 안 함"):"질문 선택하기"}</option>
       {options.map((o,i)=><option key={o.id} value={o.id}>{o.id==="none"?o.text:(i+1)+". "+o.text}</option>)}
     </select>
     {current && <p className="mt-2 text-ink-soft">{current.text}</p>}
@@ -73,10 +77,11 @@ export default function Feedback({code,name,options,studyDigest}:{code:string;na
       <span role="status" className="text-muted">{status || (!unsaved && message)}</span>
       {current && <>
         {unsaved && <button type="button" className="min-h-11 font-bold text-blue" onClick={()=>choose(current)}>다시 저장</button>}
-        <button type="button" className="min-h-11 font-bold text-blue" onClick={()=>copy(current)}>의견 복사</button>
-        <button type="button" className="min-h-11 font-semibold text-muted" onClick={()=>choose()}>{unsaved?"변경 취소":"응답 지우기"}</button>
+        {(unsaved||!surveyEnabled)&&<button type="button" className="min-h-11 font-bold text-blue" onClick={()=>copy(current)}>의견 복사</button>}
+        {(unsaved||!surveyEnabled)&&<button type="button" className="min-h-11 font-semibold text-muted" onClick={()=>choose()}>{unsaved?"변경 취소":"응답 지우기"}</button>}
       </>}
     </div>
+    <SurveySend storageKey={key} row={saved??undefined} canSend={!unsaved && !!current && !!studyDigest && productFor(code)?.digest===studyDigest}/>
     {manual&&current&&<textarea aria-label="복사할 의견" className="w-full" readOnly value={feedbackOption(code,name,current).text} onFocus={e=>e.target.select()}/>}
   </section>;
 }
