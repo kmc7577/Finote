@@ -5,7 +5,7 @@ import prior from '../lib/q517-catalog.json' with {type:'json'};
 // Frozen Q5.17 presentation benchmarks, in fractions. Never recompute on navigation.
 // These are spacing decisions, not estimates of company volatility or user preferences.
 const medianGap=0.0604693285537647;
-const largeFirstStep=0.15840614613107823;
+export const largeFirstStep=0.15840614613107823;
 
 export function spacePair(small,large) {
   assert(Number.isFinite(large) && small>0 && large>small);

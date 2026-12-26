@@ -1,4 +1,5 @@
 "use client";
+import { scaleNote } from "@/lib/product-story";
 import { useEffect, useRef, useState } from "react";
 import { ENGINE_BASE, fmt, nextRequest, projectionWorker } from "@/lib/engine";
 import { hasBreakdown } from "@/lib/revenue-coverage";
@@ -110,6 +111,7 @@ function AnswerPreview({q,index,output,revenue}:{q:Question;index?:number;output
         : <>
           <p className="font-bold text-blue-deep">{q.driver} {rateText(answer.pct)}
             {q.relativeLabels && Math.abs(answer.pct)>=50 && <span> · 기존의 약 {(1+answer.pct/100).toLocaleString("ko-KR",{maximumFractionDigits:2})}배</span>}</p>
+          {scaleNote(q,index) && <p className="text-note text-ink-soft">{scaleNote(q,index)}</p>}
           <dl className="mt-1 flex flex-wrap gap-x-6 gap-y-1">
             <div className="flex flex-wrap items-baseline gap-x-2"><dt>{revenue}</dt><dd className="text-lg font-bold"><Delta value={effect.sales}/></dd></div>
             <div className="flex flex-wrap items-baseline gap-x-2"><dt>영업이익</dt><dd className="text-lg font-bold"><Delta value={effect.op}/></dd></div>
@@ -289,7 +291,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
       <p className="text-[0.8125rem] text-muted">{input.period} · {q.source}</p>
       <p><b>이익을 계산할 때</b> · {plainCost(input.cost.groups?.[q.group]?.why || input.cost.why)}</p>
       <p><b>변화 폭의 근거</b> · {basis(q,answers[q.id])}</p>
-      <p>{evidence(q)}</p>
+      <p>{evidence(q,answers[q.id])}</p>
     </Details>
     <CompanyInsights key={"insights-"+q.id} code={input.code} compact/>
     </div>
@@ -380,7 +382,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
           <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-note font-medium text-blue underline decoration-blue/30 underline-offset-4 [&::-webkit-details-marker]:hidden">{v?"왜 이만큼 달라졌나요?":"이 답 자세히 보기"}</summary>
           <div className="max-w-3xl space-y-2 pb-2 leading-relaxed text-ink-soft">
             <p>{revenue} <Delta value={e.sales}/>, 영업이익 <Delta value={e.op}/>{byValue && <>, 한 주의 가치 <Delta value={e.value} perShare/></>}</p>
-            <p>{e.scope}</p><p>{basis(qs[i],choice)}</p><p>{evidence(qs[i])}</p>
+            <p>{e.scope}</p><p>{basis(qs[i],choice)}</p><p>{evidence(qs[i],choice)}</p>
           </div>
         </details>
         </div>

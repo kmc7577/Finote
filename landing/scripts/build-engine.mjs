@@ -1,3 +1,4 @@
+import {strengthen} from "./strengthen.mjs";
 import {spaced} from "./spacing.mjs";
 import {aligned, updatedMix} from "./aligned.mjs";
 import {reviewed} from "./reviewed.mjs";
@@ -191,7 +192,10 @@ for (const [code, entry] of Object.entries(catalog)) {
   const previous=automatic(data,options);
   const baseline=reviewed(previous);
   const previousDefault=aligned(baseline,peerReview);
-  const selected=spaced(previousDefault);
+  const prior519=spaced(previousDefault);
+  const selected=strengthen(prior519);
+  if (selected!==prior519)
+    fs.writeFileSync(path.join(studyDir,code+"-"+prior519.inputDigest+".json"),JSON.stringify(prior519));
   if (selected!==previousDefault)
     fs.writeFileSync(path.join(studyDir,code+"-"+previousDefault.inputDigest+".json"),JSON.stringify(previousDefault));
   if (selected!==baseline) {

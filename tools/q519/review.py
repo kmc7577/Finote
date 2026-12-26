@@ -6,7 +6,7 @@ from source import reconstruct
 
 ROOT=Path(__file__).resolve().parents[2]
 source,out,archive=map(Path,sys.argv[1:4])
-catalog=json.loads((ROOT/'landing/lib/active-catalog.json').read_bytes())
+catalog=json.loads((ROOT/'landing/lib/q519-catalog.json').read_bytes())
 companies={c:json.loads((ROOT/'landing/out/engine/studies'/f"{c}-{v['digest']}.json").read_bytes()) for c,v in catalog.items()}
 evidence=json.loads(source.read_bytes())
 def observe(rows,h):

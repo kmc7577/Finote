@@ -1,8 +1,12 @@
+type BasisCheck = {
+  revised:boolean; market:boolean; label:string; n:number; ind:number|null; pooled:boolean;
+  risk:number; raw:number[]; limit:string; finding:string; source:string; ref:string;
+};
 export type Question = {
   active: boolean; id: string; group: string; base_won: number; product: string; driver: string; question: string;
   source:string; axis:"price"|"quantity"|"balance"|"spend";
   relativeLabels?:boolean;
-  calibration:{spacing?:{version:string;original:number[]};fallback?:{why:string}|null;status?:string[];rates:number[];grade:string;why:string;limit:string;method:string;n:number;version:string;
+  calibration:{review520?:{up?:BasisCheck;down?:BasisCheck};spacing?:{version:string;original:number[]};fallback?:{why:string}|null;status?:string[];rates:number[];grade:string;why:string;limit:string;method:string;n:number;version:string;
     horizon:number;source:string;parts:number;years?:number[];up?:number;down?:number};
   lead: string; scope: string; choices: string[];
 };
