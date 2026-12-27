@@ -61,7 +61,7 @@ export const client=String.raw`"use strict";
       if(version!==epoch)return;
       data=v;
       el("status").textContent=new Date(v.asOf).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"})+" 한국 시간 · "+(v.open?"접수 중":"접수 중지");
-      el("counts").textContent="현재 버전 "+num(v.total)+" · 어려움 없음 "+num(v.none)+" · 이전 버전 "+num(v.previous);
+      el("counts").textContent="전체 · 현재 버전 "+num(v.total)+" · 어려움 없음 "+num(v.none)+" · 이전 버전 "+num(v.previous);
       el("stats").hidden=false;show();
     }catch{
       if(version===epoch){clear();el("status").textContent="집계를 열 수 없어요. 관리자 인증과 서버 상태를 확인해 주세요.";}
@@ -71,4 +71,8 @@ export const client=String.raw`"use strict";
   el("refresh").onclick=load;
   window.addEventListener("pagehide",()=>{epoch++;clear();el("search").value="";});
   window.addEventListener("pageshow",load);
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){epoch++;clear();}else load();
+  });
+  setInterval(()=>{if(!document.hidden)load();},120000);
 })();`;

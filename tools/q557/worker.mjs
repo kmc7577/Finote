@@ -21,13 +21,21 @@ export function buildWorker(catalog){
     async fetch(req,env){
       try{
         const u=new URL(req.url),path=u.pathname,now=Date.now();
-        if(!local(u)&&(u.protocol!=="https:"||u.origin!==env.PUBLIC_ORIGIN||env.RELEASE!=="reviewed"))return error(404);
+        if(!local(u)&&(u.protocol!=="https:"||u.origin!==env.PUBLIC_ORIGIN))return error(404);
+        const live=local(u)||env.RELEASE==="reviewed";
+        if(!live&&env.RELEASE!=="withdraw-only")return error(404);
+        if(!live && path!=="/api/guest/v1"){
+          if(req.method!=="GET")return error(404);
+          if(path==="/withdraw.js")return reply(removeScript,200,"text/javascript");
+          if(path==="/"||path==="/withdraw/"||path==="/analyze/")return reply(removePage,200,"text/html");
+          return error(404);
+        }
         if(path==="/api/guest/v1"){
           if(u.search||!env.DB)return error(400);
           if(req.method==="GET"){
-            if(!enabled(env,u))return reply({open:false});
+            if(!enabled(env,u))return reply({open:false,now});
             const g=await ready(env.DB,now);
-            return reply({open:!!(g.healthy&&g.available),notice});
+            return reply({open:!!(g.healthy&&g.available),notice,now});
           }
           if(req.method!=="POST")return error(405);
           if(req.headers.get("Origin")!==u.origin||
@@ -60,3 +68,29 @@ export function buildWorker(catalog){
     }
   };
 }
+
+const removePage=`<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나루 · 설문 철회</title><style>body{max-width:40rem;padding:5%;margin:auto;font:1.1rem/1.7 system-ui;color:#172339}button{padding:1rem;font:inherit;color:white;background:#204ecc;border:0;border-radius:1rem}</style>
+<main><h1>나루 베타를 쉬고 있어요</h1><p>이 브라우저로 보낸 설문만 철회할 수 있어요. 분석과 메모는 그대로 남아요.</p><p id="status" role="status"></p><button disabled>설문 모두 철회하기</button></main><script src="/withdraw.js"></script></html>`;
+const removeScript=String.raw`const btn=document.querySelector("button"),msg=document.getElementById("status");
+async function update(remove){
+  btn.disabled=true;
+  try{
+    const keys=Object.keys(localStorage).filter(k=>/^naru-guest-v1:\d{6}:[a-f0-9]{16}$/.test(k));
+    if(!remove){
+      msg.textContent=keys.length?"이 기기에 전송 기록이 "+keys.length+"건 있어요.":"남은 전송 기록이 없어요.";
+      btn.disabled=!keys.length;
+      return;
+    }
+    for(const k of keys){
+      const r=localStorage.getItem(k);
+      const t=JSON.parse(r).token;
+      if(!/^[a-f0-9]{64}$/.test(t))throw Error();
+      const v=await fetch("/api/guest/v1",{method:"POST",credentials:"omit",redirect:"error",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"withdraw",token:t}),signal:AbortSignal.timeout(10000)});
+      if(!v.ok||(await v.json()).status!=="removed")throw Error();
+      if(localStorage.getItem(k)===r)localStorage.removeItem(k);
+    }
+    msg.textContent="설문을 철회했어요.";
+  }catch{msg.textContent="철회를 확인하지 못했어요. 저장 설정과 연결을 확인하고 다시 시도해 주세요.";btn.disabled=false;}
+}
+btn.onclick=()=>update(true);update(false);`;

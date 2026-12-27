@@ -9,6 +9,7 @@ import type { First } from "@/lib/questions.server";
 import {invited,restricted} from "@/lib/cohort";
 import { PICKS } from "@/lib/picks";
 
+const guest=process.env.NEXT_PUBLIC_NARU_GUEST==="1";
 const PAGE_SIZE = 20;
 const normalize = (value: string) => value.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
 
@@ -34,6 +35,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
   const [saved, setSaved] = useState<Saved>({ drafts: [], custom: [] });
   // 기존 앱의 list()와 같은 순서: 자세한 자료가 있는 회사, 직접 넣은 회사, 나머지 상장사
   const all = useMemo(() => {
+    if(guest)return issuers.filter(c=>productFor(c.code));
     if(restricted)return issuers.filter(c=>invited(c.code));
     const own = issuers.filter((c) => !c.id.startsWith("d"));
     return [...own, ...saved.custom, ...issuers.filter((c) => c.id.startsWith("d"))];
@@ -93,10 +95,10 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
   return (
     <>
       <h1 className="font-bold text-[1.5rem] leading-snug tracking-[-0.03em] text-ink sm:text-[2.25rem]">
-        어떤 회사의 가치를 계산해 볼까요?
+        {guest?"어떤 회사의 미래를 예상해 볼까요?":"어떤 회사의 가치를 계산해 볼까요?"}
       </h1>
       <label htmlFor="company-search" className="mt-3 block text-lg leading-relaxed text-ink-soft">
-        {process.env.NEXT_PUBLIC_NARU_GUEST==="1" && "로그인 없이 시작해요. "}제품이나 회사 이름, 종목코드로 찾아보세요.
+        {guest && "로그인 없이 시작해요. "}제품이나 회사 이름, 종목코드로 찾아보세요.
       </label>
       <div className="mt-6 flex h-16 max-w-2xl items-center gap-2 rounded-2xl border-2 border-blue bg-paper pl-4 pr-1 focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-blue">
         <svg viewBox="0 0 24 24" className="size-6 shrink-0 text-blue" aria-hidden="true">
@@ -129,7 +131,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
       <p className="mt-3 text-sm text-muted" role="status" aria-atomic="true">
         {!term && restricted ? `이번 초대에서는 ${products.length}곳을 분석할 수 있어요.` : !term ? `${products.length}개 회사는 제품에 관한 질문에 답하며 분석할 수 있어요.`
           : matches.length ? `${matches.length.toLocaleString("ko-KR")}곳을 찾았어요.${matches.length > found.length ? ` 먼저 ${found.length}곳을 보여 드려요.` : ""}`
-          : "일치하는 회사가 없어요. 이름을 줄이거나 종목코드 6자리로 찾아보세요."}
+          : guest ? "베타에 참여하는 200개 회사에서 찾지 못했어요. 회사 이름이나 종목코드를 확인해 주세요." : "일치하는 회사가 없어요. 이름을 줄이거나 종목코드 6자리로 찾아보세요."}
       </p>
 
       {term ? (
@@ -155,7 +157,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
         </>
       ) : (
         <>
-          {!restricted && saved.drafts.length > 0 && (
+          {!guest && !restricted && saved.drafts.length > 0 && (
             <section className="mt-12">
               <h2 className="text-lg font-bold text-ink">이어서 할 분석</h2>
               <ul className={`mt-3 border-t border-line ${list}`}>

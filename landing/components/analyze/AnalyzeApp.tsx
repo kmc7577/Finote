@@ -61,7 +61,7 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
   const old = !!reviewed && step === "old";
   const product = !!reviewed && !old && !calculator;
   const profile = !!issuer && !reviewed && !step && !saved && !calculator;
-  const outside = restricted && !!route && !menu && (!issuer || !invited(issuer.code) || old || resume || (!saved && route.includes("/")));
+  const outside = (guestMode && !!route && !menu && !saved && !resume && (!reviewed || old || route.includes("/"))) || restricted && !!route && !menu && (!issuer || !invited(issuer.code) || old || resume || (!saved && route.includes("/")));
   const needEngine = !outside && !!route && !menu && !profile && !product;
   const ready = !needEngine || isReady();
 
@@ -136,8 +136,8 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
         <p role="status" className="route-wait px-5 pt-8 text-center text-ink-soft">회사 자료를 여는 중이에요.</p>
         <div className={"@container mx-auto max-w-5xl px-5 sm:px-8 " + (product ? "" : "pt-8 sm:pt-12")}>
           {outside ? <Card>
-            <h1 className="text-xl font-bold">이번 초대에서 분석할 수 없는 회사예요</h1>
-            <a href="#" className="inline-block py-4 font-semibold text-blue">참여 회사 보기</a>
+            <h1 className="text-xl font-bold">{guestMode?"베타에 포함되지 않은 분석이에요":"이번 초대에서 분석할 수 없는 회사예요"}</h1>
+            <a href="#" className="inline-block py-4 font-semibold text-blue">분석할 회사 찾기</a>
           </Card> : error && needEngine ? (
             <Card>
               <h1 className="text-xl font-bold text-ink">계산 자료를 불러오지 못했어요</h1>

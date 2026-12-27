@@ -214,7 +214,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
   }
   const back = <Btn variant="ghost" className="-ml-6" onClick={()=>go(page-1)}>이전</Btn>;
   const inputRoute=route.split("/").at(-1);
-  const old = restricted ? null : <Btn variant="ghost" className="-ml-6" onClick={()=>{location.hash = "#"+inputRoute+"/old";}}>기존 분석과 저장 기록 열기</Btn>;
+  const old = restricted || process.env.NEXT_PUBLIC_NARU_GUEST==="1" ? null : <Btn variant="ghost" className="-ml-6" onClick={()=>{location.hash = "#"+inputRoute+"/old";}}>기존 분석과 저장 기록 열기</Btn>;
   // 강 그림. 평가법을 고르기 전에는 영업이익, 리포트에서는 한 주의 가치로 건넌다.
   // Keep the same DOM while an answer on the report is being recalculated.
   // Never reuse a different method or a different comparison on a new page.
@@ -267,6 +267,9 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
       <Btn variant="primary" disabled={!output} onClick={()=>go(1)}>{output?"답하러 가기":"계산 준비 중"}</Btn>
     </div>
     <p className="mt-4 max-w-3xl text-lg leading-relaxed text-ink-soft">{input.intro}</p>
+    {process.env.NEXT_PUBLIC_NARU_GUEST==="1" && <p className="mt-3 font-semibold text-blue-deep">
+      질문 {n}개에 답하면 예상 실적을 볼 수 있어요.{!input.peerProfile&&" 평가 자료가 부족하면 한 주 가치는 표시하지 않아요."}
+    </p>}
     {!input.intro.includes("2027") && <div className="mt-5 flex flex-wrap gap-x-3 gap-y-1 text-note font-semibold text-muted">
       <span>{input.period} 실적</span><span aria-hidden>→</span><span className="text-blue">{input.target_period} 전망</span>
     </div>}

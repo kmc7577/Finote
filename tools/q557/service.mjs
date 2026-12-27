@@ -65,16 +65,19 @@ export async function apply(db,body,now){
     }
     return [200,{status:"removed"}];
   }
-  if(until<=now)return [409,"expired"];
+  if(until<=now){
+    const existing=await bind(db,"SELECT expires FROM feedback WHERE digest=? AND code=? AND version=? AND choice=? AND notice=? AND expires>?",hash,body.code,body.digest,body.id,notice,now).first();
+    return existing?[200,{status:"accepted",expires:existing.expires}]:[410,"expired"];
+  }
   const [g,,row]=await db.batch([q.check,bind(db,`INSERT INTO feedback
     SELECT ?6,?7,?8,?9,?10,?11,?12 WHERE ${room} AND ${ok} ON CONFLICT(digest) DO NOTHING`,
     ...q.args,hash,body.code,body.digest,body.id,notice,now,now+30*day),
     bind(db,"SELECT expires FROM feedback WHERE digest=? AND code=? AND version=? AND choice=? AND notice=? AND expires>?",
-      hash,body.code,body.digest,body.id,notice,now),q.charge]);
+      hash,body.code,body.digest,body.id,notice,now)]);
+  if(row.results.length)return [200,{status:"accepted",expires:row.results[0].expires}];
   if(!g.results[0].healthy)return [503,"closed"];
   if(!g.results[0].available)return [429,"limited"];
-  if(!row.results.length)return [409,"conflict"];
-  return [200,{status:"accepted",expires:row.results[0].expires}];
+  return [409,"conflict"];
 }
 export async function summary(db,catalog,now){
   const [g,rows]=await db.batch([gate(db,"save",now).check,

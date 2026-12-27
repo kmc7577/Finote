@@ -94,7 +94,7 @@ def test(browser,i,code):
     if i==0:
         search.fill("갤럭시")
         expect(p.locator('ul[aria-label="검색 결과"] a').first).to_contain_text("삼성전자")
-        search.fill("한")
+        search.fill("0")
         p.get_by_role("button",name=re.compile("곳 더 보기")).click()
         expect(p.locator('ul[aria-label="검색 결과"] a').nth(20)).to_be_focused()
     search.fill(code)
@@ -102,7 +102,7 @@ def test(browser,i,code):
     expect(results).to_have_count(1)
     results.first.click()
     btn("답하러 가기").click()
-    if i==5:p.evaluate("document.documentElement.style.fontSize='200%'")
+    if i%6==5:p.evaluate("document.documentElement.style.fontSize='200%'")
     d=catalog[code]["digest"]
     study=load(f"landing/public/engine/studies/{code}-{d}.json")
     qs=[q for q in study["questions"] if q["active"]]
@@ -138,8 +138,12 @@ def test(browser,i,code):
         assert len(posts)==1 and posts[0]["digest"]==d and posts[0]["id"]==qs[0]["id"]
         p.reload()
         expect(p.locator("[data-guest]")).to_contain_text("접수됐어요",timeout=12000)
+        p.evaluate("() => {const now=Date.now();Date.now=()=>now+31*86400000;window.dispatchEvent(new Event('storage'));}")
         btn("철회하고 삭제하기").click()
         expect(p.locator("[data-guest] select")).to_be_visible()
+        expect(p.locator("[data-guest]")).to_contain_text("설문을 철회했어요")
+        p.reload()
+        p.locator("[data-guest] select").wait_for()
         assert len(posts)==2 and posts[1]==dict(action="withdraw",token=posts[0]["token"])
     else:assert not posts
     if i>=10:
