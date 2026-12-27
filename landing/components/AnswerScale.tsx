@@ -16,7 +16,7 @@ export function AnswerScale({
 }) {
   return (
     <div role="group" aria-label={label}>
-      <div className={`grid overflow-hidden rounded-2xl border border-[#8b9ab8] ${compact ? "grid-cols-[repeat(auto-fit,minmax(min(100%,3.4rem),1fr))]" : "md:grid-cols-5"}`}>
+      <div className={`grid overflow-hidden rounded-2xl border border-[#7f8dab] ${compact ? "grid-cols-[repeat(auto-fit,minmax(min(100%,3.4rem),1fr))]" : "md:grid-cols-5"}`}>
         {choices.slice(0, 5).map((c, i) => {
           const on = picked === i;
           return (

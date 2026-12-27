@@ -53,8 +53,9 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
   })), [all, products, firsts]);
   const term = normalize(q);
   const matches = term ? index.filter(({ name, code, terms }) => name.includes(term) || code.includes(term) || terms.some(v=>v.text.includes(term))) : [];
-  const rank = ({ name, code }: typeof index[number]) =>
-    name === term || code === term ? 0 : name.startsWith(term) || code.startsWith(term) ? 1 : name.includes(term) ? 2 : 3;
+  const rank = ({ name, code, terms }: typeof index[number]) =>
+    name === term || code === term ? 0 : term.length>1 && terms.some(v=>v.text.startsWith(term)) ? 1 :
+      name.startsWith(term) || code.startsWith(term) ? 2 : name.includes(term) ? 3 : 4;
   const found = matches.sort((a, b) => rank(a) - rank(b)).slice(0, limit);
   const results=useRef<HTMLUListElement>(null);
   const reveal=useRef<number|null>(null);
@@ -97,7 +98,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
       <label htmlFor="company-search" className="mt-3 block text-lg leading-relaxed text-ink-soft">
         제품이나 회사 이름, 종목코드로 찾아보세요.
       </label>
-      <div className="mt-6 flex h-16 max-w-2xl items-center gap-2 rounded-2xl border-2 border-blue bg-paper pl-4 pr-1 focus-within:ring-4 focus-within:ring-blue/25">
+      <div className="mt-6 flex h-16 max-w-2xl items-center gap-2 rounded-2xl border-2 border-blue bg-paper pl-4 pr-1 focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-blue">
         <svg viewBox="0 0 24 24" className="size-6 shrink-0 text-blue" aria-hidden="true">
           <circle cx="10.7" cy="10.7" r="7.3" fill="none" stroke="currentColor" strokeWidth="2" />
           <path d="m16 16 5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -145,7 +146,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
           {matches.length > limit && (
             <button
               type="button"
-              className="mt-4 min-h-12 rounded-full border border-blue/40 px-6 font-semibold text-blue hover:bg-blue-tint"
+              className="mt-4 min-h-12 rounded-full border border-blue/70 px-6 font-semibold text-blue hover:bg-blue-tint"
               onClick={() => {reveal.current=found.length;setLimit(n=>n+PAGE_SIZE);}}
             >
               {Math.min(PAGE_SIZE, matches.length - limit)}곳 더 보기
