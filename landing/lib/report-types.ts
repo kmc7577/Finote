@@ -1,4 +1,5 @@
 type BasisCheck = {
+  version529?:string;
   note521?:string; method521?:string; block521?:number;
   revised:boolean; market:boolean; label:string; n:number; ind:number|null; pooled:boolean;
   risk:number; raw:number[]; limit:string; finding:string; source:string; ref:string;
@@ -12,6 +13,7 @@ export type Question = {
   lead: string; scope: string; choices: string[];
 };
 export type Input = {
+  parent527?:string; shareReceipts?:string[]; shareLimit?:string;
   spacingVersion?:string;
   automatic?:string;
   study?: {name:string;note:string;paired?:{group:string;moves:[number,number][]};links?:{label:string;url:string}[]};

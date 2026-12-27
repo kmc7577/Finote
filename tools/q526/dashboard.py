@@ -193,7 +193,7 @@ def read(args):
         private(database)
         build=survey.ROOT/'landing/out'
         entries={}
-        for version in ('q519','q520','active'):
+        for version in ('q519','q520','q527','active'):
             entries.update(survey.catalog(build,version))
         with closing(sqlite3.connect(database.as_uri()+'?mode=ro',uri=True)) as db:
             db.execute('PRAGMA query_only=ON')

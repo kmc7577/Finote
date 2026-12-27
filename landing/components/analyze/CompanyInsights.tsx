@@ -72,7 +72,7 @@ function Margin({ data }: { data: History }) {
       {sector ? <>
         <p>같은 해 ‘{sector.name}’ 업종의 영업이익률은 <b>{percent(sector.opm)}</b>예요.</p>
         <p className={styles.source}>한국은행 ECOS 기업경영분석 · {sector.date} 수집<br/>
-          업종은 비상장사도 포함해요. 회사마다 사업 구성이 달라 참고용으로만 봐 주세요.</p>
+          비상장사도 포함한 업종 통계예요. 이 비율은 회사의 이익이나 예상 한 주 가치 계산에 쓰지 않아요.</p>
       </> : <p className={styles.source}>같은 해의 업종 영업이익률은 확인하지 못했어요.</p>}
     </div>
   );
@@ -177,7 +177,7 @@ function LoadHistory({ code,compact,input,output,samsung }: Props) {
       sales={input ? output?.base.salesWon ?? input.engineSalesWon : data.rows.at(-1)![1]}
       op={input ? output?.base.opWon ?? input.engineOpWon : data.rows.at(-1)![2]}
       revenue={data.revenue}/>}
-    {compact && <p className="mb-4 leading-relaxed text-ink-soft">회사 전체의 기록이에요. 이 제품의 판매량이나 가격은 다른 방향으로 움직일 수도 있어요.</p>}
+    {compact && <p className="mb-4 leading-relaxed text-ink-soft">아래는 <b>회사 전체의 연간 실적</b>이에요. 한 제품의 판매량이나 가격은 다르게 움직일 수 있어요.</p>}
     {compact ? <Trend data={data}/> : <details className="mt-4 border-t border-line">
       <summary className="cursor-pointer py-4 font-semibold text-blue">지난 실적과 금액 보기</summary>
       <Trend data={data}/>

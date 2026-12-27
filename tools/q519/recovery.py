@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright, expect
 
 out=Path(sys.argv[1])
 db=sqlite3.connect(out/'test/run.sqlite')
-preview='q527' if '--q527' in sys.argv else 'q524' if '--q524' in sys.argv else 'q520' if '--q520' in sys.argv else 'q519'
+preview='q532' if '--q532' in sys.argv else 'q527' if '--q527' in sys.argv else 'q524' if '--q524' in sys.argv else 'q520' if '--q520' in sys.argv else 'q519'
 url=f'http://127.0.0.1:3520/{preview}/analyze/'
 endpoint='http://127.0.0.1:3520/api/naru-survey/v1'
 def check(token,total):
@@ -67,7 +67,7 @@ with sync_playwright() as pw:
         if w==390:
             q.locator('..').screenshot(path=out/'survey.png')
     page.locator('textarea:visible').last.fill('QA-private-memo')
-    if preview=='q527':
+    if preview in ('q527','q532'):
         expect(page.locator('summary').filter(has_text='나루 개선에 참여하기')).to_have_count(0)
         page.locator('summary').filter(has_text='분석 경험 더 알려주기').tap()
         page.locator('fieldset select').nth(1).select_option('unsure')
@@ -81,7 +81,7 @@ with sync_playwright() as pw:
     btn('다시 보내기').tap()
     page.get_by_text('나루에 보냈어요.',exact=True).wait_for()
     assert calls[0]==calls[1]
-    if preview=='q527':
+    if preview in ('q527','q532'):
         assert calls[0]['extra']==dict(value='unsure',comment='가상설문의견')
         assert not page.evaluate("JSON.stringify(localStorage).includes('가상설문의견')")
     check(calls[0]['token'],1)

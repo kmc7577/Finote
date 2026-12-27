@@ -110,7 +110,7 @@ def check(server,ctx,code,measured,out):
 
 if __name__=='__main__':
     build,catalog,out=map(Path,sys.argv[1:4])
-    with tempfile.TemporaryDirectory() as d, beta.local_server(build,Path(d),collect=True,measure=True,catalog=catalog,base_path='/q527') as server:
+    with tempfile.TemporaryDirectory() as d, beta.local_server(build,Path(d),collect=True,measure=True,catalog=catalog,base_path=sys.argv[4] if len(sys.argv)>4 else '/q527') as server:
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
             with sync_playwright() as pw:
