@@ -1,0 +1,42 @@
+name: NARU guest checks
+on:
+  push:
+    branches: [codex/naru-q557-guest-beta]
+permissions:
+  contents: read
+concurrency:
+  group: naru-guest-check
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_NARU_GUEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/*.test.cjs
+      - run: npm ci --no-fund --no-audit
+        working-directory: landing
+      - run: npm run build
+        working-directory: landing
+      - run: node tools/q557/catalog.mjs
+      - run: npx --no-install tsc --noEmit
+        working-directory: landing
+      - run: npx --no-install eslint components/analyze components/AnswerScale.tsx lib/questions.server.ts
+        working-directory: landing
+      - name: Check guest survey and browser paths
+        run: |
+          if [ -f tools/q557/test.mjs ]; then node --test tools/q557/test.mjs; fi
+          if [ -f tools/q557/browser.py ]; then
+            python -m pip install playwright==1.55.0
+            python -m playwright install chromium
+            python tools/q557/browser.py
+          fi
+      - run: node scripts/finote-qa-all.cjs > /dev/null
