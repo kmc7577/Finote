@@ -25,7 +25,7 @@ export function MethodIntro({input,report,blocked}:{input:Input;report:Report;bl
  const {method:id,valuation,comparison}=report;
  const reason=id===input.recommended ? plainReason(input) : undefined;
  const unit:Record<string,string>={per:"한 주당 이익","per-normal":"평소 한 주당 이익",pbr:"한 주당 순자산",psr:"한 주당 매출",pffo:"한 주당 운영 이익"};
- const amount=valuation.steps.find(([k])=>k==="주당 기준")?.[1];
+ const amount=valuation.steps.find(([k,,u])=>k==="주당 기준" && u==="원")?.[1];
  const multiple=comparison?.base ?? valuation.inputs?.multiple;
  const formula=!blocked && typeof amount==="number" && typeof multiple==="number";
  return <section className="mt-7 max-w-3xl rounded-2xl bg-blue-tint p-4 leading-relaxed sm:p-6">
@@ -38,7 +38,7 @@ export function MethodIntro({input,report,blocked}:{input:Input;report:Report;bl
       {formula && <> {multiple.toLocaleString("ko-KR",{maximumFractionDigits:4})}배</>} = 예상 한 주 가치
     </p>
     {comparison && <>
-      <p className="mt-2">배수는 이 금액의 몇 배로 평가할지를 뜻해요. 기본 배수는 비교기업을 같은 비중으로 봤을 때의 값이에요. 다음 단계에서 한 곳을 고르면 배수가 달라질 수 있어요.</p>
+      <p className="mt-2">배수는 한 주를 {unit[id]}의 몇 배로 볼지 나타내요. 우선 비슷한 회사들을 똑같이 반영했어요. 다음에 한 곳을 고르면 그 회사의 과거 배수를 더 많이 반영해요.</p>
       <p className="mt-1 text-[0.8125rem] text-muted">{peerSummary(input,comparison).source}</p>
     </>}
   </>}
@@ -67,7 +67,7 @@ export default function Learn(){
    <input className="block w-full accent-blue my-2 h-10" aria-valuetext={factor+"배"} type="range" min="0" max="3" step="1" value={multiple} onChange={e=>set(Number(e.target.value))}/></label>
    <p className="text-blue font-bold text-2xl" aria-live="polite">{base.toLocaleString("ko-KR")}원 × {factor}배 = {(base*factor).toLocaleString("ko-KR")}원</p>
    <p className="mt-3 text-ink-soft">{book?"순자산에 곱한 배수를 PBR이라고 불러요.":"이익에 곱한 배수를 PER이라고 불러요."} 배수가 커져도 빵집이 실제로 번 돈은 그대로예요.</p>
-   <p className="mt-3 text-sm text-muted">가상의 연습이에요. 실제 분석에서 비교기업으로 배수를 정할 때는 같은 월말의 자기 회사 과거 기록 40%와 비교기업 60%를 섞어요.</p>
+   <p className="mt-3 text-note text-muted">가상의 연습이에요. 나루에서는 분석하는 회사의 과거 배수를 40%, 비슷한 회사들의 과거 배수를 합쳐서 60% 반영해요. 한 곳을 고르면 그 회사만 두 몫으로 계산해요.</p>
   </section>
   <h2 className="text-2xl font-bold mt-10">기업을 보는 16가지 방법</h2>
   <p className="mt-2 mb-4 text-muted">회사의 특성과 자료에 따라 실제로 쓸 수 있는 방법은 달라요.</p>

@@ -63,7 +63,7 @@ test('추천 이유를 풀어 쓰더라도 뒤에 붙은 계산 경고와 다른
 
 test('Q5.22 reviewed explanations require matching issuer, version and source, preserving warnings',()=>{
   const {reasons522}=require('../landing/lib/reasons522.ts');
-  const catalog=require('../landing/lib/active-catalog.json');
+  const catalog=require('../landing/lib/q527-catalog.json');
   assert.ok(Object.keys(reasons522).length>170);
   for(const [code,{before,after,digest}] of Object.entries(reasons522)){
     const input={code,inputDigest:digest,recommendationReason:before};

@@ -1,3 +1,4 @@
+import {adjustMix} from "./tune.mjs";
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import catalog from '../lib/q512-catalog.json' with {type:'json'};
@@ -25,6 +26,7 @@ export function updatedMix(old,d) {
     mix.groups=bases(d);
   }
   if(mix){
+    adjustMix(d,mix);
     assert.deepEqual(mix.groups,bases(d),code+' 기준액과 소개 화면 불일치');
     const remainder=mix.sales-Object.values(mix.groups).reduce((a,b)=>a+b,0);
     assert(Math.abs(remainder-mix.rounding-mix.rows.reduce((a,r)=>a+r.amount,0))<1,code+' 잔액 불일치');

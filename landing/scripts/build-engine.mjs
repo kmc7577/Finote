@@ -1,3 +1,4 @@
+import {tune} from "./tune.mjs";
 import {refine} from "./refine.mjs";
 import {strengthen} from "./strengthen.mjs";
 import {spaced} from "./spacing.mjs";
@@ -160,7 +161,7 @@ for(let batch=1;batch<=20;batch++) {
     patches[patch.code]=patch;
   }
 }
-const variants = {}, active = {}, mix = {};
+const variants = {}, active = {}, mix = {}, tunedMix = {};
 const supplement = process.env.NARU_Q517_PEERS_FILE;
 const peerReview = supplement ? JSON.parse(fs.readFileSync(supplement,"utf8")) : null;
 if (peerReview && !profiles) throw Error("기존 비교기업 입력을 함께 지정하세요.");
@@ -195,7 +196,10 @@ for (const [code, entry] of Object.entries(catalog)) {
   const previousDefault=aligned(baseline,peerReview);
   const prior519=spaced(previousDefault);
   const prior520=strengthen(prior519);
-  const selected=refine(prior520);
+  const prior527=refine(prior520);
+  const selected=tune(prior527);
+  if(selected!==prior527)
+    fs.writeFileSync(path.join(studyDir,code+"-"+prior527.inputDigest+".json"),JSON.stringify(prior527));
   if (selected!==prior520)
     fs.writeFileSync(path.join(studyDir,code+"-"+prior520.inputDigest+".json"),JSON.stringify(prior520));
   if (selected!==prior519)
@@ -204,7 +208,8 @@ for (const [code, entry] of Object.entries(catalog)) {
     fs.writeFileSync(path.join(studyDir,code+"-"+previousDefault.inputDigest+".json"),JSON.stringify(previousDefault));
   if (selected!==baseline) {
     fs.writeFileSync(path.join(studyDir,code+"-"+baseline.inputDigest+".json"),JSON.stringify(baseline));
-    const revisedMix=updatedMix(baseline,selected);
+    const revisedMix=updatedMix(baseline,prior527);
+    if(selected.questions.length!==prior527.questions.length) tunedMix[code]=updatedMix(baseline,selected);
     if(revisedMix) mix[code]=revisedMix;
   }
   if(previous.inputDigest!==selected.inputDigest) {
@@ -225,6 +230,7 @@ for (const [code, entry] of Object.entries(catalog)) {
   writeCompany(code);
 }
 
+fs.writeFileSync(path.resolve(here,"../lib/q530-mix.json"),JSON.stringify(tunedMix,null,2)+"\n");
 fs.writeFileSync(path.resolve(here,"../lib/q517-mix.json"),JSON.stringify(mix,null,2)+"\n");
 fs.writeFileSync(path.resolve(here,"../lib/active-catalog.json"),JSON.stringify(active,null,2)+"\n");
 fs.writeFileSync(path.resolve(here,"../lib/study-catalog.json"),JSON.stringify(variants,null,2)+"\n");

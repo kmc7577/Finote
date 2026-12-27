@@ -13,7 +13,7 @@ export function PeerChoice({input,comparison:b,onChange,method,onBack}:Props & {
   return <section className="max-w-3xl pt-6 leading-relaxed [overflow-wrap:anywhere]">
     <p className="mb-2 font-semibold text-blue">기업 비교 · {methodName(method)}</p>
     <Title focusKey="peer">{p.question}</Title>
-    <p className="mt-2 text-ink-soft">돈을 버는 방식이 가장 닮은 한 곳을 골라 보세요. 그 회사의 배수에 더 큰 비중을 둬요. <b>내 실적 전망은 그대로예요.</b></p>
+    <p className="mt-2 text-ink-soft"><b>내 실적 전망은 그대로예요.</b> 한 곳을 고르면 그 회사의 과거 배수를 더 많이 반영해요. 건너뛰면 모두 똑같이 반영해요.</p>
     {!split && <div className="mt-5 border-l-4 border-blue pl-4">
       <h2 className="font-bold">사업의 공통점과 차이</h2>
       {lines.map((line,i)=><p key={i} className="mt-2 leading-relaxed text-ink-soft">{line}</p>)}
@@ -27,9 +27,9 @@ export function PeerChoice({input,comparison:b,onChange,method,onBack}:Props & {
           {split && p.peers.includes(code) && <span id={"compare-"+code} className="mt-1 block font-normal leading-relaxed text-ink-soft">{lines.filter((_,i)=>owners[i][0]===name).join(" ")}</span>}</span><span aria-hidden="true" className="text-blue">{b.choice===code?"✓":"→"}</span></button>)}
     </div>
     <div className="mt-5 rounded-2xl bg-blue-tint p-4">
-      <h2 className="font-bold text-blue-deep">나루의 가정 · {input.name} 과거 40% + 비교기업 60%</h2>
-      <p className="mt-1">한 곳을 고르면 그 회사에 {selectedShare}%, 나머지 회사에 각각 {selectedShare/2}%를 반영해요. 한 곳을 고르지 않거나 건너뛰면 비교기업에 {60/p.peers.length}%씩 똑같이 나눠요.</p>
-      {b.count<6 && <p className="mt-2 font-medium">함께 비교할 수 있는 월말이 {b.count}개뿐이라 시기에 따라 차이가 클 수 있어요.</p>}
+      <h2 className="font-bold text-blue-deep">나루의 가정 · {input.name} 40% + 비교기업 60%</h2>
+      <p className="mt-1">비교기업 몫은 기본 {60/p.peers.length}%씩이에요. 한 곳을 고르면 그 회사는 {selectedShare}%, 나머지는 각각 {selectedShare/2}%로 바꿔요.</p>
+      {b.count<36 && <p className="mt-2 font-medium">함께 비교할 수 있는 월말이 {b.count}개라 시기에 따라 배수가 크게 달라질 수 있어요.</p>}
       <p className="mt-2 text-[0.8125rem] text-muted">{peerSummary(input,b).source}</p>
     </div>
     <Footer><Btn variant="ghost" onClick={onBack}>이전</Btn>
@@ -44,7 +44,8 @@ export function PeerResult({input,comparison:b,onChange,edit}:Props & {edit:()=>
     <p className="mt-3 font-semibold text-blue">{s.picked}</p>
     <p className="mt-1 leading-relaxed text-ink-soft">{s.description} {s.explanation}</p>
     <p className="mt-3 break-keep rounded-2xl bg-blue-tint p-4 font-semibold leading-relaxed">{s.impact}</p>
-    <div className="mt-3 divide-y divide-line">
+    <div className="mt-3 divide-y divide-line tabular-nums">
+      <div className="flex flex-wrap gap-3 py-2 text-note font-medium text-muted"><span className="mr-auto">회사</span><span>과거 배수</span><span className="min-w-12 text-right">비중</span></div>
       {s.rows.map(x=><div key={x.name} className="flex min-h-12 flex-wrap items-center gap-3 py-2">
         <span className="mr-auto">{x.name}</span><span>{x.multiple}</span><b className="min-w-12 text-right">{x.share}</b></div>)}
     </div>

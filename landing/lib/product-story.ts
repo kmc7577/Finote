@@ -2,9 +2,19 @@ import { fmt } from "./format.ts";
 import { rateText, type Input, type Output, type Question } from "./report-types.ts";
 
 const amount = (v:number) => fmt.krw(v/1e8);
-const delta = (v:number) => !Number.isFinite(v) ? "미확인" : Math.abs(v)<1 ? "변화 없음" :
-  Math.abs(v)<10000 ? (v>0?"0.0001억 원 미만 증가":"0.0001억 원 미만 감소") :
-  (v>0?"+":"−")+amount(Math.abs(v));
+// 큰 사업도 증감액은 모두 같은 단위로 읽는다. 조 단위에서 반올림하면
+// 매출과 비용의 작은 차이인 영업이익이 보이지 않을 수 있다.
+export function changeAmount(v:number) {
+  const x=Math.abs(v)/1e8;
+  return x<100 ? amount(Math.abs(v)) : fmt.nf(x,Number.isInteger(x)?0:2)+"억 원";
+}
+export function gapEok(v:number) {
+  if (!Number.isFinite(v)) return "미확인";
+  if (!v) return "변화 없음";
+  if (Math.abs(v)<10000) return v>0?"0.0001억 원 미만 증가":"0.0001억 원 미만 감소";
+  return (v>0?"+":"−")+changeAmount(v);
+}
+const delta=gapEok;
 const pct = (x:number) => (100*x).toLocaleString("ko-KR",{maximumFractionDigits:2})+"%";
 
 function alternate(q:Question,index?:number|null) {
@@ -32,6 +42,27 @@ function checkedSide(q:Question,index?:number|null) {
   return q.calibration.review520?.[rates[index]>0?"up":"down"];
 }
 
+// Q5.27 검토표와 같은 우선순위로, 실제 선택한 방향에 쓰인 자료만 분류한다.
+// 회사의 사업 기준 금액과 변화 폭의 근거는 별개다.
+export function rateSource(q: Question, index?: number | null) {
+  if (index == null || !q.calibration?.rates[index]) return "";
+  const side = checkedSide(q, index);
+  if (side) return side.market ? "시장 통계" : "회사·제품 자료";
+  const c = alternate(q, index) ?? q.calibration;
+  if (["Q5.4-split", "Q5.4-mix"].includes(c.version)) return "회사 자료와 시장 통계";
+  if (["Q5.4", "Q5.2-issuer", "Q5.10", "Q5.15", "Q5.16"].includes(c.version) ||
+      ("kind" in c && c.kind === "issuer")) return "회사·제품 자료";
+  if (/^(상세표|연결 수주|II\.4)/.test(c.source)) return "계약 일정";
+  return "시장 통계";
+}
+
+export function rateAssumption(q: Question, index?: number | null) {
+  const source = rateSource(q, index);
+  if (!source) return "";
+  return source === "시장 통계" ? "시장 통계로 잡은 폭이라 이 회사의 실제 변화와 다를 수 있어요."
+    : source + (source === "계약 일정" ? "을" : "를") + " 참고해 나루가 정한 폭이에요.";
+}
+
 // Company IR uses a different interval. Its caveat belongs next to the
 // cross-check in the sources, never next to the 15-month market calibration.
 function samsungContext(q:Question) {
@@ -40,8 +71,8 @@ function samsungContext(q:Question) {
 
 export function scaleNote(q:Question,index?:number) {
   const side=checkedSide(q,index);
-  if(!side)return "";
-  const note=(side.market?"시장 기준 · ":"제품 기준 · ")+side.label;
+  if(!side)return rateAssumption(q,index);
+  const note=(side.market?"시장 통계로 가정 · ":"회사·제품 자료로 가정 · ")+side.label;
   if(side.note521) return note+" · "+side.note521;
   return note+(side.risk>.1?" · 어느 해를 보느냐에 따라 큰 폭이 달라져요.":"");
 }
@@ -80,14 +111,16 @@ export function basis(q:Question,index?:number|null) {
 export function evidence(q:Question,index?:number|null) {
   const side=checkedSide(q,index);
   if(side) {
+    // Hyundai IR page ID contains a fourteen-digit substring. It is not a DART receipt.
+    const refs=side.ref?.split(" · ").filter(x=>/^20[0-9]{12}$/.test(x)).join(" · ");
     const count=side.ind!=null ? " (이 방향에서 기간이 겹치지 않는 구간 "+side.ind+"건)" : "";
     return ["나루의 가정",q.calibration.horizon+"개월 차이로 비교한 "+side.n+"건"+count+(side.pooled?" · 양쪽 방향을 함께 참고":""),
       side.revised && "매년 비교해 같은 해의 실적이 여러 구간에 들어갈 수 있어요.",
-      side.source,"별도로 확인한 내용 · "+side.finding+(samsungContext(q) || side.method521?" "+side.limit:""),side.ref ? "공시 "+side.ref :
+      side.source,"별도로 확인한 내용 · "+side.finding+(samsungContext(q) || side.method521?" "+side.limit:""),refs ? "공시 "+refs :
         q.id==="005930-Q52-03" && (index===0 || index===1?"삼성전자 2022년 3분기 실적 발표 31쪽":"삼성전자 2023년 4분기 실적 발표 22~23쪽"),
       (side.method521 || side.risk>.1) && "한 건을 빼면 큰 쪽의 폭이 최대 "+(100*side.risk).toFixed(1)+"%p 달라져요.",
       side.block521!=null && "한 해를 포함하는 구간을 모두 빼고 3건 이상 남은 경우, 큰 쪽의 폭이 최대 "+(100*side.block521).toFixed(1)+"%p 달라졌어요.",
-      side.method521 || side.note521 || side.block521!=null ? "Q5.21" : "Q5.20"].filter(Boolean).join(" · ");
+      side.method521 || side.note521 || side.block521!=null ? side.version529 ?? "Q5.21" : "Q5.20"].filter(Boolean).join(" · ");
   }
   if(q.calibration.review520 && (index==null || !q.calibration.rates[index]))
     return index==null?"":"기준 실적 유지 · "+q.source;
@@ -124,7 +157,9 @@ export function eliminationRange(code:string,amount:number,change:number) {
   const minimum=Math.max(0,amount-removed);
   const maximum=Math.min(amount,gross-removed);
   const ends=[change*minimum/amount,change*maximum/amount].sort((a,b)=>a-b);
-  return "그룹 안에서 판 몫이 얼마인지 따로 공시하지 않았어요. 조정액을 모두 내부 거래로 보고 외부 판매에만 같은 비율을 적용하면 이 사업의 매출 변화는 "+delta(ends[0])+"에서 "+delta(ends[1])+" 사이예요. 이 범위는 계산 결과에 다시 더하지 않아요.";
+  // 내부 거래액을 알 수 없어 가정한 범위에는 소수점까지 정밀한 금액을 쓰지 않는다.
+  const approx=(v:number)=>gapEok(Math.abs(v)>=100e8?Math.round(v/1e8)*1e8:v);
+  return "그룹 안에서 판 몫이 얼마인지 따로 공시하지 않았어요. 조정액을 모두 내부 거래로 보고 외부 판매에만 같은 비율을 적용하면 이 사업의 매출 변화는 약 "+approx(ends[0])+"에서 "+approx(ends[1])+" 사이예요. 이 범위는 계산 결과에 다시 더하지 않아요.";
 }
 
 export function productStory(input:Input,output:Output) {
@@ -136,9 +171,12 @@ export function productStory(input:Input,output:Output) {
     const rows=qs.map(q=>{
       const a=r.answers[q.id];
       const response=a.index==null?"미응답":q.choices[a.index];
-      const text=a.status==="선택" ? rateText(a.pct) :
-        a.status==="유지"?"기준 수준 유지":"판단을 보류해 계산할 때만 그대로 뒀어요.";
-      return {id:q.id,driver:q.driver,answer:response+" → "+text,why:basis(q,a.index),source:evidence(q,a.index),scope:q.scope};
+      const text=a.status==="선택" ? "나루의 가정 "+rateText(a.pct)+" · "+rateSource(q,a.index) :
+        a.status==="유지"?"기준 수준 유지":"판단 보류";
+      const why=a.status==="선택" ? basis(q,a.index) : a.status==="유지"
+        ? "이 항목은 기준과 같다고 봤어요." : "전망에 넣지 않고 계산할 때만 기준 수준을 썼어요.";
+      const source=a.status==="선택" ? evidence(q,a.index) : "변화 폭을 쓰지 않았어요.";
+      return {id:q.id,driver:q.driver,answer:response+" → "+text,why,source,scope:q.scope};
     });
     const rule=input.cost.groups?.[g.name];
     const qRate=(g.quantity??1)-1, pRate=(g.unitFactor??1)-1;
@@ -155,9 +193,9 @@ export function productStory(input:Input,output:Output) {
       ? "기준 금액 "+amount(g.amount)+" 그대로 계산했어요."
       : `${factors.join(" · ")}. ${revenue} ${amount(g.amount)} × ${equation} ≈ ${amount(g.amount+g.delta)}`;
     const interaction=qRate && pRate && unit
-      ? `기준에서 수량만 바꾸면 ${delta(g.quantityDelta)}, ${unit.driver}만 바꾸면 ${delta(g.unitDelta)}이에요. 늘거나 줄어든 수량에도 새 ${unit.axis==="price"?"가격":"금액"}을 적용한 차이(${delta(g.interaction)})까지 한 번 더하면 전체 변화는 ${delta(g.delta)}이에요.`
+      ? `기준에서 ${qName}만 바꾸면 ${delta(g.quantityDelta)}, ${unit.driver}만 바꾸면 ${delta(g.unitDelta)}이에요. ${qName} 변화분에도 새 ${unit.axis==="price"?"가격":"금액"}을 적용해 생긴 차이(${delta(g.interaction)})가 전체 변화 ${delta(g.delta)}에 포함돼요.`
       : qty.length>1 && qRate ? "각 요인의 배율을 곱해 전체 변화를 구했어요. 전체 수량을 한 번 더 늘리거나 줄이지 않아요." : "";
-    const cost = !g.delta ? "" : `${revenue} 변화(${delta(g.delta)})에서 영업비용 변화(${delta(g.costDelta)})를 빼면 영업이익 차이는 ${delta(g.opDelta)}이에요.`;
+    const cost = !g.delta ? "" : `${revenue} ${delta(g.delta)} → 영업비용 ${delta(g.costDelta)} → 영업이익 ${delta(g.opDelta)}`;
     const caution=g.delta>g.amount?"기준 금액의 두 배를 넘었어요. 이만큼 판매할 수 있을지 확인해 보세요.":"";
     const alternative=rule?.segment && g.delta && g.companyMarginDelta!=null
       ? "회사 전체 평균을 대신 쓰면 영업이익 차이는 "+delta(g.companyMarginDelta)+"이에요." : "";
@@ -176,15 +214,15 @@ export function productStory(input:Input,output:Output) {
   const rule=general ? `${input.period}의 회사 전체 비율을 썼어요. ${ratio} 영업비용은 매출의 ${pct(1-base.opWon/base.salesWon)}예요. 매출 변화가 같으면 가격과 수량 중 무엇을 바꿔도 이익에 미치는 영향은 같아요.` : input.cost.why;
   const earnings=change || profit
     ? `${revenue} ${delta(change)} → 영업비용 ${delta(cost)} → 영업이익 ${delta(profit)} → 순이익 ${delta(r.netWon-base.netWon)}`
-    : "기준 가정과 비교해 영업이익은 그대로예요.";
-  const perShare=(v:number)=>fmt.nf(v)+"원";
+    : "기준 가정과 비교해 "+revenue+"과 영업이익은 그대로예요.";
+  const perShare=(v:number)=>fmt.nf(v,2)+"원";
   const multiple=r.comparison?.value;
   const metric=r.method==="pbr"?"한 주당 순자산":r.method==="per"?"한 주당 이익":"";
   const v=r.method==="pbr"?r.bps:r.eps;
   const original=r.method==="pbr"?base.bps:base.eps;
   const valuation=output.blocked?output.blocked:metric && multiple && r.valuation.value!=null ?
     (r.method==="pbr"?"번 돈에서 배당을 뺀 몫을 순자산에 반영했어요. ":"보통주 몫의 이익을 주식 수로 나눴어요. ")+
-    `${metric}은 ${perShare(original)} → ${perShare(v)}이에요. 여기에 약 ${fmt.nf(multiple,4)}배를 적용한 예상 한 주 가치는 ${perShare(r.valuation.value)}이에요.`
+    `${metric} ${perShare(original)} → ${perShare(v)}. 여기에 약 ${fmt.nf(multiple,4)}배를 적용한 예상 한 주 가치는 ${fmt.nf(r.valuation.value)}원이에요.`
     : r.valuation.reason;
   const guide=input.questions.some(q=>q.calibration.review520?.up?.method521 || q.calibration.review520?.down?.method521)
     ? "보기의 숫자는 나루가 과거 자료를 참고해 정한 가정이에요. 제품과 방향에 따라 참고한 자료와 변화 폭이 달라요."

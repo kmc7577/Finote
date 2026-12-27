@@ -1,3 +1,4 @@
+import prior527 from "./q527-catalog.json";
 import prior520 from "./q520-catalog.json";
 import prior519 from "./q519-catalog.json";
 import catalog from "./q4-catalog.json";
@@ -8,7 +9,7 @@ import previousDefault from "./q517-catalog.json";
 import activeCatalog from "./active-catalog.json";
 import alternatives from "./study-catalog.json";
 
-type Scope = "checked" | "grounded" | "spaced" | "aligned" | "reviewed" | "latest" | "auto" | "classic" | "focus" | "study";
+type Scope = "tuned" | "checked" | "grounded" | "spaced" | "aligned" | "reviewed" | "latest" | "auto" | "classic" | "focus" | "study";
 type Entry = {name:string; digest:string; questions:number; kind:Scope; folder:"products"|"studies"};
 const extras:Record<string,Partial<Record<Scope,Pick<Entry,"digest"|"questions">>>>=alternatives;
 export function versions(code:string):Entry[] {
@@ -31,18 +32,20 @@ export function versions(code:string):Entry[] {
   if(spaced && spaced.digest!==aligned?.digest) choices.push({...spaced,name:base.name,kind:"spaced",folder:"studies"});
   const grounded=prior520[code as keyof typeof prior520];
   if(grounded && grounded.digest!==spaced?.digest) choices.push({...grounded,name:base.name,kind:"grounded",folder:"studies"});
-  const checked=activeCatalog[code as keyof typeof activeCatalog];
+  const checked=prior527[code as keyof typeof prior527];
   if(checked && checked.digest!==grounded?.digest) choices.push({...checked,name:base.name,kind:"checked",folder:"studies"});
+  const tuned=activeCatalog[code as keyof typeof activeCatalog];
+  if(tuned && tuned.digest!==checked?.digest) choices.push({...tuned,name:base.name,kind:"tuned",folder:"studies"});
   return choices;
 }
 
 export function productFor(code:string,route=""):Entry|undefined {
   const items=versions(code);
-  const kind=route.match(/^(?:saved\/[^/]+\/)?(checked|grounded|spaced|aligned|reviewed|latest|auto|focus|study|classic)\//)?.[1];
+  const kind=route.match(/^(?:saved\/[^/]+\/)?(tuned|checked|grounded|spaced|aligned|reviewed|latest|auto|focus|study|classic)\//)?.[1];
   if (kind) return items.find(x=>x.kind===kind);
   // Legacy copies have no route marker. Never reinterpret their answers.
   if (route.startsWith("saved/")) return items[0];
-  return items.find(x=>x.kind==="checked") ?? items.find(x=>x.kind==="grounded") ?? items.find(x=>x.kind==="spaced") ?? items.find(x=>x.kind==="aligned") ?? items.find(x=>x.kind==="reviewed") ?? items.find(x=>x.kind==="latest") ?? items.find(x=>x.kind==="auto") ?? items.find(x=>x.kind==="focus") ?? items[0];
+  return items.find(x=>x.kind==="tuned") ?? items.find(x=>x.kind==="checked") ?? items.find(x=>x.kind==="grounded") ?? items.find(x=>x.kind==="spaced") ?? items.find(x=>x.kind==="aligned") ?? items.find(x=>x.kind==="reviewed") ?? items.find(x=>x.kind==="latest") ?? items.find(x=>x.kind==="auto") ?? items.find(x=>x.kind==="focus") ?? items[0];
 }
 
 export function exactProduct(code:string,digest:string) {

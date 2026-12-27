@@ -1,5 +1,6 @@
 import { reasons522 } from "./reasons522.ts";
 import { fmt } from "./format.ts";
+import { changeAmount, gapEok, rateSource } from "./product-story.ts";
 import { peerSummary, rateText, type Input, type Output, type Question, type Report } from "./report-types.ts";
 
 const won = (n: number | null) => n == null ? "계산 보류" : fmt.nf(n) + "원";
@@ -25,23 +26,43 @@ const explanations = new Map([
 export function plainReason(input:Input, text = input.recommendationReason) {
   const before = input.recommendationReason;
   const reviewed = reasons522[input.code];
-  const after = reviewed && reviewed.digest===input.inputDigest && reviewed.before===before
+  const after = reviewed && (reviewed.digest===input.inputDigest || reviewed.digest===input.parent527) && reviewed.before===before
     ? reviewed.after : explanations.get(before);
   return after && text.startsWith(before) ? after+text.slice(before.length) : text;
 }
 
-export function gapEok(n: number) {
-  if (!Number.isFinite(n)) return "미확인";
-  if (!n) return "변화 없음";
-  if (Math.abs(n) < 10000) return n > 0 ? "0.0001억 원 미만 증가" : "0.0001억 원 미만 감소";
-  return (n > 0 ? "+" : "−") + eok(Math.abs(n));
-}
+export { gapEok };
 export function gapWon(n: number | null) {
   if (n == null) return "계산 보류";
   if (n === 0) return "변화 없음";
   const a = Math.abs(n);
   if (a < 0.00001) return n > 0 ? "0.00001원 미만 증가" : "0.00001원 미만 감소";
   return (n > 0 ? "+" : "−") + a.toLocaleString("ko-KR", { maximumFractionDigits: a < 1 ? 5 : 0 }) + "원";
+}
+
+export function businessName(group: string, product: string) {
+  return /[가-힣]/.test(group) && group !== "생계외" ? group : product;
+}
+
+export function scopeAmount(q: Question, report: Report, revenue: string) {
+  const group = report.businesses?.find(g => g.name === q.group);
+  if (!group || !Number.isFinite(group.amount)) return "";
+  const name = businessName(group.name, q.product);
+  return `${name} 기준 ${revenue} ${eok(group.amount)}`;
+}
+
+export function costReversal(sales: number, op: number, revenue: string) {
+  if (!(sales * op < 0)) return "";
+  const change = sales > 0 ? "늘어 영업이익이 줄었어요" : "줄어 영업이익이 늘었어요";
+  return `영업비용이 ${revenue}보다 더 많이 ${change}. 비용이 그대로라면 영업이익도 ${revenue}과 같은 폭으로 달라져요.`;
+}
+
+export function smallGap(before: number | null, after: number | null) {
+  if (before == null || after == null || !Number.isFinite(after - before) || before === after ||
+      Math.abs(after - before) >= 1) return "";
+  return won(before) === won(after)
+    ? "차이가 1원 미만이라 원 단위로 반올림하면 두 금액이 같아요."
+    : "반올림하기 전 차이는 1원 미만이에요.";
 }
 
 // 평가법마다 워커가 실제로 사용한 항목을 읽는다. 평소 이익을 이번 전망 EPS로 대체하지 않는다.
@@ -55,7 +76,7 @@ export function valueExplanation(r: Report) {
   const metric=step("주당 기준","원"), multiple=step("입력한 배수","배");
   const name:Record<string,string>={pbr:"한 주당 순자산",per:"한 주당 이익","per-normal":"평소 한 주당 이익",pffo:"한 주당 운영 이익"};
   if(name[r.method] && metric!=null && multiple!=null) {
-    const why=r.method==="pbr" ? "회사의 손익과 배당을 순자산에 반영했어요." :
+    const why=r.method==="pbr" ? "이익 중 배당하고 남은 돈은 순자산에 더하고 손실은 뺐어요." :
       r.method==="per-normal" ? "여러 해의 이익을 크기순으로 놓고 가운데 값을 썼어요." :
       r.method==="per" ? "보통주에 돌아가는 이익을 한 주 기준으로 봐요." : "";
     return [why,name[r.method]+" "+fmt.nf(metric,2)+"원 × "+fmt.nf(multiple,4)+"배 ≈ "+won(value)].filter(Boolean).join(" ");
@@ -72,12 +93,18 @@ export function valueExplanation(r: Report) {
     if(first!=null && later!=null) return "한 주에 받을 배당을 오늘 돈으로 바꿨어요. 전망 기간 "+won(first)+" + 그 이후 "+won(later)+" ≈ "+won(value);
   }
   const equity=step("보통주 몫","억 원") ?? step("보통주 지분가치","억 원");
-  if(equity!=null && inputs?.shares && inputs.shares>0)
-    return "보통주에 돌아가는 금액을 주식 수로 나눠요. "+fmt.nf(equity,2)+"억 원 ÷ "+fmt.nf(inputs.shares)+"주 ≈ "+won(value);
+  if(equity!=null && inputs?.shares && inputs.shares>0) {
+    const cash = r.method==="dcf" ? "앞으로 사업에서 남을 현금을 오늘 가치로 바꾼 뒤 현금과 빚 등을 반영했어요. " :
+      r.method==="fcfe" ? "투자와 빚 상환 등을 반영한 뒤 주주에게 남을 현금을 오늘 가치로 바꿨어요. " : "";
+    return cash + "보통주에 돌아가는 금액을 주식 수로 나눠요. "+fmt.nf(equity,2)+"억 원 ÷ "+fmt.nf(inputs.shares)+"주 ≈ "+won(value);
+  }
   return "";
 }
 
 function checkNext(input: Input, q: Question) {
+  if(q.id==="039240-q530-volume") return "고객이 맡긴 철판의 가공 수수료와 직접 판 철판의 매출을 구분해 보세요.";
+  if(q.id==="088910-q530-volume") return "살아 있는 닭과 병아리의 판매 마릿수를 손질한 닭고기 판매량과 나눠 보세요.";
+  if(q.id==="163280-q530-volume") return "바이오가스용 필터를 따로 얼마나 팔았는지 살펴보세요. 설비 전체의 납품액과 구분해요.";
   if(q.id==="030200-q513-devices") return "KT가 기기를 판 금액과 사 온 비용이 얼마나 벌어졌는지 확인해 보세요. 통신 요금은 따로 봐요.";
   if(q.id==="163280-q516-capture") return "수주한 금액 중 올해 설치를 끝내 고객에게 넘긴 설비가 얼마인지 확인해 보세요.";
   if(q.group==="톡비즈 광고") return "카카오톡에서 광고를 보여 준 횟수와 같은 광고 한 번에 받은 돈을 나눠 보세요.";
@@ -132,11 +159,11 @@ function businessChange(r: Report, focus: Question, changed: Question[], revenue
     .sort((a,b) => Math.abs(b.delta) - Math.abs(a.delta))[0];
   const counter = other && changed.find(q => q.group === other.name);
   if (same.length < 2 && !counter) return "";
-  const subject = /[가-힣]/.test(group.name) ? group.name : focus.product;
+  const subject = businessName(group.name, focus.product);
   const rest = same.filter(q => q.id !== focus.id);
   const offset = rest.some(q => r.answers[q.id].pct * r.answers[focus.id].pct < 0);
   const combined = rest.length ? rest.map(q => q.driver+" "+rateText(r.answers[q.id].pct)).join(" · ")+
-    (offset ? "가 반대 방향으로 작용했어요. " : "도 함께 반영했어요. ") : "";
+    (offset ? "도 반영했어요. 두 변화가 반대 방향으로 작용했어요. " : "도 함께 반영했어요. ") : "";
   const opposite = counter && other ? ` 반대로 ${counter.product} ${revenue}은 ${gapEok(other.delta)}이에요.` : "";
   const both = rest.length && group.amount>0 ? ` (${rateText(group.delta/group.amount*100)})` : "";
   const relation = rest.length && !group.segments?.length && group.quantity!==1 && group.unitFactor!==1 &&
@@ -175,7 +202,7 @@ export function reportStory(input: Input, output: Output) {
     const n = pending.filter(q => (r.answers[q.id]?.status ?? "미응답") === status).length;
     return n ? [status + " " + n + "개"] : [];
   });
-  const unresolved = counts.length ? counts.join(" · ") + ". 계산할 때만 기준 수준을 썼어요." : "";
+  const unresolved = counts.length ? counts.join(" · ") + ". 내 전망에서 빼고 계산할 때만 기준 수준을 썼어요." : "";
   const changed = questions.filter(q => (r.answers[q.id]?.index ?? 5) < 5 && r.answers[q.id]?.pct);
   const ranked = changed.flatMap(q => {
     const effect = effects.find(e => e.id === q.id);
@@ -190,7 +217,7 @@ export function reportStory(input: Input, output: Output) {
   const held = questions.length - pending.length - changed.length;
   let headline = !held ? "아직 실적 전망을 정하지 않았어요" : `실적 항목 ${held}개는 비슷할 걸로 봤어요`;
   let detail = peer?.change ? "실적은 기준 그대로예요. 비교기업 비중만 바뀌어 예상 한 주 가치가 달라졌어요." : "기준 실적을 그대로 두고 계산했어요.";
-  let answerText = "", impact = "";
+  let answerText = "", impact = "", scope = "", caution = "";
   if (top && top.size > 0) {
     const { q, effect } = top;
     const answer = r.answers[q.id];
@@ -203,13 +230,20 @@ export function reportStory(input: Input, output: Output) {
     const before = value == null ? eok(r.opWon - effect.op) : won(value - effect.value!);
     const fixed = peer?.change ? "비교기업 비중과 다른 답" : "다른 답";
     const profit = r.opWon < 0 && r.opWon - effect.op < 0 && Math.abs(effect.op) >= 10000
-      ? `영업손실 ${eok(Math.abs(effect.op))} ${effect.op > 0 ? "감소" : "증가"}` : `영업이익 ${gapEok(effect.op)}`;
-    answerText = `${q.product} · ${q.driver} “${q.choices[answer.index!]}” → 나루가 적용한 폭 ${rateText(answer.pct)}`;
+      ? `영업손실 ${changeAmount(effect.op)} ${effect.op > 0 ? "감소" : "증가"}` : `영업이익 ${gapEok(effect.op)}`;
+    const source = rateSource(q, answer.index);
+    answerText = `${q.product} · ${q.driver} “${q.choices[answer.index!]}” → 나루의 가정 ${rateText(answer.pct)}${source ? " (" + source + ")" : ""}`;
+    scope = scopeAmount(q, r, revenue);
+    caution = costReversal(effect.sales, effect.op, revenue);
     impact = `${revenue} ${gapEok(effect.sales)} → 영업비용 ${gapEok(effect.sales - effect.op)} → ${profit}`;
     const reset = current === before
       ? `${metric} 차이 ${value == null ? gapEok(-effect.op) : gapWon(-effect.value!)} (반올림 전)`
       : `${metric} ${current} → ${before}`;
-    detail = `${fixed}은 그대로 두고 이 답만 ‘${q.choices[2] || "유지"}’로 되돌리면 ${reset}`;
+    detail = `${fixed}은 그대로 두고 이 답만 ‘${q.choices[2] || "유지"}’로 되돌리면 ${reset}.`;
+    if (value != null && effect.value != null) {
+      const tiny = smallGap(value - effect.value, value);
+      if (tiny) detail += " " + tiny;
+    }
   } else if (changed.length) {
     headline = "실적 전망을 바꾼 답이 있어요";
     detail = `‘${focus.product} · ${focus.driver}’에 변화 폭 ${rateText(r.answers[focus.id].pct)}를 적용했어요. 답별 차이는 아래에서 확인할 수 있어요.`;
@@ -221,5 +255,5 @@ export function reportStory(input: Input, output: Output) {
   const formula=value==null ? "" : valueExplanation(r);
   const rounding = (formula ? "식에 표시한 숫자는 읽기 쉽게 반올림했어요. " : "")+
     "차이는 반올림 전에 계산해서 표시한 금액을 직접 뺀 값과 1원 차이가 날 수 있어요.";
-  return { focusId: focus.id, headline, answerText, impact, detail, combined, performance, steps, formula, explanation, unresolved, rounding, next };
+  return { focusId: focus.id, headline, answerText, scope, impact, caution, detail, combined, performance, steps, formula, explanation, unresolved, rounding, next };
 }
