@@ -20,6 +20,7 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent/'q519'))
 import survey
+import progress
 
 COOKIE = '__Host-naru-beta'
 INVITE_SECONDS = 15*60
@@ -81,6 +82,18 @@ class Export:
             self.entries[code,digest] = (study['name'], qs)
         if not self.entries:
             raise ValueError('empty catalog')
+        self.codes = {c for c,d in self.entries}
+
+    def permitted(self, path):
+        prefix = self.base + '/engine/'
+        if not path.startswith(prefix):
+            return True
+        name = path[len(prefix):]
+        if name.startswith('studies/'):
+            m = re.fullmatch(r'studies/([0-9]{6})-([0-9a-f]{16})[.]json', name)
+            return bool(m and m.groups() in self.entries)
+        m = re.match(r'(?:company|products|insights|overview)/([0-9]{6})[.-]', name)
+        return not m or m[1] in self.codes
 
 
 def hashed(secret):
@@ -161,13 +174,14 @@ class Storage:
             if not row and not active:
                 return 403, 'denied'
             if not row or row[0] is not None:
-                db.execute('INSERT OR REPLACE INTO responses VALUES (?,NULL,NULL,NULL,?)',
-                           (key,int(time.time()) + survey.DAY))
+                survey.forget(db,key,int(time.time()))
         return 200, 'removed'
 
     def purge(self):
         with self.connect(self.responses) as db:
             survey.expire(db)
+            with db:
+                progress.expire(db)
         try:
             with self.connect(self.access) as db, db:
                 db.execute('DELETE FROM grants WHERE expires<=?', (int(time.time()),))
@@ -180,7 +194,7 @@ class Storage:
 class Server(ThreadingHTTPServer):
     request_queue_size = 32
 
-    def __init__(self, storage, export, *, collect=False, origin=None, port=0):
+    def __init__(self, storage, export, *, collect=False, measure=False, origin=None, port=0):
         if origin is not None:
             if (not re.fullmatch(r'https://[a-z0-9-]+(\.[a-z0-9-]+)*(:[1-9][0-9]{0,4})?', origin)
                     or urlsplit(origin).port == 443):
@@ -189,7 +203,8 @@ class Server(ThreadingHTTPServer):
             raise ValueError('intake closed')
         self.storage, self.export = storage, export
         self.collect = bool(export and collect)
-        self.limits = {'invite':deque(), 'submit':deque(), 'withdraw':deque()}
+        self.measure = bool(export and measure)
+        self.limits = {'invite':deque(), 'submit':deque(), 'withdraw':deque(), 'progress':deque()}
         self.lock = Lock()
         self.cleanup_at = time.monotonic()+60
         self.invitation = (HERE/'invite.html').read_bytes()
@@ -209,7 +224,7 @@ class Server(ThreadingHTTPServer):
             now = time.monotonic()
             while hits and hits[0] <= now-60:
                 hits.popleft()
-            if len(hits) >= (24 if kind == 'invite' else 90):
+            if len(hits) >= {'invite':24,'progress':600}.get(kind,90):
                 return False
             hits.append(now)
             return True
@@ -307,7 +322,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.status(404,'missing')
         if path.endswith('/'):
             path += 'index.html'
-        if path not in export.files:
+        if path not in export.files or not export.permitted(path):
             return self.status(404,'missing')
         self.reply(200,export.files[path],mimetypes.guess_type(path)[0],app=True)
 
@@ -323,15 +338,17 @@ class Handler(BaseHTTPRequestHandler):
                 any(h in self.headers for h in ('Transfer-Encoding','Content-Encoding','Expect'))):
             return self.status(415,'invalid')
         size = self.single('Content-Length')
-        if not re.fullmatch('[1-9][0-9]{0,2}',size) or int(size)>512:
+        if not re.fullmatch('[1-9][0-9]{0,3}',size) or int(size)>(512 if invite else survey.MAX_BYTES):
             return self.status(413,'invalid')
         raw = self.rfile.read(int(size))
         try:
             body = json.loads(raw.decode(),object_pairs_hook=unique)
             if len(raw)!=int(size) or type(body) is not dict:
                 raise ValueError()
-        except ValueError:
-            return self.status(400,'invalid')
+        except (ValueError,RecursionError):
+            return self.status(413 if int(size)>512 else 400,'invalid')
+        if int(size)>512 and body.get('action') not in ('consent-v2','progress-v1'):
+            return self.status(413,'invalid')
         export = self.server.export
         if invite:
             if not export or set(body)!={'code'}:
@@ -342,6 +359,15 @@ class Handler(BaseHTTPRequestHandler):
             if not session:
                 return self.status(403,'denied')
             return self.reply(200,json.dumps({'start':export.start}).encode(),'application/json',session=session)
+        if body.get('action') in ('progress-v1','progress-withdraw'):
+            remove = body['action']=='progress-withdraw'
+            active = bool(export and self.server.measure and self.active())
+            if not remove and not active:
+                return self.status(403,'denied')
+            if not self.server.allowed('withdraw' if remove else 'progress'):
+                return self.status(429,'retry')
+            with self.server.storage.connect(self.server.storage.responses) as db:
+                return self.status(*progress.receive(db,export.entries if export else {},body,active=active))
         if body.get('action') == 'withdraw':
             if not self.server.allowed('withdraw'):
                 return self.status(429,'retry')
@@ -355,12 +381,12 @@ class Handler(BaseHTTPRequestHandler):
             self.status(*survey.receive(db, export.entries, body))
 
 
-def local_server(build, directory, *, collect=False, base_path='', catalog=CATALOG):
+def local_server(build, directory, *, collect=False, measure=False, base_path='', catalog=CATALOG):
     """Mock data only. Requires an empty private directory and always uses a random port."""
     export = Export(build,catalog,base_path,local=True)
     if directory.resolve().is_relative_to(export.root) or export.root.is_relative_to(directory.resolve()):
         raise ValueError('separate the state from the export')
-    return Server(Storage(directory,initialize=True),export,collect=collect)
+    return Server(Storage(directory,initialize=True),export,collect=collect,measure=measure)
 
 
 def main():
@@ -382,6 +408,7 @@ def main():
             command.add_argument('--port',type=int,default=3523)
         if name == 'serve':
             command.add_argument('--collect',action='store_true')
+            command.add_argument('--measure',action='store_true')
     args = parser.parse_args()
     export = None
     if hasattr(args,'build'):
@@ -404,7 +431,7 @@ def main():
             survey.report(db,export.entries,sys.stdout)
     if args.command in ('serve','withdraw-only'):
         with Server(storage,export,collect=getattr(args,'collect',False),
-                    origin=args.origin, port=args.port) as server:
+                    measure=getattr(args,'measure',False),origin=args.origin, port=args.port) as server:
             server.serve_forever()
 
 

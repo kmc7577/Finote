@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-__NONCE__'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>나루 · 베타 참여 현황</title>
+<style>
+:root{--blue:#2459e7;--ink:#132343;--muted:#485a76;--line:#dce4f5;--wash:#f2f6ff}
+*{box-sizing:border-box;min-width:0}
+body{font:1rem/1.6 system-ui,sans-serif;color:var(--ink);margin:0;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+main{max-width:73rem;margin:auto;padding:0 clamp(1rem,4vw,3rem) 3rem}
+header,.line,nav,.filters{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1rem}
+header,.line{justify-content:space-between}
+header{padding:1.25rem 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:.6rem;font-size:1.2rem}
+svg{width:2rem;height:2rem;flex:none}
+small,.meta{color:var(--muted);font-size:.875rem}
+#kind{color:#153dba;background:var(--wash);padding:.15rem .6rem;border-radius:.5rem;font-size:.875rem}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(1.65rem,4vw,2.25rem);letter-spacing:-.05em;margin-top:1.6rem}
+h2{font-size:1.35rem;letter-spacing:-.04em}
+h3{font-size:1rem}
+p{color:var(--muted)}
+.filters{margin:1.25rem 0}
+select,button{appearance:auto;background:white;color:inherit;border:1px solid #687e9e;padding:.55rem .85rem;min-height:44px;max-width:100%;font:inherit;border-radius:.65rem;cursor:pointer}
+select{width:min(20rem,100%);text-overflow:ellipsis}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+nav{gap:1rem;border-bottom:1px solid var(--line);margin-bottom:1.3rem}
+button{border:0;border-radius:0;border-bottom:3px solid transparent;font-weight:bold;color:var(--muted);padding:.5rem .25rem}
+button[aria-pressed=true]{color:var(--blue);border-color:var(--blue)}
+.metrics,.grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(11rem,100%),1fr))}
+.metrics{background:var(--wash);padding:1.3rem;border-radius:1rem;margin-bottom:1.8rem}
+.metrics b{display:block;font-size:1.7rem;letter-spacing:-.03em}
+.metrics div:first-child b,.rate{color:#1b4ccb}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr));margin-top:1rem}
+article h3{min-height:3.2em}
+#status{margin-bottom:.5rem}
+section+.meta{margin-top:1rem}
+article{border:1px solid var(--line);border-radius:1rem;padding:1rem}
+section+section{margin-top:2rem}
+.row{border-bottom:1px solid var(--line);padding:1rem 0}
+.rate{font-weight:bold}
+meter{display:block;width:100%;height:.55rem;background:var(--wash);border:0;border-radius:1rem;overflow:hidden;appearance:none;margin:.35rem 0 .9rem}
+meter::-webkit-meter-bar{background:var(--wash);border:0;height:100%}
+meter::-webkit-meter-optimum-value{background:var(--blue);border-radius:1rem}
+meter::-moz-meter-bar{background:var(--blue)}
+.row meter{margin-bottom:0}
+footer{margin-top:2rem;color:var(--muted);font-size:.9rem}
+@media(max-width:36rem){.metrics{padding:1rem;grid-template-columns:repeat(auto-fit,minmax(min(7rem,100%),1fr))}
+nav{gap:.65rem}.line{gap:.25rem .75rem}.rate{display:block}.metrics b{font-size:1.45rem}}
+</style>
+<main>
+<header>
+<strong class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2459e7"/><path d="M14.6 7.3 15.6 16.6 9.6 17.7zM16.1 9.05 22.1 15.7 17.1 16.4zM6.8 20 25.4 17.8C24.6 22.4 20.5 24.4 16 24.7 11.5 25 8.6 23.2 6.8 20z" fill="#fff" stroke="#fff" stroke-width=".5" stroke-linejoin="round"/></svg>나루 <span id="kind"></span></strong>
+<small id="date"></small>
+</header>
+<h1>베타 참여 현황</h1>
+<p>설문과 분석은 각각 동의한 기록만 세요. 같은 사람이 여러 번 참여할 수 있어요.</p>
+<div class="filters"><label for="company">회사와 질문 버전</label><select id="company"><option value="">전체 보기</option></select></div>
+<nav aria-label="집계 종류">
+<button id="survey" aria-pressed="true">설문 응답</button>
+<button id="flow" aria-pressed="false">분석 진행</button>
+</nav>
+<noscript>이 파일을 보려면 자바스크립트를 켜 주세요.</noscript>
+<div id="status" role="status" class="meta"></div>
+<div id="view"></div>
+<footer>관리자 전용 · 생성 시점에 유효한 기록만 담았어요. 철회와 만료는 다시 집계해야 반영돼요. 외부에 공유하지 말고 확인 후 파일을 삭제해 주세요.</footer>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script nonce="__NONCE__">
+'use strict';
+const el=id=>document.getElementById(id);
+const data=JSON.parse(el('data').textContent);
+const view=el('view'), company=el('company');
+const sum=(rows,fn)=>rows.reduce((n,r)=>n+(fn(r)||0),0);
+const total=obj=>sum(Object.values(obj),x=>x);
+const rate=(n,base)=>base?n+' / '+base+'건 · '+(100*n/base).toFixed(1)+'%':'응답 없음';
+const groupName=g=>[g.name,g.code,g.digest].join(' · ');
+function add(parent,tag,text='',className=''){
+  const node=document.createElement(tag);
+  node.className=className;
+  node.textContent=text;
+  parent.append(node);
+  return node;
+}
+function metrics(values){
+  const box=add(view,'div','','metrics');
+  for(const [key,value] of Object.entries(values)) add(add(box,'div',key),'b',value+'건');
+}
+function section(title,description){
+  const part=add(view,'section');
+  add(part,'h2',title);
+  add(part,'p',description);
+  return part;
+}
+function graph(parent,title,n,base){
+  const line=add(parent,'div','','line');
+  add(line,'span',title);
+  add(line,'span',rate(n,base),'rate');
+  if(base){
+    const bar=add(parent,'meter');
+    bar.max=base;bar.value=n;bar.setAttribute('aria-hidden','true');
+  }
+}
+function detail(parent,g,title){
+  const row=add(parent,'div','','row');
+  add(row,'div',groupName(g),'meta');
+  add(row,'h3',title);
+  return row;
+}
+function surveys(rows){
+  const size=sum(rows,g=>g.surveys);
+  if(!size){add(view,'p','집계할 설문이 없어요.');return;}
+  const hard=sum(rows,g=>total(g.hard)),none=sum(rows,g=>g.hard.none);
+  metrics({'접수한 설문':size,'어려운 질문 응답':hard,'어려운 질문 없음':none,'자유 의견 작성':sum(rows,g=>g.comments)});
+  const part=section('가장 답하기 어려웠던 질문','선택 건수가 많은 순서예요. 비율은 각 회사와 버전에서 이 항목에 답한 설문을 기준으로 해요.');
+  add(part,'p','어려운 질문 없음 '+rate(none,hard)+' · 미응답 '+(size-hard)+'건은 비율에서 뺐어요.');
+  const ranked=rows.flatMap(g=>Object.entries(g.hard).filter(([q])=>q!=='none').map(([q,n])=>({q,n,g}))).sort((a,b)=>b.n-a.n);
+  let rank=0;
+  ranked.forEach(({g,q,n},i)=>{
+    if(i===0 || ranked[i-1].n!==n) rank=i+1;
+    const row=detail(part,g,rank+'위 · '+g.labels[q]);
+    graph(row,q,n,total(g.hard));
+  });
+  if(!ranked.length)add(part,'p','어려운 질문으로 꼽힌 문항이 없어요.');
+  const understand=section('이해도와 다른 회사 분석 의향','각 항목에 직접 답한 설문만 비율에 포함해요. 기록 없음에는 이전 형식의 설문도 포함돼요.');
+  const grid=add(understand,'div','','grid');
+  for(const [k,title] of Object.entries(data.items)){
+    const card=add(grid,'article'),base=sum(rows,g=>total(g.choices[k]));
+    add(card,'h3',title);
+    add(card,'div','응답 '+base+'건 · 기록 없음 '+(size-base)+'건','meta');
+    if(base)for(const [v,label] of Object.entries(data.options)) graph(card,label,sum(rows,g=>g.choices[k][v]),base);
+  }
+  add(view,'p','자유 의견은 작성 건수만 담았어요. 문항 선택과 스스로 평가한 이해도만으로 실제 이해 수준을 판단하기 어려워요.','meta');
+}
+function flow(rows){
+  const size=sum(rows,g=>g.runs);
+  if(!size){add(view,'p',data.progress?'집계할 분석 기록이 없어요.':'별도로 수집한 분석 진행 자료가 없어요.');return;}
+  const done=sum(rows,g=>g.done),stops=sum(rows,g=>total(g.stops));
+  metrics({'분석 기록':size,'리포트 도달':done,'미완료 30분 미만':size-done-stops,'이탈 추정':stops});
+  const companies=section('기업별 분석 완료','리포트에 도달하면 완료로 세요. 각 회사에서 접수한 분석 기록을 기준으로 해요.');
+  const codes=[...new Set(rows.filter(g=>g.runs).map(g=>g.code))];
+  for(const code of codes){
+    const matches=rows.filter(g=>g.code===code),g=matches.find(g=>g.name!=='이전 버전')||matches[0];
+    graph(companies,g.name+' · '+code,sum(matches,g=>g.done),sum(matches,g=>g.runs));
+  }
+  const exit=section('이탈 추정 지점','리포트에 도달하기 전에 30분 이상 새 기록이 없는 분석 중 가장 멀리 간 단계를 세요. 나중에 이어 하거나 전송에 실패했을 수 있어요.');
+  if(stops)for(const [stage,title] of Object.entries(data.stages)) graph(exit,title,sum(rows,g=>g.stops[stage]),stops);
+  else add(exit,'p','이탈로 추정할 기록이 없어요.');
+  const questions=section('질문별 모름과 건너뛰기','각 실적 질문에 답을 고르거나 모름·건너뛰기를 남긴 분석이 분모예요. 분석마다 마지막 상태를 한 번만 세요.');
+  const items=rows.flatMap(g=>Object.entries(g.states).map(([q,s])=>({g,q,s})));
+  if(!items.length)add(questions,'p','기록된 답이 없어요.');
+  for(const {g,q,s} of items){
+    const row=detail(questions,g,g.labels[q]);
+    add(row,'div',q+' · 답 선택 '+(s.answer||0)+'건','meta');
+    graph(row,'모름',s.unknown||0,total(s));
+    graph(row,'건너뛰기',s.skip||0,total(s));
+  }
+}
+function render(current){
+  const rows=company.value===''?data.groups:[data.groups[+company.value]];
+  for(const id of ['survey','flow'])el(id).setAttribute('aria-pressed',String(id===current));
+  el('status').textContent=company.selectedOptions[0].textContent+' · '+el(current).textContent;
+  view.replaceChildren();
+  (current==='survey'?surveys:flow)(rows);
+}
+el('kind').textContent=data.kind;
+el('date').textContent=data.asOf+' 기준';
+data.groups.forEach((g,i)=>company.add(new Option(groupName(g),i)));
+company.onchange=()=>render(el('flow').getAttribute('aria-pressed')==='true'?'flow':'survey');
+el('survey').onclick=()=>render('survey');
+el('flow').onclick=()=>render('flow');
+render('survey');
+</script>
+</html>

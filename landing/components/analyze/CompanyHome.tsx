@@ -6,6 +6,7 @@ import { issuerFor, issuers, readSaved, type Issuer, type Saved } from "@/lib/co
 import { ENGINE_BASE } from "@/lib/engine";
 import { productFor } from "@/lib/product-catalog";
 import type { First } from "@/lib/questions.server";
+import {invited,restricted} from "@/lib/cohort";
 import { PICKS } from "@/lib/picks";
 
 const PAGE_SIZE = 20;
@@ -33,6 +34,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
   const [saved, setSaved] = useState<Saved>({ drafts: [], custom: [] });
   // 기존 앱의 list()와 같은 순서: 자세한 자료가 있는 회사, 직접 넣은 회사, 나머지 상장사
   const all = useMemo(() => {
+    if(restricted)return issuers.filter(c=>invited(c.code));
     const own = issuers.filter((c) => !c.id.startsWith("d"));
     return [...own, ...saved.custom, ...issuers.filter((c) => c.id.startsWith("d"))];
   }, [saved]);
@@ -77,7 +79,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
     return () => { cancelAnimationFrame(at); clearTimeout(timer); link.remove(); };
   }, []);
   const list = "grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3";
-  const picks = PICKS.flatMap(code => products.find(c => c.code === code) ?? []);
+  const picks = restricted ? products : PICKS.flatMap(code => products.find(c => c.code === code) ?? []);
 
   return (
     <>
@@ -116,7 +118,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
         )}
       </div>
       <p className="mt-3 text-sm text-muted" role="status" aria-atomic="true">
-        {!term ? `상장사 ${index.length.toLocaleString("ko-KR")}곳 중 ${products.length}곳은 제품으로도 찾을 수 있어요.`
+        {!term && restricted ? `이번 초대에서는 ${products.length}곳을 분석할 수 있어요.` : !term ? `상장사 ${index.length.toLocaleString("ko-KR")}곳 중 ${products.length}곳은 제품으로도 찾을 수 있어요.`
           : matches.length ? `${matches.length.toLocaleString("ko-KR")}곳을 찾았어요.${matches.length > found.length ? ` 먼저 ${found.length}곳을 보여 드려요.` : ""}`
           : "일치하는 회사가 없어요. 이름을 줄이거나 종목코드 6자리로 찾아보세요."}
       </p>
@@ -144,7 +146,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
         </>
       ) : (
         <>
-          {saved.drafts.length > 0 && (
+          {!restricted && saved.drafts.length > 0 && (
             <section className="mt-12">
               <h2 className="text-lg font-bold text-ink">이어서 할 분석</h2>
               <ul className={`mt-3 border-t border-line ${list}`}>
@@ -170,7 +172,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
               ))}
             </ul>
           </section>
-          <details className="group/all mt-8">
+          {!restricted && <details className="group/all mt-8">
             <summary className="inline-flex min-h-12 cursor-pointer list-none items-center gap-2 font-semibold text-blue [&::-webkit-details-marker]:hidden">
               제품별로 물어보는 회사 {products.length}곳 모두 보기
               <svg viewBox="0 0 24 24" className="size-5 shrink-0 transition-transform group-open/all:rotate-180" aria-hidden="true">
@@ -180,7 +182,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
             <ul className={`mt-2 border-t border-line ${list}`} aria-label="제품별 분석 기업">
               {products.map(c => <Item key={c.id} c={c} first={firsts[c.code]} />)}
             </ul>
-          </details>
+          </details>}
         </>
       )}
     </>

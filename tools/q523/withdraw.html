@@ -2,7 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>나루에 보낸 설문 삭제</title>
+<title>보낸 설문과 이용 기록 삭제</title>
 <style>
   body {max-width:30rem;margin:8vh auto;padding:0 1rem;color:#142341;font:1rem/1.6 system-ui;word-break:keep-all;overflow-wrap:anywhere}
   h1 {font-size:1.5rem}
@@ -10,7 +10,7 @@
   li {margin:1.25rem 0}
 </style>
 <main>
-  <h1>나루에 보낸 설문 삭제</h1>
+  <h1>보낸 설문과 이용 기록 삭제</h1>
   <p>보낼 때 쓴 브라우저에서 접수 후 30일 안에 삭제할 수 있어요. 30일이 지나면 나루가 응답을 자동으로 지워요.</p>
   <p>삭제해도 이 브라우저의 설문 선택과 분석은 그대로 남아요. 사이트 데이터를 먼저 지우면 삭제에 필요한 기록이 사라져요.</p>
   <ul></ul>
@@ -23,7 +23,7 @@ const statusText = document.querySelector("[role=status]");
 async function remove(key, receipt) {
   const current = JSON.parse(localStorage.getItem(key));
   if (current?.token !== receipt.token) throw Error();
-  const payload = {action:"withdraw", token:receipt.token};
+  const payload = {action:key.startsWith("naru-flow-")?"progress-withdraw":"withdraw", token:receipt.token};
   const result = await fetch("/api/naru-survey/v1", {
     signal:AbortSignal.timeout(10000),
     method:"POST", mode:"same-origin", redirect:"error", cache:"no-store",
@@ -35,7 +35,8 @@ async function remove(key, receipt) {
 function show(key, receipt) {
   const item = document.createElement("li");
   const button = document.createElement("button");
-  const code = key.slice(-23,-17);
+  const flow = key.startsWith("naru-flow-");
+  const code = flow ? receipt.code : key.slice(-23,-17);
   let label = "회사 코드 " + code;
   try {
     const saved = JSON.parse(localStorage.getItem(key.replace("survey","feedback")));
@@ -46,7 +47,7 @@ function show(key, receipt) {
     const firstTry = new Date(receipt.expires - 30 * 86400000);
     label += " · " + firstTry.toLocaleDateString("ko-KR") + " 전송 요청";
   }
-  item.textContent = label + " · 질문 버전 " + key.slice(-16);
+  item.textContent = (flow?"이용 기록 · ":"설문 · ")+label;
   button.textContent = "나루에서 삭제";
   button.onclick = async () => {
     button.disabled = true;
@@ -65,7 +66,7 @@ function show(key, receipt) {
 }
 try {
   for (const key of Object.keys(localStorage)) {
-    if (!/^naru-survey-v1-[0-9]{6}:[a-f0-9]{16}$/.test(key)) continue;
+    if (!/^naru-flow-v1-[a-f0-9]{24}$/.test(key) && !/^naru-survey-v1-[0-9]{6}:[a-f0-9]{16}$/.test(key)) continue;
     try {
       const receipt = JSON.parse(localStorage.getItem(key));
       if (!/^[0-9a-f]{64}$/.test(receipt.token)) throw Error();
