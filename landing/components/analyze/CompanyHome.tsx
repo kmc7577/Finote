@@ -22,7 +22,7 @@ function Item({ c, note, first }: { c: Pick<Issuer, "id" | "name"> & Partial<Iss
         <CompanyLogo code={issuerFor(c.id)?.code} name={c.name} />
         <span className="flex min-w-0 flex-col">
           <b className="text-ink group-hover:text-blue">{c.name}</b>
-          <span className="text-sm text-muted">{note ?? first?.product ?? c.industry ?? c.code}</span>
+          <span className="text-sm text-muted">{note ?? (first ? "제품별 분석 · "+first.product : "기존 분석 · "+(c.industry || c.code))}</span>
         </span>
       </a>
     </li>
@@ -56,7 +56,15 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
   const rank = ({ name, code }: typeof index[number]) =>
     name === term || code === term ? 0 : name.startsWith(term) || code.startsWith(term) ? 1 : name.includes(term) ? 2 : 3;
   const found = matches.sort((a, b) => rank(a) - rank(b)).slice(0, limit);
+  const results=useRef<HTMLUListElement>(null);
+  const reveal=useRef<number|null>(null);
+  useEffect(()=>{
+    const index=reveal.current;
+    reveal.current=null;
+    if (index!==null) results.current?.querySelectorAll("a")[index]?.focus();
+  },[limit]);
   function updateQuery(value: string) {
+    reveal.current=null;
     setQ(value);
     setLimit(PAGE_SIZE);
   }
@@ -87,7 +95,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
         어떤 회사의 가치를 계산해 볼까요?
       </h1>
       <label htmlFor="company-search" className="mt-3 block text-lg leading-relaxed text-ink-soft">
-        써 본 제품이나 좋아하는 브랜드로 찾아보세요. 회사 이름과 종목코드도 돼요.
+        제품이나 회사 이름, 종목코드로 찾아보세요.
       </label>
       <div className="mt-6 flex h-16 max-w-2xl items-center gap-2 rounded-2xl border-2 border-blue bg-paper pl-4 pr-1 focus-within:ring-4 focus-within:ring-blue/25">
         <svg viewBox="0 0 24 24" className="size-6 shrink-0 text-blue" aria-hidden="true">
@@ -118,7 +126,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
         )}
       </div>
       <p className="mt-3 text-sm text-muted" role="status" aria-atomic="true">
-        {!term && restricted ? `이번 초대에서는 ${products.length}곳을 분석할 수 있어요.` : !term ? `상장사 ${index.length.toLocaleString("ko-KR")}곳 중 ${products.length}곳은 제품으로도 찾을 수 있어요.`
+        {!term && restricted ? `이번 초대에서는 ${products.length}곳을 분석할 수 있어요.` : !term ? `${products.length}개 회사는 제품에 관한 질문에 답하며 분석할 수 있어요.`
           : matches.length ? `${matches.length.toLocaleString("ko-KR")}곳을 찾았어요.${matches.length > found.length ? ` 먼저 ${found.length}곳을 보여 드려요.` : ""}`
           : "일치하는 회사가 없어요. 이름을 줄이거나 종목코드 6자리로 찾아보세요."}
       </p>
@@ -126,7 +134,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
       {term ? (
         <>
           {found.length > 0 && (
-            <ul className={`mt-6 border-t border-line ${list}`} aria-label="검색 결과">
+            <ul ref={results} className={`mt-6 border-t border-line ${list}`} aria-label="검색 결과">
               {found.map(({company,terms}) => {
                 const match=terms.find(v=>v.text.includes(term));
                 const first=firsts[company.code];
@@ -138,7 +146,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
             <button
               type="button"
               className="mt-4 min-h-12 rounded-full border border-blue/40 px-6 font-semibold text-blue hover:bg-blue-tint"
-              onClick={() => setLimit(limit + PAGE_SIZE)}
+              onClick={() => {reveal.current=found.length;setLimit(n=>n+PAGE_SIZE);}}
             >
               {Math.min(PAGE_SIZE, matches.length - limit)}곳 더 보기
             </button>
@@ -156,8 +164,8 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
               </ul>
             </section>
           )}
-          <section className="mt-12">
-            <h2 className="text-lg font-bold text-ink">질문부터 보고 고르기</h2>
+          <section className="mt-8">
+            <h2 className="text-lg font-bold text-ink">이런 질문에 답해 볼까요?</h2>
             <ul className="mt-3 grid grid-cols-1 gap-x-12 border-t border-line md:grid-cols-2">
               {picks.map(c => (
                 <li key={c.id} className="border-b border-line">

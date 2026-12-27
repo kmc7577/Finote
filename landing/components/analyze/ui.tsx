@@ -148,8 +148,8 @@ export function Choice({
 
 export function Details({ summary, children, open }: { summary: ReactNode; children: ReactNode; open?: boolean }) {
   return (
-    <details className="group mt-4 border-y border-line py-3 [&+&]:mt-0 [&+&]:border-t-0" open={open}>
-      <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-note font-semibold text-ink-soft marker:hidden">
+    <details className="group mt-4 border-y border-line py-1.5 [&+&]:mt-0 [&+&]:border-t-0" open={open}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-note font-semibold text-ink-soft marker:hidden">
         <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-blue transition-transform group-open:rotate-90" aria-hidden="true">
           <path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>

@@ -286,9 +286,9 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     return <>
     {river}
     <p className="mb-1 sm:mb-2 font-semibold text-blue">질문 {page} / {n} · {q.product}</p>
-    <Title focusKey={q.id} dense>{q.question}</Title>
+    <Title focusKey={q.id} dense><span className="sr-only">{input.name}, 질문 {page} / {n}, {q.product}. </span>{q.question}</Title>
     <p className="mb-2 mt-1 max-w-3xl whitespace-pre-line sm:mb-5 sm:mt-3 short:mb-2 short:mt-1 leading-relaxed text-ink-soft short:leading-normal sm:text-lg">{q.lead}</p>
-    <p className="mb-2 font-semibold">{q.driver} <span className="font-normal text-ink-soft">· 나루가 가정한 전망 기간 전체의 변화율이에요.</span></p>
+    <p className="mb-2 font-semibold">{q.driver} <span className="font-normal text-ink-soft">· 나루가 정한 변화 폭을 한 번만 적용해요.</span> <span className="sr-only">{input.period} 대비 {input.target_period}까지예요.</span></p>
     <div className="[&_button]:text-base [&_button_span]:min-w-0 [&_button_span_span]:whitespace-normal">
       <AnswerScale label={q.question} notes={percentages(q).map(rateText)} choices={q.choices} picked={answers[q.id]}
         onPick={i=>{picked.current={id:q.id,scroll:window.scrollY};calculate({...answers,[q.id]:i},method);}}/>
@@ -300,7 +300,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     <div className="mt-5">
     <Details key={q.id} summary="내 답은 어디에 들어가나요?">
       <p className="font-bold text-ink">{q.product} · {q.driver}{group && <> · 기준 금액 {money(group.amount)}</>}</p>
-      <p>이 범위에만 변화 폭을 한 번 적용해요. {q.scope}</p>
+      <p>{input.period} 실적에서 {input.target_period}까지의 변화예요. {q.scope}</p>
       <p className="text-[0.8125rem] text-muted">{input.period} · {q.source}</p>
       <p><b>이익을 계산할 때</b> · {plainCost(input.cost.groups?.[q.group]?.why || input.cost.why)}</p>
       {answers[q.id]===undefined || answers[q.id]===2 || answers[q.id]>=5 ?

@@ -12,8 +12,10 @@ export function firstQuestions(): Record<string, First> {
       const entry=productFor(code)!;
       const file = path.join(process.cwd(), "public/engine",entry.folder, `${code}-${entry.digest}.json`);
       const data = JSON.parse(fs.readFileSync(file, "utf8"));
-      const q = data.questions.find((item: { active: boolean }) => item.active);
-      return [code, { product: q.product, question: q.question, products:[...new Set<string>(data.questions.map((item:First)=>item.product))] }];
+      const active=data.questions.filter((item:{active:boolean})=>item.active);
+      if(!active.length) throw Error("활성 질문이 없어요. "+code);
+      const q=active[0];
+      return [code, { product: q.product, question: q.question, products:[...new Set<string>(active.map((item:First)=>item.product))] }];
     }),
   );
 }
