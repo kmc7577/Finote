@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: naru-guest-d1-check
+  group: naru-guest-snapshot-check
   cancel-in-progress: true
 jobs:
   check:
@@ -29,7 +29,7 @@ jobs:
       - run: node tools/q557/catalog.mjs
       - run: npx --no-install tsc --noEmit
         working-directory: landing
-      - run: npx --no-install eslint components/analyze components/AnswerScale.tsx lib/questions.server.ts
+      - run: npx --no-install eslint app/privacy/page.tsx app/page.tsx components/analyze components/AnswerScale.tsx lib/questions.server.ts
         working-directory: landing
       - name: Check guest survey and browser paths
         run: |
@@ -41,6 +41,21 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/local-cli" --no-fund --no-audit wrangler@4.177.0
       - name: Test guest flow for all 200 companies on local D1
         run: PATH="$RUNNER_TEMP/local-cli/node_modules/.bin:$PATH" python tools/q557/browser.py
+  standard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: landing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci --no-fund --no-audit
+      - run: npm run build
   regression:
     runs-on: ubuntu-24.04
     timeout-minutes: 35

@@ -203,6 +203,7 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
         <div className="mx-auto flex max-w-5xl px-5 sm:px-8 flex-col gap-2 text-sm text-muted sm:flex-row sm:justify-between">
           <div><nav aria-label="바로 가기" className="mb-3 flex flex-wrap gap-x-4 font-semibold text-blue">
             <a className="py-2" href="#">기업분석</a><a className="py-2" href="#learn">배우기</a><a className="py-2" href="#library">내 분석</a>
+            {guestMode && <a className="py-2" href="/privacy/">분석 기록과 설문 안내</a>}
             {process.env.NEXT_PUBLIC_NARU_INVITE_BETA==="1" && <a className="py-2" href="/withdraw">전송 기록 삭제</a>}
           </nav><p>저장한 분석은 이 브라우저에만 남아요.{guestMode&&<> 보낸 설문은 <a className="underline" href="#library">내 분석</a>에서 철회할 수 있어요.</>}</p></div>
           <p className="max-w-xl sm:text-right">

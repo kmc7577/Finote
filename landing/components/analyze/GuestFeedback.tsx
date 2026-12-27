@@ -173,8 +173,9 @@ export function GuestFeedback({code,digest,options}:{code:string;digest:string;o
       </select>
       {choice&&<div className="mt-3 space-y-2">
         <p className="font-semibold">{options.find(o=>o.id===choice)?.text}</p>
-        <p className="text-ink-soft">질문을 개선하려고 회사와 질문 번호, 버전, 동의 기록과 임시 키를 받아 30일간 보관해요. 전망이나 메모는 보내지 않아요.</p>
+        <p className="text-ink-soft">질문을 개선하려고 회사와 질문 번호, 버전, 동의 기록과 임시 키를 받아 30일간 보관해요. 전망이나 메모는 보내지 않아요. Cloudflare를 통해 해외에서 처리될 수 있어요.</p>
         <details><summary className={action}>보관과 철회 방법</summary>
+          <a href="/privacy/" target="_blank" rel="noopener noreferrer" className={action}>설문 안내 전문 보기 (새 탭)</a>
           <p>접속과 설문 처리는 Cloudflare를 거치며 해외 서버에서 처리될 수 있어요. 서버에는 키를 변환해 저장해요. 철회하면 응답은 삭제하고 재전송을 막는 표시만 최대 하루 남겨요. 기기에는 선택과 삭제용 키를 남겨요. 만료된 기록은 서버 시간을 확인한 후 정리해요. 사이트 데이터를 지우기 전에 같은 브라우저의 내 분석에서 철회해 주세요.</p>
         </details>
         <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-5" checked={adult} disabled={busy}

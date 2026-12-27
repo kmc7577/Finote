@@ -58,7 +58,9 @@ function Hero() {
         <div>
           <p className="max-w-md text-lg leading-relaxed text-ink-soft">
             “이 과자, 더 많이 팔릴 것 같아.”<br />
-            일상에서 떠올린 생각이 회사의 이익과 한 주의 가치를 얼마나 바꾸는지 직접 확인해 보세요.
+            {process.env.NEXT_PUBLIC_NARU_GUEST==="1"
+              ? "로그인 없이 질문에 답해 보세요. 내 생각이 회사의 이익을 얼마나 바꾸는지, 자료가 충분하면 한 주의 가치까지 볼 수 있어요."
+              : "일상에서 떠올린 생각이 회사의 이익과 한 주의 가치를 얼마나 바꾸는지 직접 확인해 보세요."}
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1">
             <a href={links.analyze} className="inline-flex min-h-12 items-center rounded-full bg-blue px-6 font-semibold text-white hover:bg-blue-deep">
@@ -270,6 +272,7 @@ function Closing() {
         >
           가입 없이 시작하기
         </a>
+        {process.env.NEXT_PUBLIC_NARU_GUEST==="1" && <a className="mt-5 block py-3 font-semibold text-blue underline" href="/privacy/">분석 기록과 설문 안내</a>}
         <p className="mt-14 max-w-2xl text-sm leading-relaxed text-ink-soft">
           나루는 투자 권유가 아니에요. 화면의 예상 실적과 한 주의 가치는 사용자의 답과 앱의 가정으로 계산한 값이에요. 실적
           자료는 금융감독원 OpenDART 정기보고서에서 가져왔어요.

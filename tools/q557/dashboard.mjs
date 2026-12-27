@@ -74,5 +74,9 @@ export const client=String.raw`"use strict";
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden){epoch++;clear();}else load();
   });
-  setInterval(()=>{if(!document.hidden)load();},120000);
+  setInterval(()=>{
+    if(!document.hidden&&data){
+      clear();el("status").textContent="표시 시간이 지났어요. 새로고침으로 다시 확인하세요.";
+    }
+  },300000);
 })();`;

@@ -52,6 +52,12 @@ def server_checks():
     with sync_playwright() as pw:
         b=pw.chromium.launch()
         a=b.new_page(viewport={"width":320,"height":720})
+        a.goto(origin+"/")
+        expect(a.locator("#hero-title")).to_contain_text("기업의 가치")
+        a.get_by_role("link",name="분석 기록과 설문 안내",exact=True).click()
+        expect(a.get_by_role("heading",name="철회하려면")).to_be_visible()
+        a.get_by_role("link",name="나루 기업분석으로 돌아가기").click()
+        expect(a.locator("#company-search")).to_be_visible()
         a.set_extra_http_headers({"Authorization":"Bearer "+key})
         a.goto(origin+"/admin/")
         expect(a.locator("#counts")).to_contain_text("현재 버전 3건")
@@ -73,6 +79,10 @@ def test(browser,i,code):
     p=ctx.new_page()
     p.set_default_timeout(12000)
     p.on("pageerror",lambda e:errors.append(str(e)))
+    def track_response(r):
+        if r.status>=400 and r.url.startswith(origin+"/engine/"):
+            errors.append((r.status,r.url.split("/engine/")[1].split("/")[0]))
+    p.on("response",track_response)
     posts=[]
     def intercept(route):
         r=route.request
@@ -91,6 +101,7 @@ def test(browser,i,code):
     def fit():
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
     search=p.locator("#company-search")
+    expect(p.locator('ul[aria-label="제품별 분석 기업"] a')).to_have_count(200)
     if i==0:
         search.fill("갤럭시")
         expect(p.locator('ul[aria-label="검색 결과"] a').first).to_contain_text("삼성전자")
@@ -124,6 +135,7 @@ def test(browser,i,code):
     block.wait_for()
     fit()
     assert not posts
+    assert "NaN" not in p.locator("main").inner_text() and "undefined" not in p.locator("main").inner_text()
     opts=block.locator("option")
     assert opts.count()>=len(qs)+2
     for j,q in enumerate(qs):assert opts.nth(j+1).get_attribute("value")==q["id"]
@@ -171,6 +183,7 @@ def batch(items):
                 print("browser failed",code,sizes[i%len(sizes)],flush=True)
                 raise
         b.close()
+    print("browser batch",items[-1][0]+1,"OK",flush=True)
     return len(items)
 
 with TemporaryDirectory() as tmp:

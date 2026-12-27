@@ -71,3 +71,24 @@ test("no public assets by default, withdrawals work even with app disabled",asyn
   assert.equal((await call("/api/admin/summary")).status,403);
   assert.equal((await call("/api/guest/v1",save())).status,503);
 });
+
+test("Access identity, application, issuer and signature required together",async()=>{
+  const alg={name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"};
+  const keys=await crypto.subtle.generateKey({...alg,publicExponent:new Uint8Array([1,0,1]),modulusLength:2048},true,["sign","verify"]);
+  const key=await crypto.subtle.exportKey("jwk",keys.publicKey);
+  const env={ACCESS_AUD:"example",ACCESS_TEAM:"test",ACCESS_EMAIL:"admin@example.org",PUBLIC_ORIGIN:"https://beta.example.org"};
+  const get=async()=>Response.json({keys:[{...key,kid:"fixture"}]});
+  const now=Math.floor(Date.now()/1000);
+  const account={email:env.ACCESS_EMAIL,sub:"test",iss:"https://test.cloudflareaccess.com",iat:now-30,exp:now+120,aud:[env.ACCESS_AUD]};
+  const json=x=>Buffer.from(JSON.stringify(x)).toString("base64url");
+  async function verify(claims,valid=true){
+    const data=json({alg:"RS256",kid:"fixture"})+"."+json({...account,...claims});
+    const sig=await crypto.subtle.sign(alg,keys.privateKey,new TextEncoder().encode(data));
+    const token=data+"."+(valid?Buffer.from(sig).toString("base64url"):"invalid");
+    return authorized(new Request(env.PUBLIC_ORIGIN+"/admin/",{headers:{"Cf-Access-Jwt-Assertion":token}}),env,get);
+  }
+  assert(await verify({}));
+  for(const bad of [{email:"other@example.org"},{exp:now-1},{iss:"https://other.example.org"},{aud:["other"]}])
+    assert.equal(await verify(bad),false);
+  assert.equal(await verify({},false),false);
+});
