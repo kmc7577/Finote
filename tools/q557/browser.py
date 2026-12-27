@@ -1,6 +1,9 @@
 """Exercise the built guest site over loopback. No live identity or remote service."""
 from playwright.sync_api import sync_playwright, expect
-from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+from urllib.request import urlopen,Request
+from urllib.error import HTTPError
+from concurrent.futures import ThreadPoolExecutor
+import time, socket, secrets, shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json,threading,re,subprocess,os
@@ -10,13 +13,60 @@ catalog=load("landing/lib/active-catalog.json")
 issuers=load("landing/lib/company-index.json")["issuers"]
 cases=["005930","271560","000660","003230","003490","272450","035420","247540","323410","471820"]
 sizes=[(390,844),(320,740),(1280,800),(768,1024),(844,390),(320,810)]
-class Static(SimpleHTTPRequestHandler):
-    def __init__(self,*a,**kw):super().__init__(*a,directory="landing/out",**kw)
-    def log_message(self,*a):pass
-http=ThreadingHTTPServer(("127.0.0.1",0),Static)
-threading.Thread(target=http.serve_forever,daemon=True).start()
-origin="http://127.0.0.1:"+str(http.server_port)
 errors=[]
+def call(path="/api/guest/v1",body=None,status=200,admin=False,source=None):
+    headers={"Origin":source or origin,"Content-Type":"application/json"}
+    if admin:headers["Authorization"]="Bearer "+key
+    req=Request(origin+path,headers=headers,data=None if body is None else json.dumps(body).encode())
+    try:resp=urlopen(req,timeout=10)
+    except HTTPError as error:resp=error
+    with resp:
+        assert resp.status==status,(path,resp.status,status)
+        assert "no-store" in resp.headers.get("Cache-Control","")
+        return json.load(resp)
+def server_checks():
+    assert call()["open"]
+    for path in ("/api/admin/summary","/admin/","/admin/summary.js"):call(path,status=403)
+    version=catalog["005930"]["digest"]
+    q=next(q["id"] for q in load(f"landing/public/engine/studies/005930-{version}.json")["questions"] if q["active"])
+    def token():return format(int(time.time()*1000),"012x")+secrets.token_hex(26)
+    save=dict(action="save",token=token(),notice="difficulty-1",age14=True,consent=True,code="005930",digest=version,id=q)
+    def stats():return call("/api/admin/summary",admin=True)
+    assert stats()["total"]==0
+    for wrong in (dict(age14=False),dict(consent=False),dict(memo="x"),dict(code="999999"),dict(id="obsolete"),dict(digest="old"),dict(notice="old")):
+        call(body={**save,**wrong},status=400)
+    call(body=save,status=403,source="https://example.org")
+    revoked=dict(save,token=token())
+    def remove(item):return call(body=dict(action="withdraw",token=item["token"]))
+    remove(revoked)
+    call(body=revoked,status=409)
+    assert call(body=save)==call(body=save)
+    call(body=dict(save,id="none"),status=409)
+    other=dict(save,token=token())
+    none=dict(other,id="none",token=token())
+    call(body=none)
+    call(body=other)
+    v=stats()
+    assert (v["total"],v["none"],v["companies"][0]["questions"][0]["n"])==(3,1,2)
+    assert save["token"] not in str(v) and "received" not in str(v)
+    with sync_playwright() as pw:
+        b=pw.chromium.launch()
+        a=b.new_page(viewport={"width":320,"height":720})
+        a.set_extra_http_headers({"Authorization":"Bearer "+key})
+        a.goto(origin+"/admin/")
+        expect(a.locator("#counts")).to_contain_text("현재 버전 3건")
+        expect(a.locator("#rank")).to_contain_text("66.7%")
+        a.locator("#search").fill("오리온")
+        expect(a.locator("#matched")).to_contain_text("일치하는 응답이 없어요")
+        a.locator("#search").fill("005930")
+        expect(a.locator("#rank")).to_contain_text("삼성전자")
+        assert a.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        for item in (save,none,other):remove(item)
+        a.locator("#refresh").click()
+        expect(a.locator("#counts")).to_contain_text("현재 버전 0건")
+        b.close()
+    assert stats()["total"]==0
+    print("local D1, application, admin, refusal, retry and withdrawal OK",flush=True)
 def test(browser,i,code):
     width,height=sizes[i%len(sizes)]
     ctx=browser.new_context(viewport={"width":width,"height":height},locale="ko-KR",has_touch=True,reduced_motion="reduce")
@@ -28,13 +78,12 @@ def test(browser,i,code):
         r=route.request
         if not r.url.startswith(origin+"/"):return route.abort()
         if r.url==origin+"/api/guest/v1":
-            if r.method=="GET":return route.fulfill(json={"open":True,"notice":"difficulty-1"})
-            body=r.post_data_json
-            posts.append(body)
-            if body["action"]=="withdraw":return route.fulfill(json={"status":"removed"})
-            assert set(body)==set("action code digest id token notice age14 consent".split())
-            assert body["age14"] and body["consent"] and body["code"]==code
-            return route.fulfill(json={"status":"accepted","expires":int(body["token"][:12],16)+2592000000})
+            if r.method=="POST":
+                body=r.post_data_json
+                posts.append(body)
+                if body["action"]=="save":
+                    assert set(body)==set("action code digest id token notice age14 consent".split())
+                    assert body["age14"] and body["consent"] and body["code"]==code
         return route.continue_()
     p.route("**/*",intercept)
     p.goto(origin+"/analyze/")
@@ -82,7 +131,7 @@ def test(browser,i,code):
     send=btn("동의하고 설문 보내기")
     expect(send).to_be_disabled()
     assert not posts
-    if i%2==0:
+    if i<10 and i%2==0:
         block.get_by_role("checkbox").check()
         send.click()
         expect(block).to_contain_text("접수됐어요")
@@ -93,6 +142,10 @@ def test(browser,i,code):
         expect(p.locator("[data-guest] select")).to_be_visible()
         assert len(posts)==2 and posts[1]==dict(action="withdraw",token=posts[0]["token"])
     else:assert not posts
+    if i>=10:
+        assert not posts and not errors
+        ctx.close()
+        return
     with p.expect_download(timeout=20000) as dl:
         btn("상세 리포트 PDF 받기").click()
     assert dl.value.path().read_bytes().startswith(b"%PDF-")
@@ -105,8 +158,44 @@ def test(browser,i,code):
     ctx.close()
     print("browser path",i+1,width,height,"OK",flush=True)
 
-with sync_playwright() as pw:
-    b=pw.chromium.launch()
-    for i,code in enumerate(cases):test(b,i,code)
-    b.close()
-http.shutdown()
+def batch(items):
+    with sync_playwright() as pw:
+        b=pw.chromium.launch()
+        for i,code in items:
+            try:test(b,i,code)
+            except Exception:
+                print("browser failed",code,sizes[i%len(sizes)],flush=True)
+                raise
+        b.close()
+    return len(items)
+
+with TemporaryDirectory() as tmp:
+    folder=Path(tmp)/"test"
+    subprocess.run(["node","tools/q557/prepare.mjs",str(folder)],check=True)
+    key=secrets.token_hex(32)
+    (folder/".dev.vars").write_text("LOCAL_ADMIN_KEY="+key+"\n")
+    env=dict(HOME=tmp,PATH=os.environ["PATH"],CI="1",WRANGLER_SEND_METRICS="false")
+    cli=[shutil.which("wrangler")]
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1",0))
+        port=str(sock.getsockname()[1])
+        origin="http://127.0.0.1:"+port
+    subprocess.run(cli+["d1","execute","DB","--local","--file","schema.sql"],cwd=folder,env=env,check=True,stdout=subprocess.DEVNULL)
+    with subprocess.Popen(cli+["dev","--local","--ip","127.0.0.1","--port",port,"--test-scheduled"],cwd=folder,env=env,stdout=subprocess.DEVNULL) as proc:
+        try:
+            for _ in range(120):
+                if proc.poll()!=None:raise RuntimeError("Worker unavailable")
+                try:
+                    if call()["open"]:break
+                except OSError:pass
+                time.sleep(.5)
+            server_checks()
+            batch(list(enumerate(cases)))
+            rest=list(enumerate(sorted(set(catalog)-set(cases)),10))
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                counts=list(pool.map(batch,[rest[j:j+10] for j in range(0,len(rest),10)]))
+            assert sum(counts)+len(cases)==200
+            assert call("/api/admin/summary",admin=True)["total"]==0
+            print("Chromium 200/200 + 10 PDF, save/reopen + 5 withdrawals OK")
+        finally:
+            proc.terminate()

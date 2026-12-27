@@ -37,6 +37,7 @@ jobs:
           if [ -f tools/q557/browser.py ]; then
             python -m pip install playwright==1.55.0
             python -m playwright install chromium
-            python tools/q557/browser.py
+            npm install --prefix "$RUNNER_TEMP/local-cli" --no-fund --no-audit wrangler@4.177.0
+            PATH="$RUNNER_TEMP/local-cli/node_modules/.bin:$PATH" python tools/q557/browser.py
           fi
       - run: node scripts/finote-qa-all.cjs > "$RUNNER_TEMP/qa.json" && node -e 'const q=require(process.argv[1]);console.log(q.parsedCatalog,q.forecasts,q.failures.length)' "$RUNNER_TEMP/qa.json"
