@@ -81,7 +81,7 @@ export default function Feedback({code,name,options,studyDigest}:{code:string;na
         {(unsaved||!surveyEnabled)&&<button type="button" className="min-h-11 font-semibold text-muted" onClick={()=>choose()}>{unsaved?"변경 취소":"응답 지우기"}</button>}
       </>}
     </div>
-    <SurveySend storageKey={key} row={saved??undefined} canSend={!unsaved && !!current && !!studyDigest && productFor(code)?.digest===studyDigest}/>
+    <SurveySend storageKey={key} row={saved??undefined} canSend={!unsaved && (saved===null || !!current) && !!studyDigest && productFor(code)?.digest===studyDigest}/>
     {manual&&current&&<textarea aria-label="복사할 의견" className="w-full" readOnly value={feedbackOption(code,name,current).text} onFocus={e=>e.target.select()}/>}
   </section>;
 }

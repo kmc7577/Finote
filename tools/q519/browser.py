@@ -5,7 +5,7 @@ from playwright.async_api import async_playwright
 from urllib.parse import urlsplit
 
 url=sys.argv[1].rstrip('/')+'/'
-assert urlsplit(url).hostname in ('127.0.0.1','localhost') and urlsplit(url).port==3520 and urlsplit(url).path in ('/q519/', '/q520/', '/q524/')
+assert urlsplit(url).hostname in ('127.0.0.1','localhost') and urlsplit(url).port==3520 and urlsplit(url).path in ('/q519/', '/q520/', '/q524/', '/q527/')
 o=Path(sys.argv[2])
 o.mkdir(exist_ok=True,parents=True)
 version='q519' if url.endswith('/q519/') else 'q520' if url.endswith('/q520/') else 'active'

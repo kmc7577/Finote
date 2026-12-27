@@ -11,12 +11,16 @@ import re
 import sqlite3
 import sys
 import time
+import unicodedata
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 ENDPOINT = '/api/naru-survey/v1'
 DAYS = 30
 DAY = 86400
+MAX_BYTES = 4096
+CHOICES = ('yes', 'unsure', 'no')
+FIELDS = ('business', 'value', 'again')
 
 
 def catalog(build, version='active'):
@@ -47,36 +51,90 @@ def expire(db):
         db.execute('DELETE FROM responses WHERE expires <= ?', (int(time.time()),))
 
 
+def ensure_extra(db):
+    # The beta server can open old databases directly. Install atomically on first v2
+    # receipt. Both triggers also cover expiration and withdrawal by a v1 server.
+    db.execute("""CREATE TABLE IF NOT EXISTS response_extra (
+        key TEXT PRIMARY KEY, business TEXT, value TEXT, again TEXT, comment TEXT)""")
+    db.execute("""CREATE TRIGGER IF NOT EXISTS survey_expired AFTER DELETE ON responses
+        BEGIN DELETE FROM response_extra WHERE key=OLD.key; END""")
+    db.execute("""CREATE TRIGGER IF NOT EXISTS survey_removed AFTER INSERT ON responses
+        WHEN NEW.code IS NULL BEGIN DELETE FROM response_extra WHERE key=NEW.key; END""")
+
+
+def forget(db, key, now):
+    # Retain only the original one-day retry barrier, even for repeated withdrawal.
+    db.execute("""INSERT OR REPLACE INTO responses SELECT ?,NULL,NULL,NULL,?
+                  WHERE NOT EXISTS (SELECT 1 FROM responses WHERE key=? AND code IS NULL)""",
+               (key, now + DAY, key))
+
+
+def valid_comment(text):
+    if not 1 <= len(text) <= 160 or not text.strip():
+        return False
+    if any(unicodedata.category(c) in ('Cc', 'Cs', 'Cf') and c not in '\n\t\u200d'
+           for c in text):
+        return False
+    plain = unicodedata.normalize('NFKC', text)
+    return not re.search(r'(?:[0-9][ .()-]*){8}|@|https?:|www\.|\b[a-z0-9-]+\.[a-z]{2,}\b',
+                         plain, re.I | re.ASCII)
+
+
+def valid_extra(extra):
+    return (type(extra) is dict and extra.keys() <= {*FIELDS, 'comment'}
+            and all(type(v) is str and (valid_comment(v) if k == 'comment' else v in CHOICES)
+                    for k,v in extra.items()))
+
+
 def receive(db, entries, body):
-    if type(body) is not dict or any(type(x) is not str for x in body.values()):
+    if type(body) is not dict or any(type(x) is not str for k,x in body.items() if k != 'extra'):
         return 400, 'invalid'
     token = body.get('token', '')
     if not re.fullmatch('[0-9a-f]{64}', token):
         return 400, 'invalid'
     key = hashlib.sha256(bytes.fromhex(token)).hexdigest()
-    now = int(time.time())
     with db:
         db.execute('BEGIN IMMEDIATE')
+        now = int(time.time())
         if set(body) == {'action', 'token'} and body['action'] == 'withdraw':
-            # Forget the answer immediately. Block a late delivery of the same request.
-            db.execute('INSERT OR REPLACE INTO responses VALUES (?,NULL,NULL,NULL,?)', (key, now + DAY))
+            forget(db, key, now)
             return 200, 'removed'
-        if set(body) != {'action', 'token', 'code', 'digest', 'id'} or body['action'] != 'consent-v1':
+        fields = {'action', 'token', 'code', 'digest', 'id'}
+        extra = None
+        if body.get('action') == 'consent-v2':
+            if (set(body) != fields | {'extra'} or not valid_extra(body['extra'])
+                    or not (body['id'] or body['extra'])):
+                return 400, 'invalid'
+            extra = tuple(body['extra'].get(k) for k in (*FIELDS, 'comment'))
+        elif set(body) != fields or body['action'] != 'consent-v1':
             return 400, 'invalid'
         code, digest, question = (body[k] for k in ('code','digest','id'))
-        if (code, digest) not in entries or question not in entries[code, digest][1]:
+        if ((code, digest) not in entries or
+                ((question or extra is None) and question not in entries[code, digest][1])):
             return 422, 'unknown'
         old = db.execute('SELECT code,digest,question,expires FROM responses WHERE key=?', (key,)).fetchone()
         if old:
             if old[:3] != (code,digest,question) or old[3] <= now:
                 return 409, 'conflict'
+            prior = None
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='response_extra'").fetchone():
+                prior = db.execute('SELECT business,value,again,comment FROM response_extra WHERE key=?',
+                                   (key,)).fetchone()
+            if prior != extra:
+                return 409, 'conflict'
             return 200, 'accepted'
         db.execute('INSERT INTO responses VALUES (?,?,?,?,?)', (key, code, digest, question, now + DAYS*DAY))
+        if extra is not None:
+            ensure_extra(db)
+            db.execute('INSERT INTO response_extra VALUES (?,?,?,?,?)', (key, *extra))
         return 201, 'accepted'
 
 
 def totals(db):
-    rows = db.execute('SELECT code,digest,question,count(*) FROM responses WHERE code IS NOT NULL AND expires>? GROUP BY code,digest,question', (int(time.time()),))
+    # Keep the original report's denominator: explicit answers, including 'none'.
+    rows = db.execute("""SELECT code,digest,question,count(*) FROM responses
+                         WHERE code IS NOT NULL AND question <> '' AND expires>?
+                         GROUP BY code,digest,question""", (int(time.time()),))
     return {(c,d,q): n for c,d,q,n in rows}
 
 
@@ -93,6 +151,13 @@ def report(db, entries, file):
         for q in sorted(ids, key=lambda i:(-counts[*group,i],i)):
             n = counts[*group,q]
             writer.writerow([name,*group,q,questions.get(q,'이전 문항'),n,total,round(100*n/total,2)])
+
+
+def unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError('duplicate JSON field')
+    return obj
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -125,19 +190,25 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self.path != ENDPOINT:
             return self.reply(404, 'missing')
         h = self.headers
-        if (h.get('Origin') not in self.server.origins or h.get('X-Naru-Survey') != '1'
+        if (any(len(h.get_all(name, [])) != 1 for name in ('Origin','X-Naru-Survey','Content-Type','Content-Length'))
+                or h.get('Origin') not in self.server.origins or h.get('X-Naru-Survey') != '1'
                 or h.get('Sec-Fetch-Site', 'same-origin') != 'same-origin'):
             return self.reply(403, 'denied')
-        if h.get_content_type() != 'application/json' or 'Transfer-Encoding' in h:
+        if h.get_content_type() != 'application/json' or 'Transfer-Encoding' in h or 'Content-Encoding' in h:
             return self.reply(415, 'invalid')
         size = h.get('Content-Length','')
-        if not re.fullmatch('[0-9]{1,4}',size) or not 0 < int(size) <= 512:
+        if not re.fullmatch('[0-9]{1,4}',size) or not 0 < int(size) <= MAX_BYTES:
             return self.reply(413, 'invalid')
         self.connection.settimeout(5)
         try:
-            body = json.loads(self.rfile.read(int(size)))
-        except (ValueError, OSError):
-            return self.reply(400, 'invalid')
+            raw = self.rfile.read(int(size))
+            if len(raw) != int(size):
+                raise ValueError('incomplete request')
+            body = json.loads(raw.decode(), object_pairs_hook=unique)
+        except (ValueError, OSError, RecursionError):
+            return self.reply(413 if int(size) > 512 else 400, 'invalid')
+        if int(size) > 512 and (type(body) is not dict or body.get('action') != 'consent-v2'):
+            return self.reply(413, 'invalid')
         try:
             db = connect(self.server.database)
             try:

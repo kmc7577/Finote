@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright, expect
 
 out=Path(sys.argv[1])
 db=sqlite3.connect(out/'test/run.sqlite')
-preview='q524' if '--q524' in sys.argv else 'q520' if '--q520' in sys.argv else 'q519'
+preview='q527' if '--q527' in sys.argv else 'q524' if '--q524' in sys.argv else 'q520' if '--q520' in sys.argv else 'q519'
 url=f'http://127.0.0.1:3520/{preview}/analyze/'
 endpoint='http://127.0.0.1:3520/api/naru-survey/v1'
 def check(token,total):
@@ -67,6 +67,12 @@ with sync_playwright() as pw:
         if w==390:
             q.locator('..').screenshot(path=out/'survey.png')
     page.locator('textarea:visible').last.fill('QA-private-memo')
+    if preview=='q527':
+        expect(page.locator('summary').filter(has_text='나루 개선에 참여하기')).to_have_count(0)
+        page.locator('summary').filter(has_text='분석 경험 더 알려주기').tap()
+        page.locator('fieldset select').nth(1).select_option('unsure')
+        page.locator('fieldset input[type=checkbox]').check()
+        page.locator('#survey-comment').fill('가상설문의견')
     send.tap()
     page.get_by_text('접수를 확인하지 못했어요.',exact=False).wait_for()
     assert len(calls)==1 and not page.get_by_text('나루에 보냈어요.',exact=True).count()
@@ -75,6 +81,9 @@ with sync_playwright() as pw:
     btn('다시 보내기').tap()
     page.get_by_text('나루에 보냈어요.',exact=True).wait_for()
     assert calls[0]==calls[1]
+    if preview=='q527':
+        assert calls[0]['extra']==dict(value='unsure',comment='가상설문의견')
+        assert not page.evaluate("JSON.stringify(localStorage).includes('가상설문의견')")
     check(calls[0]['token'],1)
     assert page.locator('#q-title').inner_text()==title
     q.locator('..').screenshot(path=out/'confirmed.png')
@@ -85,7 +94,7 @@ with sync_playwright() as pw:
     with fitz.open(out/'samsung.pdf') as doc:
         raw=re.sub(r'\s+','',''.join(p.get_text() for p in doc))
         for s in ['+8.51%','+29.35%',re.search('[0-9,]+원',title)[0]]:assert s in raw
-        assert all(s not in raw for s in ['QA-private-memo','동의하고','나루에보냈어요',calls[0]['token']])
+        assert all(s not in raw for s in ['QA-private-memo','가상설문의견','동의하고','나루에보냈어요',calls[0]['token']])
         print('Samsung PDF',len(doc),flush=True)
     btn('분석 저장').tap()
     page.get_by_text('보관함에 저장했어요.',exact=True).wait_for()
@@ -94,7 +103,7 @@ with sync_playwright() as pw:
     with page.expect_download() as export:
         btn('설문 응답 내보내기').tap()
     raw=export.value.path().read_text()
-    assert 'QA-private-memo' not in raw and calls[0]['token'] not in raw
+    assert 'QA-private-memo' not in raw and '가상설문의견' not in raw and calls[0]['token'] not in raw
     btn('분석 다시 열기').tap()
     expect(q).to_have_value('005930-Q52-04')
     page.get_by_text('나루에 보냈어요.',exact=True).wait_for()

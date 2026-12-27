@@ -37,7 +37,7 @@ function project(data) {
 }
 
 const stats={companies:codes.length, methods:0, responses:0, questions:0, joint:0, pairs:0,
-  selections:0, priced:0, compared:0, nonMultiple:0, blocked:[], states:{}, short:[], workerMatches:0};
+  selections:0, priced:0, compared:0, nonMultiple:0, blocked:[], states:{}, short:[], peerMonthsUnder6:[], performanceUnder4:[], performanceCounts:{}, workerMatches:0};
 const close=(a,b)=>assert.ok(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<1e-6, a+' != '+b);
 const metrics=r=>[r.salesWon,r.opWon,r.netWon,r.commonWon,r.eps,r.bps];
 // Each profile is tested in the same script arrangement as the real company-specific worker.
@@ -68,6 +68,9 @@ for(const code of codes){
   assert.ok(input.peerProfile,'Build with NARU_PEERS_FILE');
   const old=read(path.join(__dirname,'../landing/q31',code+'.json'));
   const qs=input.questions;
+  const nActive=qs.filter(q=>q.active).length;
+  stats.performanceCounts[nActive]=(stats.performanceCounts[nActive]??0)+1;
+  if(nActive<4)stats.performanceUnder4.push(code);
   assert.deepEqual(qs.flatMap(q=>q.oldIds??[q.id]).concat(input.retiredIds??[]).sort(),old.questions.map(q=>q.id).sort());
   const def=project({input}),base=extract(def);
   assert.deepEqual(standalone(input)({input}),def);
@@ -161,7 +164,10 @@ for(const code of codes){
   if(comparison){
     stats.compared++;
     stats.selections+=comparison.peers.length;
-    if(comparison.count<6)stats.short.push(code);
+    if(comparison.count<6){
+      stats.short.push(code); // Backwards-compatible alias for monthly peer coverage only.
+      stats.peerMonthsUnder6.push(code);
+    }
     for(const peer of comparison.peers) {
       const alternative=project({answers:first,choice:peer.id});
       assert.deepEqual(metrics(alternative.report),metrics(trial.report));

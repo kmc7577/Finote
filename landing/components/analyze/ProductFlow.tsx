@@ -7,6 +7,8 @@ import { productFor } from "@/lib/product-catalog";
 import { SamsungOverview } from "./SamsungFlow";
 import CompanyInsights from "./CompanyInsights";
 import { CommonSize } from "./RatioOverview";
+import {restricted} from "@/lib/cohort";
+import {useParticipation} from "./Participation";
 import Feedback from "./Feedback";
 import ReportStory from "./ReportStory";
 import { MethodHint, MethodIntro } from "./Learn";
@@ -207,9 +209,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
   }
   const back = <Btn variant="ghost" className="-ml-6" onClick={()=>go(page-1)}>이전</Btn>;
   const inputRoute=route.split("/").at(-1);
-  const old = <Btn variant="ghost" className="-ml-6" onClick={()=>{location.hash = "#"+inputRoute+"/old";}}>기존 분석과 저장 기록 열기</Btn>;
-  if(error) return <div className="pt-8"><Note tone="warn">{error} 새로고침하거나 기존 분석을 이용해 주세요.</Note>{old}</div>;
-
+  const old = restricted ? null : <Btn variant="ghost" className="-ml-6" onClick={()=>{location.hash = "#"+inputRoute+"/old";}}>기존 분석과 저장 기록 열기</Btn>;
   // 강 그림. 평가법을 고르기 전에는 영업이익, 리포트에서는 한 주의 가치로 건넌다.
   // Keep the same DOM while an answer on the report is being recalculated.
   // Never reuse a different method or a different comparison on a new page.
@@ -217,6 +217,11 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
   const comp=shown?.report.comparison;
   // The hash is only a navigation hint. A deep link cannot skip an unanswered comparison.
   const comparing=!!comp && (page===n+2 || (page===n+3 && choice==="default"));
+  const stage = !page ? "intro" : page<=n ? "questions" : page===n+1 || !shown ? "forecast" : comparing ? "valuation" : "report";
+  const participation=useParticipation(input.code,input.inputDigest,
+    !route.includes("/") && productFor(input.code)?.digest===input.inputDigest && !error,stage,answers);
+  if(error) return <div className="pt-8"><Note tone="warn">{error} 새로고침하거나 기존 분석을 이용해 주세요.</Note>{old}</div>;
+
   const byValue = page>n+1 && !comparing && !!shown && !shown.blocked;
   const start = drawn && (byValue ? drawn.base.valuation.value : drawn.base.opWon);
   const end = drawn && (byValue ? drawn.report.valuation.value : drawn.report.opWon);
@@ -263,11 +268,12 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     <p className="mt-3 max-w-3xl leading-relaxed text-ink-soft">
       <b className="text-ink">실적 질문 {n}개</b> · 답을 고를 때마다 {revenue}과 영업이익이 얼마나 달라지는지 볼 수 있어요. 모르는 질문은 건너뛰어도 돼요.
     </p>
+    {participation}
     {input.reviewNotice && (!(input.automatic==="Q5.12" || input.automatic==="Q5.17") || !hasBreakdown(input.code) || input.code==="051900") &&
       <p className="mt-3 rounded-lg bg-wash p-3">{input.reviewNotice}</p>}
     {overview?.samsung && <SamsungOverview {...overview.samsung}/>}
     <CompanyInsights code={input.code} input={input} output={output} samsung={!!overview?.samsung}/>
-    <Details summary="메모와 이전 분석"><CompanyNote code={input.code} name={input.name}/>{old}</Details>
+    <Details summary={restricted?"개인 메모":"메모와 이전 분석"}><CompanyNote code={input.code} name={input.name}/>{old}</Details>
   </article>;
 
   if(q) {
@@ -461,6 +467,7 @@ function Analysis({input,overview,route,step}:Props & {input:Input; overview?:Ov
     <p className="mt-2 max-w-3xl text-base leading-relaxed text-muted">내 답과 나루의 가정으로 계산했어요. {comp && "뱃길의 마지막 구간은 비교기업 선택의 영향이에요. "}실제 주가를 예측하거나 거래를 권하는 정보가 아니에요.</p>
     {r.noDifference && <p className="mt-3 text-ink-soft">어느 비교기업을 선택해도 결과가 같아 기본 비중을 적용했어요.</p>}
     </>}
+    {participation}
     {input.reviewNotice && <p className="mt-3 rounded-lg bg-wash p-3"><b>{(input.automatic==="Q5.12" || input.automatic==="Q5.17") ? "계산할 때 참고해 주세요" : "검토 중인 계산 예시예요."}</b> {input.reviewNotice}</p>}
     <ReportStory input={input} output={shown} feedback={feedback}/>
     <details id="impact-list" className="mt-6 border-y border-line"><summary className="cursor-pointer py-4 font-semibold text-blue">질문별 영향과 답변 수정</summary>

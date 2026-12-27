@@ -7,6 +7,13 @@ const delta = (v:number) => !Number.isFinite(v) ? "미확인" : Math.abs(v)<1 ? 
   (v>0?"+":"−")+amount(Math.abs(v));
 const pct = (x:number) => (100*x).toLocaleString("ko-KR",{maximumFractionDigits:2})+"%";
 
+function alternate(q:Question,index?:number|null) {
+  const c=q.calibration;
+  if(index==null || !c.fallback || !c.rates[index])return;
+  if((["Q5.4","Q5.5","Q5.10"].includes(c.version) && c.status?.[index]?.startsWith("이 방향"))
+      || (["Q5.2-issuer","Q5.4-split"].includes(c.version) && c.rates[index]<0))return c.fallback;
+}
+
 function sourceBasis(q:Question,index?:number|null) {
   const c=q.calibration;
   const each=c.parts>1 ? " 전체 물량의 변화를 "+c.parts+"개 요인에 같은 비율로 나눠 곱해요." : "";
@@ -15,12 +22,8 @@ function sourceBasis(q:Question,index?:number|null) {
     return (q.axis==="quantity" ? "국내 파이·스낵은 매출에서 가격 영향을 빼고 팔린 양을 추정했어요."
       : "국내 파이·스낵은 초코파이와 포카칩의 무게당 가격을 참고했어요.")+" 나머지 과자와 감소 폭에는 시장 통계를 썼어요.";
   }
-  if (index!=null && (c.version==="Q5.4" || c.version==="Q5.5" || c.version==="Q5.10") && c.fallback && status && status.startsWith("이 방향")) {
-    return status+" "+c.fallback.why;
-  }
-  if (index!=null && c.rates[index]<0 && (c.version==="Q5.2-issuer" || c.version==="Q5.4-split") && c.fallback) {
-    return [status,c.fallback.why].filter(Boolean).join(" · ");
-  }
+  const fallback=alternate(q,index);
+  if(fallback)return [status,fallback.why].filter(Boolean).join(" · ");
   return (status ? status+" · " : "") + c.why.replace(/ 전체 폭을 넘지 않도록 [0-9]+가지에 나눴어요[.]/,"") + each;
 }
 function checkedSide(q:Question,index?:number|null) {
@@ -88,12 +91,13 @@ export function evidence(q:Question,index?:number|null) {
   }
   if(q.calibration.review520 && (index==null || !q.calibration.rates[index]))
     return index==null?"":"기준 실적 유지 · "+q.source;
-  const c=q.calibration;
+  const fallback=alternate(q,index);
+  const c=fallback ?? q.calibration;
   const span=c.years?.length ? c.years.join(", ")+"년 종료분" : "";
   const flat=c.up!=null && c.down!=null ? c.n-c.up-c.down : 0;
   const sample = c.n ? `${c.horizon}개월 간격 ${c.n}건`+
     (c.up!=null&&c.down!=null?` (증가 ${c.up}건, 감소 ${c.down}건${flat>0?", 보합 "+flat+"건":""})`:"") : "직접 표본 없음";
-  return [c.grade,sample,span,c.method,c.source,c.limit,c.version,c.spacing && "보기 간격 조정 "+c.spacing.version].filter(Boolean).join(" · ");
+  return [fallback && "이 방향은 대체 자료를 사용했어요",c.grade,sample,span,c.method,c.source,c.limit,c.version,q.calibration.spacing && "보기 간격 조정 "+q.calibration.spacing.version].filter(Boolean).join(" · ");
 }
 
 // 같은 방향의 구간 수는 참고용이다. 겹치는 기간도 들어 있으므로 확률로 쓰지 않는다.

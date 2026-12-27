@@ -100,6 +100,73 @@ class TestBeta(unittest.TestCase):
         with self.storage.connect(self.storage.responses) as db:
             return beta.survey.totals(db)
 
+    def flow(self,**overrides):
+        event=dict(action='progress-v1',code=CODE,digest=DIGEST,token=self.body['token'],
+                   stage='questions',states={'test':'unknown'},seq=2)
+        return dict(event,**overrides)
+
+    def test_separate_permissions(self):
+        self.start(collect=True)
+        c=self.login()
+        self.assertEqual(self.request(body=self.flow(),cookie=c)[0],403)
+        self.assertEqual(self.request(body=self.body,cookie=c)[0],201)
+        self.assertEqual(self.request(body=self.flow(action='progress-withdraw'),cookie=c)[0],400)
+        self.assertEqual(sum(self.counts().values()),1)
+
+    def test_progress_payload_and_concurrent_order(self):
+        self.start(measure=True)
+        self.assertEqual(self.request(body=self.flow())[0],403)
+        c=self.login()
+        send=lambda **kw:self.request(body=self.flow(**kw),cookie=c)[0]
+        self.assertEqual(self.request(body=self.body,cookie=c)[0],403)
+        for extra in [dict(memo='no'),dict(price=100),dict(seq=True),dict(seq=0),dict(stage='extra')]:
+            self.assertEqual(send(**extra),400)
+        for extra in [dict(states={'peer':'answer'}),dict(states={'test':5}),
+                      dict(stage='report',states={}),dict(stage='intro'),
+                      dict(states={'x':'skip'}),dict(digest='a'*16)]:
+            self.assertEqual(send(**extra),422)
+        with ThreadPoolExecutor(4) as pool:
+            self.assertEqual(sorted(pool.map(lambda _:send(),range(4))),[200,200,200,201])
+        self.assertEqual(send(stage='intro',seq=1,states={}),200)
+        self.assertEqual(send(states={'test':'skip'}),409)
+        self.assertEqual(send(seq=3,states={}),409)
+        self.assertEqual(send(seq=4,stage='report',states={'test':'skip'}),200)
+        self.assertEqual(send(seq=5,stage='intro',states={}),409)
+        self.assertEqual(send(seq=6,code='000002'),409)
+        with self.storage.connect(self.storage.responses) as db:
+            self.assertEqual(db.execute('select seq,stage,states from progress').fetchall(),[(4,'report','{"test":"skip"}')])
+        withdraw={'action':'progress-withdraw','token':self.body['token']}
+        self.assertEqual(self.request(body=withdraw)[0],200)
+        self.assertEqual(self.request(body=withdraw)[0],200)
+        self.assertEqual(send(seq=7),409)
+        with self.storage.connect(self.storage.responses) as db:
+            self.assertEqual(db.execute('select code,digest,seq,stage,states,updated from progress').fetchall(),[(None,)*6])
+
+    def test_progress_expiry_and_survey_isolation(self):
+        self.start(measure=True,collect=True)
+        c=self.login()
+        self.assertEqual(self.request(body=self.flow(),cookie=c)[0],201)
+        self.assertEqual(self.request(body=self.body,cookie=c)[0],201)
+        with self.storage.connect(self.storage.responses) as db,db:
+            self.assertFalse(db.execute('select * from progress join responses using(key)').fetchall())
+            db.execute('update progress set expires=0')
+        self.storage.purge()
+        with self.storage.connect(self.storage.responses) as db:
+            self.assertEqual(db.execute('select count(*) from progress').fetchone(),(0,))
+        self.assertEqual(sum(self.counts().values()),1)
+
+    def test_extra_after_invite_and_withdrawal(self):
+        self.start(collect=True)
+        c=self.login()
+        body=dict(self.body,action='consent-v2',id='',extra=dict(value='unsure',comment='자료 근거가 궁금해요'))
+        self.assertEqual(self.request(body=body,cookie=c)[0],201)
+        self.assertEqual(self.request(body=body,cookie=c)[0],200)
+        self.assertEqual(self.request(body=dict(body,extra=dict(value='no')),cookie=c)[0],409)
+        self.assertFalse(self.counts())
+        self.assertEqual(self.request(body=self.remove)[0],200)
+        with self.storage.connect(self.storage.responses) as db:
+            self.assertFalse(db.execute('select * from response_extra').fetchall())
+
     def test_gate_origin_static_and_cookie(self):
         self.start()
         home = '/q524/analyze/'
