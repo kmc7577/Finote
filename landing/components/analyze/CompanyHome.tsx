@@ -96,7 +96,7 @@ export default function CompanyHome({ firsts }: { firsts: Record<string, First> 
         어떤 회사의 가치를 계산해 볼까요?
       </h1>
       <label htmlFor="company-search" className="mt-3 block text-lg leading-relaxed text-ink-soft">
-        제품이나 회사 이름, 종목코드로 찾아보세요.
+        {process.env.NEXT_PUBLIC_NARU_GUEST==="1" && "로그인 없이 시작해요. "}제품이나 회사 이름, 종목코드로 찾아보세요.
       </label>
       <div className="mt-6 flex h-16 max-w-2xl items-center gap-2 rounded-2xl border-2 border-blue bg-paper pl-4 pr-1 focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-blue">
         <svg viewBox="0 0 24 24" className="size-6 shrink-0 text-blue" aria-hidden="true">

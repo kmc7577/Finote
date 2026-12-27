@@ -9,6 +9,7 @@ import { issuers } from "@/lib/company-list";
 import { ENGINE_BASE, fmt } from "@/lib/engine";
 import { changeFeedback, encodeFeedback, feedbackPrefix, listFeedback, type FeedbackRecord } from "@/lib/feedback";
 import {receiptKeys,receiptPrefix,surveyEnabled} from "@/lib/survey";
+import {GuestReceipts,guestMode} from "./GuestFeedback";
 import SurveySend from "./SurveySend";
 import { exactProduct, productFor } from "@/lib/product-catalog";
 import { methodName, type Input, type Output } from "@/lib/report-types";
@@ -290,7 +291,7 @@ function FeedbackList() {
     } catch { setMessage("응답을 내보내지 못했어요. 저장한 응답을 확인해 주세요."); }
   }
   return <details className="mt-4 border-t border-line py-1">
-    <summary className={action}>설문 응답{data && " "+data.rows.length+"건"+(data.other.length?" · 전송 기록 "+data.other.length+"건":"")}</summary>
+    <summary className={action}>{guestMode?"기기에만 저장한 설문":"설문 응답"}{data && " "+data.rows.length+"건"+(data.other.length?" · 전송 기록 "+data.other.length+"건":"")}</summary>
     {!data ? <Note tone="warn">설문을 읽을 수 없어요. 브라우저 저장 권한을 확인해 주세요.</Note> : <>
       {data.skipped>0 && <Note tone="warn">읽지 못한 응답 {data.skipped}건은 그대로 두고 목록과 파일에서 제외했어요.</Note>}
       {data.rows.length ? <>
@@ -340,6 +341,7 @@ export function Library() {
     <Title focusKey="library">내 분석과 메모</Title>
     <p className="mt-3">저장한 분석과 회사 메모는 이 브라우저에만 남아요. 분석을 다시 열면 사본에서 답을 바꿔 볼 수 있어요.</p>
     <a href="#" className={link}>회사 고르기</a>
+    {guestMode && <GuestReceipts/>}
     <FeedbackList/>
     {rows===null ? <Note tone="warn">보관함을 읽을 수 없어요. 저장 권한이나 기록 형식을 확인해 주세요. 기존 내용은 그대로 두었어요.</Note> : <>
       <Backup rows={rows} refresh={refresh}/>

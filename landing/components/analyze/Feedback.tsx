@@ -4,6 +4,7 @@ import {
   changeFeedback, feedbackKey, feedbackOption, matchingOption, readFeedback, type Option,
 } from "@/lib/feedback";
 
+import {GuestFeedback, guestMode} from "./GuestFeedback";
 import SurveySend from "./SurveySend";
 import {surveyEnabled} from "@/lib/survey";
 import {productFor} from "@/lib/product-catalog";
@@ -13,7 +14,14 @@ function load(key:string) {
   catch { return undefined; }
 }
 
-export default function Feedback({code,name,options,studyDigest}:{code:string;name:string;options:Option[];studyDigest?:string}){
+type Props={code:string;name:string;options:Option[];studyDigest?:string};
+export default function Feedback(props:Props){
+  const row=productFor(props.code);
+  if(guestMode && props.studyDigest && row?.digest===props.studyDigest)
+    return <GuestFeedback key={props.code+props.studyDigest} code={props.code} digest={props.studyDigest} options={props.options}/>;
+  return <DeviceFeedback {...props}/>;
+}
+function DeviceFeedback({code,name,options,studyDigest}:Props){
   const key=feedbackKey(code,studyDigest);
   const [saved,setSaved]=useState(()=>load(key));
   const [unsaved,setUnsaved]=useState<Option>();

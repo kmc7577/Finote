@@ -8,6 +8,9 @@ const catalog = require('../landing/lib/q4-catalog.json');
 const variants = require('../landing/lib/study-catalog.json');
 const mode = process.argv[3] ?? 'classic';
 assert.ok(['classic','focus','study','auto'].includes(mode));
+// Public-source CI is a separate coverage class. Default/full validation still requires every profile.
+const sourceOnly = process.argv[4] === '--source-only';
+if (sourceOnly) assert.equal(mode,'auto');
 const engine = path.resolve(__dirname, '../landing/public/engine');
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const out = process.argv[2];
@@ -65,7 +68,8 @@ for(const code of codes){
   const input=read(path.join(engine,mode==='classic'?'products':'studies',code+'-'+select.digest+'.json'));
   assert.equal(input.questions.length,select.questions);
   stats.companies++;
-  assert.ok(input.peerProfile,'Build with NARU_PEERS_FILE');
+  if(sourceOnly) assert.ok(!input.peerProfile,'Source-only checks must not contain external market profiles');
+  else assert.ok(input.peerProfile,'Build with NARU_PEERS_FILE');
   const old=read(path.join(__dirname,'../landing/q31',code+'.json'));
   const qs=input.questions;
   const nActive=qs.filter(q=>q.active).length;
@@ -199,4 +203,5 @@ for(const code of codes){
 }
 stats.pairs=all.reduce((s,c)=>s+c.multi.length,0);
 save('scenarios',scenarios);save('joint',joint);save('companies',all);save('bulk',bulk);save('stats',stats);
+if(sourceOnly)stats.coverage='source-only: comparison and full market valuations not verified';
 console.log(stats);

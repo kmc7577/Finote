@@ -1,6 +1,7 @@
 "use client";
 // 간단분석 화면 전체. 계산 코드를 불러온 뒤 주소의 #회사 를 보고 알맞은 흐름을 보여 준다.
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
+import {guestMode} from "./GuestFeedback";
 import {invited,restricted} from "@/lib/cohort";
 import Mark from "@/components/Mark";
 import { issuerFor } from "@/lib/company-list";
@@ -203,7 +204,7 @@ export default function AnalyzeApp({ firsts }: { firsts: Record<string, First> }
           <div><nav aria-label="바로 가기" className="mb-3 flex flex-wrap gap-x-4 font-semibold text-blue">
             <a className="py-2" href="#">기업분석</a><a className="py-2" href="#learn">배우기</a><a className="py-2" href="#library">내 분석</a>
             {process.env.NEXT_PUBLIC_NARU_INVITE_BETA==="1" && <a className="py-2" href="/withdraw">전송 기록 삭제</a>}
-          </nav><p>저장한 분석은 이 브라우저에만 남아요.</p></div>
+          </nav><p>저장한 분석은 이 브라우저에만 남아요.{guestMode&&<> 보낸 설문은 <a className="underline" href="#library">내 분석</a>에서 철회할 수 있어요.</>}</p></div>
           <p className="max-w-xl sm:text-right">
             나루는 투자 권유가 아니에요. 예상 실적과 한 주의 가치는 사용자의 답과 앱의 가정으로 계산한 값이에요. 실적 자료 출처: 금융감독원 OpenDART 정기보고서
             {logosOn && (
