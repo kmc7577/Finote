@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>나루 · 과자 한 봉지로 배우는 기업가치</title>
+<link rel="icon" href="/boat.svg"><link rel="stylesheet" href="/site.css">
+<script src="/practice.js" defer></script>
+</head><body>
+<header><div><img src="/boat.svg" width="34" height="34" alt="">나루<span>가상 회사로 연습하기</span></div></header>
+<main>
+<section class="hero" aria-label="계산에 쓸 매출">
+<div class="wrap"><div class="readout"><div><span>작년 매출</span><strong>100억 원</strong></div>
+<div><span id="metric">올해 예상 매출</span><strong id="amount">답을 골라 보세요</strong></div></div>
+<div class="river" aria-hidden="true">
+<svg viewBox="0 0 640 112" preserveAspectRatio="none">
+<path class="horizon" d="M0 72H640"/>
+<g class="city"><path d="M375 72v-9h16V52h10v8h8V41h13v21h9V51h17v10h10V44h7v-6h7v19h12v-8h16v11h11V28h17v30h11V46h11v12h20V38h17v19h8V46h11v14h13V30h9v29h12v13Z"/>
+<path d="M0 72v-7h9v-8h12v4h10V44h6v-5h6v23h18V51h18v11h9v-6h9v8h15v8z"/></g>
+<path class="bridge" d="M105 70h239M118 70v-3q40 0 63-28 38 44 82 0 19 28 67 28v3M181 32v47m82-47v47"/>
+<path id="track" d="M10 72H630"/><path id="trail" d="M10 72h0"/>
+<path class="glint" d="M90 94h35m7 0h9m132-9h36m51 12h42m140-13h21m7 0h15M6 104h37"/>
+</svg>
+<img id="boat" src="/sail.svg" alt="" width="52" height="52">
+</div></div></section>
+<section class="wrap content" id="panel">
+<div class="row"><b id="step">두 가지 질문</b><button id="back" type="button" hidden>이전 질문</button></div>
+<h1 id="title" tabindex="-1">과자 한 봉지에서 한 주의 가치까지</h1>
+<p id="hint">작년에 과자 1,000만 봉지를 팔았어요. 한 봉지에 회사가 받은 돈은 1,000원이에요.</p>
+<noscript>이 연습을 하려면 자바스크립트가 필요해요.</noscript>
+<div id="choices"></div><div id="explain" aria-live="polite"></div>
+<button id="next" type="button" class="next" hidden>다음 질문</button>
+</section>
+</main>
+<footer class="wrap"><p>두 답으로 가상 과자 회사의 한 주 가치를 계산해요. 숫자는 연습용 예시예요. 답은 서버로 보내지 않으며 새로고침하면 사라져요.</p><a href="/privacy/">개인정보 처리방침</a> <small>@@STATUS@@</small></footer>
+</body></html>

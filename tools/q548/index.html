@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>나루 · 문항별 출처 확인</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:1.2rem 4% 4rem;background:#f2f5f8;color:#172942;max-width:74rem;font:1rem/1.58 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3{line-height:1.35;letter-spacing:-.04em;margin:.6rem 0}h1{font-size:1.85rem}h2{font-size:1.5rem}h3{font-size:1.17rem}
+p{margin:.45rem 0}a{color:#1649aa;text-underline-offset:3px;display:inline-block;margin-right:.7rem;max-width:100%}
+header,section,article{padding:clamp(.85rem,2vw,1.45rem);background:#fff;border:1px solid #d4dfe8;border-radius:1rem;margin-bottom:1rem}
+strong{color:#10554b} small,.note{color:#455d72;font-size:.93rem;display:block}
+.warning{color:#803814;background:#fff3e4;padding:.6rem .85rem;border-radius:.55rem;margin:.6rem 0}
+input,select{min-width:0;width:100%;padding:.64rem;font:inherit;color:inherit;background:white;border:1px solid #91a5bb;border-radius:.5rem;margin:.25rem 0}
+label{display:block;min-width:0;font-weight:600}details{margin-top:.75rem;border-top:1px solid #cfdae6;padding:.35rem 0}
+summary{color:#17448d;font-weight:600;cursor:pointer;padding:.45rem 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:.85rem;margin-top:.9rem}
+.grid>*{min-width:0}.side{background:#f3f7fa;border-radius:.65rem;padding:.8rem}.key{font-size:.9rem;color:#4d6075}.alt{border-left:3px solid #87713a;padding-left:.65rem;margin-top:.8rem}
+</style>
+<header><strong>나루　/　내부 검토 전용　·　Q5.48</strong>
+<h1>답을 숫자로 바꿀 때 쓴 자료</h1>
+<p>회사 200곳에서 실적 질문 838개를 살펴볼 수 있어요. 각 질문의 기준 금액과 상승·하락 폭을 정한 근거를 나눠 표시했어요. 변화 폭은 나루가 정한 가정이에요.</p>
+<p class="warning">실제 기업 자료의 외부 공개와 배포를 보류하고 있어요. 출처를 표시해도 별도의 이용조건 확인이 필요해요.</p>
+<div class="grid"><label>회사명 · 종목코드 · 문항 ID<input id="search" type="search" placeholder="예) 카카오뱅크"></label>
+<label>확인할 항목<select id="filter"><option value="">모든 문항</option><option value="pending">보조자료 교체 검토</option><option value="unknown">ECOS 작성기관 미확정</option><option value="other">ECOS 타기관 포함</option><option value="restored">조회주기 복원</option></select></label>
+<label>회사 선택<select id="picker"></select></label></div><small role="status" id="status"></small>
+<details><summary>조회 기간과 이용조건 읽는 법</summary>
+<p>표의 A는 연간, Q는 분기, M은 월간이에요. 조회 기간에 관측값이 없는 해가 있을 수 있어요. 원장에 기록된 연도 범위도 모든 해가 실제 계산에 쓰였다는 뜻은 아니에요.</p>
+<p>한국은행 작성 통계는 출처를 밝히면 상업적 이용·가공·재배포가 가능해요. 다른 기관의 통계는 출처를 밝힌 비상업적 이용이 가능하고, 상업적 이용에는 그 기관의 승인이 필요해요. 파일로 재제공할 때의 범위는 따로 확인해요.</p>
+<p>표 작성기관과 이용조건 검토 기준일은 2026년 12월 28일이에요. 원자료를 받은 날짜와 구분해요. 외부 링크는 직접 열 때만 해당 사이트로 이동해요.</p>
+<a href="https://ecos.bok.or.kr/mobile/index.html" target="_blank" rel="noreferrer">ECOS 하단 통계정보이용지침</a></details>
+</header>
+<noscript>이 파일에서 회사를 선택하려면 자바스크립트를 켜 주세요.</noscript>
+<main></main>
+<script type="application/json" id="credits">{{DATA}}</script>
+<script>
+"use strict";
+const data=JSON.parse(document.querySelector("#credits").textContent);
+const main=document.querySelector("main"), picker=document.querySelector("#picker"), filter=document.querySelector("#filter"), search=document.querySelector("#search");
+function add(parent,tag,text="",cls="") {
+  const el=document.createElement(tag);
+  el.textContent=text; el.className=cls; parent.append(el); return el;
+}
+function link(parent,address,label){
+  const u=new URL(address); if(u.protocol!=="https:")throw Error("주소 확인");
+  const a=add(parent,"a",label+" ↗"); a.href=u.href; a.target="_blank"; a.rel="noreferrer";return a;
+}
+function details(parent,title) {
+  const box=add(parent,"details");add(box,"summary",title);return box;
+}
+function links(parent,urls,label){
+  urls.forEach((href,i)=>link(parent,href,label+" "+(i+1)+" · "+new URL(href).hostname));
+}
+function research(parent,ids){
+  for(const id of ids){
+    const r=data.research[id];
+    link(parent,r["원장URL"],r["발간사표기"]+" · "+r["발간일원장값"]+" · "+r["쪽원장값"]+"쪽");
+  }
+}
+function rates(pair){
+  return pair.map(v=>(v>0?"+":"")+v.toLocaleString("ko-KR",{maximumFractionDigits:4})+"%").join(" / ");
+}
+function showSide(parent,s,label){
+  const node=add(parent,"div","","side");
+  add(node,"strong",label+"　"+rates(s.pct));
+  add(node,"small",s.choices.join(" / "));
+  add(node,"p",s.reason);
+  add(node,"p","한계　"+s.limit,"note");
+  if(s.pending) add(node,"p","기존 자료의 이용조건이 미확정이에요. 위 수치는 내부 비교용이에요.","warning");
+  for(const code of s.tables){
+    const t=data.tables[code];
+    add(node,"p",t.owner+" · "+t.title+" "+code+" · 한국은행 ECOS 제공",t.en&&!t.enOwner?"warning":"note");
+  }
+  if(s.providers.length) add(node,"p",s.providers.join(" · "),"note");
+  const trace=details(node,"원자료와 가공 근거");
+  add(trace,"p","나루 가공 · "+s.type+" · "+s.mode+" · "+s.months+"개월 기준");
+  add(trace,"p",s.method+(s.adjusted?" · 보기 사이 간격 조정 기록이 있어요.":""));
+  add(trace,"p","자료 식별　"+s.source);
+  if(s.seriesEndYears.length)add(trace,"p","계열 원장의 연도 범위　"+s.seriesEndYears.join(" ~ "));
+  if(s.queries.length){
+    add(trace,"p",(s.restored?"복원한 조회 범위":"조회 범위")+"　"+s.queries.join(" · "));
+    s.queries.forEach((q,i)=>link(trace,"https://ecos.bok.or.kr/api/StatisticSearch/sample/json/kr/1/10/"+q,"ECOS 원계열 "+(i+1)+" · 첫 10행까지"));
+    add(trace,"small","공개 조회 주소예요. 현재 제공되는 값은 당시 판본과 다를 수 있어요.");
+  }
+  add(trace,"small","원자료 조회일　"+(s.retrieved||"이 기록에서 미확인"));
+  for(const code of s.tables){
+    const t=data.tables[code], block=add(trace,"div");
+    add(block,"p",code+" · "+t.evidence+(t.enOwner?" · "+t.enOwner:""));
+    link(block,t.kr,"국문 표 정보");
+    if(t.en)link(block,t.en,"영문 표 정보");
+    if(t.support){add(block,"p","한국은행이 차주별 가계부채 통계를 편제했어요. 개별 표에는 작성기관이 비어 있어요. 조회 시작은 1999년이지만 실제 통계는 2013년부터예요.");link(block,t.support,"관련 통계 공표")}
+    if(t.family)link(block,t.family,"통계군 설명");
+  }
+  links(trace,s.links,"자료");
+  links(trace,s.support,"별도 대조");
+  for(const key of s.external){
+    const r=data.rights[key];
+    add(trace,"p",r["확인수준"]+" · "+r["조건"]);
+    link(trace,r["대표근거URL"],r["대상"]+" 검토 근거");
+    if(key.startsWith("wdi.")){
+      link(trace,"https://creativecommons.org/licenses/by/4.0/","CC BY 4.0");
+      link(trace,data.rights["wdi.terms"]["대표근거URL"],"세계은행 약관");
+    }
+  }
+  if(s.alternative){
+    const a=s.alternative, b=add(node,"div","","alt");
+    add(b,"strong",a.status==="hold"?"교체 보류":"교체 후보 · 현재 계산에 미반영");
+    if(a.status==="candidate")add(b,"p",a.strength+" · "+rates(a.pct));
+    add(b,"p",a.reason); add(b,"p","한계　"+a.limit,"note");
+    if(a.source)add(b,"p",a.source,"note");
+    if(a.status==="candidate")add(b,"p","나루 가공 · "+a.horizon+"개월 변화 · 비교 종료월 "+a.endMonths.join(", "),"note");
+    add(b,"p",a.rights,"note");
+    links(b,a.links,"후보 근거");
+  }
+}
+function showQuestion(q,code) {
+  const box=add(main,"article");
+  add(box,"small",q.id+" · "+q.driver,"key");
+  add(box,"h3",q.question);
+  add(box,"p",q.scope);
+  const loc=details(box,"기준 금액의 근거 · "+q.basis);
+  add(loc,"p",q.locator);
+  link(loc,data.sources.dart+code,"회사 기준 공시 "+code);
+  links(loc,q.amountLinks,"추가 근거");
+  if(q.research.length){add(loc,"p","문항에 직접 연결된 참고 자료");research(loc,q.research)}
+  const grid=add(box,"div","","grid");showSide(grid,q.up,"상승");showSide(grid,q.down,"하락");
+}
+function allowed(q){
+  return [q.up,q.down].some(s=>!filter.value||({pending:s.pending,unknown:s.category==="미확정",other:s.category==="타기관 포함",restored:s.restored})[filter.value]);
+}
+function matched(c){
+  const find=search.value.trim().toLowerCase();
+  return c.questions.filter(q=>allowed(q)&&[c.code,c.name,q.id].some(v=>v.toLowerCase().includes(find)));
+}
+let results=[];
+function render(){
+  const c=results.find(c=>c.code===picker.value);
+  main.replaceChildren();
+  document.querySelector("#status").textContent=results.length+"개사"+(c?" · 선택한 회사에서 "+matched(c).length+"개 문항을 표시해요. 양쪽 방향을 함께 보여 드려요.":" · 검색어나 조건을 바꿔 보세요.");
+  if(!c)return;
+  const section=add(main,"section");
+  add(section,"h2",c.name+"　"+c.code);
+  add(section,"strong",c.period+" 실적 → "+c.target+" 가정");
+  add(section,"p","기준 금액은 "+c.amountScope+" · 가치 계산은 "+c.valuationScope+" · 기준일 "+c.end);
+  add(section,"p",c.alignment,"note");
+  const info=details(section,"공시와 비교기업 자료");
+  add(info,"p",c.name+" 제출 · 금융감독원 DART · 원문에서 정정 여부를 확인하세요.");
+  for(const r of c.receipts)link(info,data.sources.dart+r,(r===c.receipt?"기준 공시 ":"추가 공시 ")+r);
+  add(info,"p","공시 원본 파일은 포털에 이용허락범위 제한 없음으로 표시돼요. 첨부자료와 개별 재무 API의 조건은 따로 확인해요.");
+  link(info,data.rights["dart.document"]["대표근거URL"],"공시 원본 조건");
+  link(info,data.rights["dart.terms"]["대표근거URL"],"OpenDART 약관");
+  if(c.peers.length){
+    add(info,"p","비교기업　"+c.peers.join(" · "));
+    add(info,"p","금융위원회 주식시세정보(한국거래소 제공)와 공시를 나루가 가공했어요. 과거 비교 가능 월의 배수를 참고해요. 기간 중 빠진 달이 있을 수 있어요.");
+    for(const [m,v] of Object.entries(c.methods))add(info,"p",m.toUpperCase()+" · "+v.first+" ~ "+v.last+" · "+v.count+"개월　"+(v.warning||""));
+    add(info,"p","시세 자료에는 제3자 저작권 표시와 동일조건 변경허락, 공공누리 제1유형이 함께 표기돼요.","note");
+    link(info,data.sources.prices,"시세 제공 조건 · 가공 결과 공개 범위 미확인");
+  }else add(info,"p","비교기업 배수 기록이 없어요.");
+  if(c.research.length){add(info,"p","회사 참고 문헌 · 재사용 허락 미확인");research(info,c.research)}
+  add(info,"small","검토용 입력 버전 "+c.version);
+  for(const q of matched(c))showQuestion(q,c.receipt);
+}
+function select(){
+  const previous=picker.value||location.hash.slice(1);
+  results=data.companies.filter(c=>matched(c).length).sort((a,b)=>a.name.localeCompare(b.name,"ko"));
+  picker.replaceChildren();
+  for(const c of results) add(picker,"option",c.name+" · "+c.code).value=c.code;
+  if(results.some(c=>c.code===previous))picker.value=previous;
+  render();
+}
+picker.onchange=render;filter.onchange=select;search.oninput=select;select();
+</script>
+</html>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>나루 · 질문별 설문 집계</title>
+<link rel="icon" href="/boat.svg">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/admin/admin.css">
+<script defer src="/admin/admin.js"></script>
+</head>
+<body>
+<header><div><img src="/boat.svg" width="34" height="34" alt="">나루<span>관리자 전용 · 모의 설문</span></div></header>
+<main class="wrap">
+<section>
+<p class="caption">가상 과자 회사　/　질문 v1</p>
+<h1>어떤 질문에서 망설였을까요?</h1>
+<div class="row"><p id="status" role="status">집계를 확인하고 있어요.</p><button type="button" id="reload">새로고침</button></div>
+</section>
+<section id="report" hidden aria-label="유효한 응답 집계">
+<div class="total"><div><p>현재 응답</p><strong id="total"></strong></div><span id="state"></span></div>
+<div id="bars"></div>
+<p id="empty" hidden>아직 집계할 응답이 없어요.</p>
+</section>
+<aside><h2>집계 기준</h2>
+<p>처음 보낸 날부터 30일 동안 유효한 응답을 세요. 수정하면 마지막 선택만 남고 철회하면 빠져요. ‘없었어요’도 한 건에 포함해요.</p>
+<p>여러 기기에서 보낸 응답은 따로 세요. 한 질문에 응답이 몰리면 표현이 어려웠는지, 전망 자체가 어려웠는지 다음 테스트에서 확인해 보세요.</p></aside>
+</main>
+</body></html>

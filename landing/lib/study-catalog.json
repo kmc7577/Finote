@@ -1,0 +1,742 @@
+{
+  "102950": {
+    "focus": {
+      "digest": "0f7dc14060360922",
+      "questions": 4
+    }
+  },
+  "108670": {
+    "focus": {
+      "digest": "c414e7cd0f38adcb",
+      "questions": 4
+    }
+  },
+  "110790": {
+    "focus": {
+      "digest": "125baca26c5d5beb",
+      "questions": 2
+    }
+  },
+  "111380": {
+    "focus": {
+      "digest": "511fd3e2f8a1a1cd",
+      "questions": 4
+    }
+  },
+  "115570": {
+    "focus": {
+      "digest": "ac2cc1ee214bf738",
+      "questions": 2
+    }
+  },
+  "122450": {
+    "focus": {
+      "digest": "31b1e571767531e2",
+      "questions": 4
+    }
+  },
+  "128940": {
+    "focus": {
+      "digest": "69228bb11ad65620",
+      "questions": 4
+    }
+  },
+  "139480": {
+    "focus": {
+      "digest": "44e316461b96870e",
+      "questions": 3
+    }
+  },
+  "163280": {
+    "focus": {
+      "digest": "32757fc017a6b71c",
+      "questions": 2
+    }
+  },
+  "181710": {
+    "focus": {
+      "digest": "a96b633e01bdb953",
+      "questions": 3
+    }
+  },
+  "189690": {
+    "focus": {
+      "digest": "70d5f26f3f7e94f5",
+      "questions": 4
+    }
+  },
+  "192820": {
+    "focus": {
+      "digest": "4f8850f8c1bfd523",
+      "questions": 2
+    }
+  },
+  "194700": {
+    "focus": {
+      "digest": "1877dbdff52e52e9",
+      "questions": 2
+    }
+  },
+  "198440": {
+    "focus": {
+      "digest": "ab2cc60cafe38639",
+      "questions": 4
+    }
+  },
+  "206640": {
+    "focus": {
+      "digest": "25c65e944dfd4d12",
+      "questions": 4
+    }
+  },
+  "214150": {
+    "focus": {
+      "digest": "90f8f48e1db25235",
+      "questions": 4
+    }
+  },
+  "222040": {
+    "focus": {
+      "digest": "a86900d8b7289c68",
+      "questions": 2
+    }
+  },
+  "239610": {
+    "focus": {
+      "digest": "8657ad2d0594de8a",
+      "questions": 4
+    }
+  },
+  "247540": {
+    "focus": {
+      "digest": "422fe3bd23b2a588",
+      "questions": 2
+    }
+  },
+  "251270": {
+    "focus": {
+      "digest": "4b235451e75bffa3",
+      "questions": 2
+    }
+  },
+  "253450": {
+    "focus": {
+      "digest": "4d744d648d7a17bb",
+      "questions": 4
+    }
+  },
+  "259960": {
+    "focus": {
+      "digest": "88eba448cd5d66f3",
+      "questions": 3
+    }
+  },
+  "267290": {
+    "focus": {
+      "digest": "b7f0da2df5bdb47f",
+      "questions": 2
+    }
+  },
+  "267790": {
+    "focus": {
+      "digest": "a6cc6d64feed88ee",
+      "questions": 4
+    }
+  },
+  "271560": {
+    "focus": {
+      "digest": "dd6b2af5c1ad3fbb",
+      "questions": 2
+    },
+    "study": {
+      "digest": "22ee183c4ebc8006",
+      "questions": 2
+    }
+  },
+  "272450": {
+    "focus": {
+      "digest": "95bfa804e8ad9e24",
+      "questions": 4
+    }
+  },
+  "273640": {
+    "focus": {
+      "digest": "1f23fcf7b7ec521a",
+      "questions": 2
+    }
+  },
+  "303360": {
+    "focus": {
+      "digest": "be1a1fea8eed67ed",
+      "questions": 4
+    }
+  },
+  "317870": {
+    "focus": {
+      "digest": "d350b89d51d723f0",
+      "questions": 4
+    }
+  },
+  "337930": {
+    "focus": {
+      "digest": "37132e9e2bf87c7c",
+      "questions": 2
+    }
+  },
+  "342870": {
+    "focus": {
+      "digest": "e4e2b3384011b96f",
+      "questions": 4
+    }
+  },
+  "348350": {
+    "focus": {
+      "digest": "d8212501e45effd3",
+      "questions": 4
+    }
+  },
+  "361610": {
+    "focus": {
+      "digest": "14f6c007df0be645",
+      "questions": 2
+    }
+  },
+  "397810": {
+    "focus": {
+      "digest": "4384b2403e2c8a19",
+      "questions": 3
+    }
+  },
+  "403850": {
+    "focus": {
+      "digest": "785565fa2bd00995",
+      "questions": 4
+    }
+  },
+  "413630": {
+    "focus": {
+      "digest": "921bda36bada7937",
+      "questions": 2
+    }
+  },
+  "415380": {
+    "focus": {
+      "digest": "d32d0bc3025bce40",
+      "questions": 2
+    }
+  },
+  "420570": {
+    "focus": {
+      "digest": "d7a052b475de9442",
+      "questions": 4
+    }
+  },
+  "424980": {
+    "focus": {
+      "digest": "879941ee5a66d629",
+      "questions": 4
+    }
+  },
+  "452450": {
+    "focus": {
+      "digest": "7cfae3645eb143ca",
+      "questions": 4
+    }
+  },
+  "453860": {
+    "focus": {
+      "digest": "e55f7cb9cd70b86f",
+      "questions": 4
+    }
+  },
+  "462860": {
+    "focus": {
+      "digest": "134b21c7bf5053ca",
+      "questions": 4
+    }
+  },
+  "471820": {
+    "focus": {
+      "digest": "97d0fd6a182fc300",
+      "questions": 4
+    }
+  },
+  "474650": {
+    "focus": {
+      "digest": "2a56de7468093e60",
+      "questions": 4
+    }
+  },
+  "475560": {
+    "focus": {
+      "digest": "c2d03ec7e9ea13a1",
+      "questions": 4
+    }
+  },
+  "479960": {
+    "focus": {
+      "digest": "e85afea0890440af",
+      "questions": 4
+    }
+  },
+  "000270": {
+    "focus": {
+      "digest": "18907401c77b6767",
+      "questions": 4
+    }
+  },
+  "001680": {
+    "focus": {
+      "digest": "2326e680deb7c8ad",
+      "questions": 4
+    }
+  },
+  "002350": {
+    "focus": {
+      "digest": "2091f7c66c618625",
+      "questions": 2
+    }
+  },
+  "002960": {
+    "focus": {
+      "digest": "b2366087717240b9",
+      "questions": 2
+    }
+  },
+  "003100": {
+    "focus": {
+      "digest": "d4ac89ebc0a7df54",
+      "questions": 4
+    }
+  },
+  "003230": {
+    "focus": {
+      "digest": "7ccc49d8e1a3f150",
+      "questions": 4
+    }
+  },
+  "003490": {
+    "focus": {
+      "digest": "e3b0a595c4b23570",
+      "questions": 4
+    }
+  },
+  "004170": {
+    "focus": {
+      "digest": "1609c406cb2e03f8",
+      "questions": 3
+    }
+  },
+  "004370": {
+    "focus": {
+      "digest": "65c081cd477e8e60",
+      "questions": 4
+    }
+  },
+  "005180": {
+    "focus": {
+      "digest": "737b5782d30916b2",
+      "questions": 4
+    }
+  },
+  "005930": {
+    "focus": {
+      "digest": "36ee61b553684453",
+      "questions": 6
+    },
+    "study": {
+      "digest": "21d0ced4ac7299d8",
+      "questions": 6
+    }
+  },
+  "008250": {
+    "focus": {
+      "digest": "aee9bf6d6b9c6c1f",
+      "questions": 2
+    }
+  },
+  "009460": {
+    "focus": {
+      "digest": "e4040b164ea14f49",
+      "questions": 2
+    }
+  },
+  "009470": {
+    "focus": {
+      "digest": "b2cae0b3de2f46da",
+      "questions": 4
+    }
+  },
+  "011150": {
+    "focus": {
+      "digest": "a47e141bb7fb9563",
+      "questions": 4
+    }
+  },
+  "011200": {
+    "focus": {
+      "digest": "b5ddd888d497e8f9",
+      "questions": 4
+    }
+  },
+  "011210": {
+    "focus": {
+      "digest": "5eb53a9f28b81d8e",
+      "questions": 2
+    }
+  },
+  "012280": {
+    "focus": {
+      "digest": "e0231303291b9342",
+      "questions": 2
+    }
+  },
+  "012330": {
+    "focus": {
+      "digest": "e8118b6186da9d7c",
+      "questions": 4
+    }
+  },
+  "012860": {
+    "focus": {
+      "digest": "4376aba7bfe77c73",
+      "questions": 2
+    }
+  },
+  "013720": {
+    "focus": {
+      "digest": "422efb8d4be107b0",
+      "questions": 2
+    }
+  },
+  "014830": {
+    "focus": {
+      "digest": "df8d03f37cf03cf4",
+      "questions": 2
+    }
+  },
+  "015710": {
+    "focus": {
+      "digest": "34ffb1072e510168",
+      "questions": 4
+    }
+  },
+  "018620": {
+    "focus": {
+      "digest": "49dfac6b702e050b",
+      "questions": 4
+    }
+  },
+  "019210": {
+    "focus": {
+      "digest": "ae6089dec4e77863",
+      "questions": 2
+    }
+  },
+  "021650": {
+    "focus": {
+      "digest": "f6470b411d89ca38",
+      "questions": 4
+    }
+  },
+  "023530": {
+    "focus": {
+      "digest": "9c6558d2f482c48d",
+      "questions": 3
+    }
+  },
+  "024060": {
+    "focus": {
+      "digest": "7b3fe99ed6712307",
+      "questions": 2
+    }
+  },
+  "028260": {
+    "focus": {
+      "digest": "e3e42b6b53b21494",
+      "questions": 8
+    }
+  },
+  "031820": {
+    "focus": {
+      "digest": "091c022d832fc72d",
+      "questions": 4
+    }
+  },
+  "031980": {
+    "focus": {
+      "digest": "7afa44c2ccb6ad14",
+      "questions": 4
+    }
+  },
+  "032850": {
+    "focus": {
+      "digest": "74d943d698069f09",
+      "questions": 6
+    }
+  },
+  "033100": {
+    "focus": {
+      "digest": "097d153fe63c31b8",
+      "questions": 2
+    }
+  },
+  "033240": {
+    "focus": {
+      "digest": "9f349a650324b8b3",
+      "questions": 2
+    }
+  },
+  "034020": {
+    "focus": {
+      "digest": "6e910f0325501c34",
+      "questions": 4
+    }
+  },
+  "035420": {
+    "focus": {
+      "digest": "c334eaf10a8b31d6",
+      "questions": 5
+    }
+  },
+  "035720": {
+    "focus": {
+      "digest": "88de7c59beb81910",
+      "questions": 3
+    }
+  },
+  "035900": {
+    "focus": {
+      "digest": "a9deefe26d5ae7b0",
+      "questions": 4
+    }
+  },
+  "036580": {
+    "focus": {
+      "digest": "9ab73d0efc62917e",
+      "questions": 4
+    }
+  },
+  "038680": {
+    "focus": {
+      "digest": "9abb9632e9bb8058",
+      "questions": 4
+    }
+  },
+  "039240": {
+    "focus": {
+      "digest": "ca42da0a7cabdea1",
+      "questions": 2
+    }
+  },
+  "039740": {
+    "focus": {
+      "digest": "a58f462e682515ef",
+      "questions": 4
+    }
+  },
+  "039830": {
+    "focus": {
+      "digest": "98196ba9221de689",
+      "questions": 2
+    }
+  },
+  "040420": {
+    "focus": {
+      "digest": "0870153e407327f0",
+      "questions": 4
+    }
+  },
+  "041510": {
+    "focus": {
+      "digest": "25700153b0c4fc59",
+      "questions": 4
+    }
+  },
+  "042700": {
+    "focus": {
+      "digest": "f5512fee471835e6",
+      "questions": 4
+    }
+  },
+  "044380": {
+    "focus": {
+      "digest": "b6ee57e2811fa2f4",
+      "questions": 2
+    }
+  },
+  "045340": {
+    "focus": {
+      "digest": "e6419856902ac53f",
+      "questions": 5
+    }
+  },
+  "048770": {
+    "focus": {
+      "digest": "762d918598a5190d",
+      "questions": 4
+    }
+  },
+  "050110": {
+    "focus": {
+      "digest": "94d38d47947c9d88",
+      "questions": 2
+    }
+  },
+  "050120": {
+    "focus": {
+      "digest": "7db2fc6537702ddb",
+      "questions": 2
+    }
+  },
+  "050960": {
+    "focus": {
+      "digest": "227163d8d6e09f42",
+      "questions": 3
+    }
+  },
+  "051390": {
+    "focus": {
+      "digest": "c607d1b166735641",
+      "questions": 3
+    }
+  },
+  "058470": {
+    "focus": {
+      "digest": "17b380d000d0f82f",
+      "questions": 4
+    }
+  },
+  "058820": {
+    "focus": {
+      "digest": "0f6b992f870ce191",
+      "questions": 2
+    }
+  },
+  "059210": {
+    "focus": {
+      "digest": "f963ab16ee13d077",
+      "questions": 4
+    }
+  },
+  "063080": {
+    "focus": {
+      "digest": "b231dcd3a48f8c86",
+      "questions": 2
+    }
+  },
+  "063160": {
+    "focus": {
+      "digest": "dd533569fce36023",
+      "questions": 4
+    }
+  },
+  "069960": {
+    "focus": {
+      "digest": "6c3141d3f8c6b2a6",
+      "questions": 4
+    }
+  },
+  "072130": {
+    "focus": {
+      "digest": "8cbcd8e1963ef9af",
+      "questions": 4
+    }
+  },
+  "075180": {
+    "focus": {
+      "digest": "2a88fb487ca27a2e",
+      "questions": 2
+    }
+  },
+  "078520": {
+    "focus": {
+      "digest": "f3f726b3de3448ee",
+      "questions": 2
+    }
+  },
+  "079430": {
+    "focus": {
+      "digest": "6f9349c2ca84a5c9",
+      "questions": 4
+    }
+  },
+  "079980": {
+    "focus": {
+      "digest": "6a7a66a63829c70c",
+      "questions": 2
+    }
+  },
+  "080220": {
+    "focus": {
+      "digest": "8cb9460521028472",
+      "questions": 2
+    }
+  },
+  "082210": {
+    "focus": {
+      "digest": "ffe04d9cd530b491",
+      "questions": 4
+    }
+  },
+  "083310": {
+    "focus": {
+      "digest": "aa3eb4df0a46d4fd",
+      "questions": 4
+    }
+  },
+  "083470": {
+    "focus": {
+      "digest": "7c07d7c9199ffaf7",
+      "questions": 2
+    }
+  },
+  "088910": {
+    "focus": {
+      "digest": "df4059bd832c36b7",
+      "questions": 3
+    }
+  },
+  "089030": {
+    "focus": {
+      "digest": "beb75b29cf2577e9",
+      "questions": 4
+    }
+  },
+  "090430": {
+    "focus": {
+      "digest": "a9e3dc9814870569",
+      "questions": 3
+    }
+  },
+  "092870": {
+    "focus": {
+      "digest": "26bbbbf2cadccbde",
+      "questions": 4
+    }
+  },
+  "094170": {
+    "focus": {
+      "digest": "4e277b0f9b01b9c9",
+      "questions": 4
+    }
+  },
+  "094820": {
+    "focus": {
+      "digest": "0bcd0b9b396e68a5",
+      "questions": 3
+    }
+  },
+  "094840": {
+    "focus": {
+      "digest": "491ac85dc1245a79",
+      "questions": 3
+    }
+  },
+  "098660": {
+    "focus": {
+      "digest": "4843103a52c0222c",
+      "questions": 2
+    }
+  }
+}

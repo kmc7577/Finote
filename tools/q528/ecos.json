@@ -1,0 +1,219 @@
+{
+  "151Y001": {
+    "title": "1.2.4.1.1. 가계신용(업권별, 분기)",
+    "org": "",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/151Y001",
+    "checked": "2026-12-27",
+    "sha256": "1c69ec6d038b0226c9d0019d650fd4358d4e2a70788e1137d15eab33d4d42f33"
+  },
+  "181Y002": {
+    "title": "1.6.1.2.1. 차주당 가계대출 잔액",
+    "org": "",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/181Y002",
+    "checked": "2026-12-27",
+    "sha256": "ee048bd6e0f66d86693753ab2cba4a7d422376b973bb6f22ad5a8ab9eddc8f2a"
+  },
+  "401Y017": {
+    "title": "4.3.2.3. 수입물가지수(품목별)",
+    "org": "한국은행",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/401Y017",
+    "checked": "2026-12-27",
+    "sha256": "f3de64af5410806aa6fd827df933b49c0a371460a59a5e4261e37e4c11e988f9"
+  },
+  "402Y016": {
+    "title": "4.3.1.3. 수출물가지수(품목별)",
+    "org": "",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/402Y016",
+    "checked": "2026-12-27",
+    "sha256": "9fc2d7479a86337d1f2b7027b8fce3b8bc6eb1e3031f8b6fbbdfbb067df6cbfe"
+  },
+  "403Y002": {
+    "title": "3.3.1.1.2. 수출물량지수",
+    "org": "한국은행",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/403Y002",
+    "checked": "2026-12-27",
+    "sha256": "7c70093470491675c7a952640262a2cf7fcbfa2ffc42a8a31ba26e9da5d6b668"
+  },
+  "403Y004": {
+    "title": "3.3.1.2.2. 수입물량지수",
+    "org": "한국은행",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/403Y004",
+    "checked": "2026-12-27",
+    "sha256": "000650d17ef9cc2f90b5c8817261f448d32ff7208118b2702c165a3982b56b79"
+  },
+  "404Y014": {
+    "title": "4.1.1.1. 생산자물가지수(기본분류)",
+    "org": "",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/404Y014",
+    "checked": "2026-12-27",
+    "sha256": "6a4490590ab791b3eda4fbc4904b89398557d26f5baec299dd9efab4e205013b"
+  },
+  "404Y016": {
+    "title": "4.1.1.3. 생산자물가지수(품목별)",
+    "org": "한국은행",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/404Y016",
+    "checked": "2026-12-27",
+    "sha256": "e5213a33bf51f3de4e42d9dfc6de2394f4e68524c69aa1d9525204f8c9e1a845"
+  },
+  "501Y003": {
+    "title": "5.5.1. 제조원가명세서(제11차 한국표준산업분류, 2009~)",
+    "org": "한국은행",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/501Y003",
+    "checked": "2026-12-27",
+    "sha256": "3c90cc90d58b1ff2e36afd376c7cbaba41cf3a0725edde3e23f0581da2a0588a"
+  },
+  "501Y005": {
+    "title": "5.1.1.1. 성장성 지표(제11차 한국표준산업분류, 2009~)",
+    "org": "한국은행",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/501Y005",
+    "checked": "2026-12-27",
+    "sha256": "b4aa53d1eb897c5ca2d21bdc427b0e4c7de4eee747acf7c45f35e4a08ee2f23d"
+  },
+  "501Y006": {
+    "title": "5.1.2.1. 손익 지표(제11차 한국표준산업분류, 2009~)",
+    "org": "한국은행",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/501Y006",
+    "checked": "2026-12-27",
+    "sha256": "669fe5353ad584ac5e29fd6aeae0ae284228d7a4befacef631b1c735612f250f"
+  },
+  "501Y007": {
+    "title": "5.1.3.1. 자산/자본 지표(제11차 한국표준산업분류, 2009~)",
+    "org": "한국은행",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/501Y007",
+    "checked": "2026-12-27",
+    "sha256": "7d0f56464e9a694b6ed0c27ef004e552064e40e946ffdc1888a593e2e01d5bea"
+  },
+  "501Y086": {
+    "title": "5.1.6.1. 분위수(제11차 한국표준산업분류, 2013~)",
+    "org": "",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/501Y086",
+    "checked": "2026-12-27",
+    "sha256": "dd81ffaba8b56aeb67331e79dc23ed1c662ab2a52f47c5394153ec994fb55919"
+  },
+  "602Y002": {
+    "title": "7.4.2. 지급수단별 통계",
+    "org": "한국은행",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/602Y002",
+    "checked": "2026-12-27",
+    "sha256": "20ea117669fb1b333072f29c2d204d5563ad15dcf87f9e89ecdce17035cf9c19"
+  },
+  "621Y007": {
+    "title": "7.6.2.1.7. 체크카드 발급 및 이용현황",
+    "org": "한국은행",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/621Y007",
+    "checked": "2026-12-27",
+    "sha256": "1d872a8757a59adf4950f445b3accc313bfcb9b4cb9c04fa4bcec2f0e9127e9e"
+  },
+  "633Y002": {
+    "title": "7.6.1.4.1. 전자지급결제대행",
+    "org": "한국은행",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/633Y002",
+    "checked": "2026-12-27",
+    "sha256": "bbe96175c1ab1449194bdd2b32794e357c87173443e889a1ef2ef4cdcba5b446"
+  },
+  "721Y001": {
+    "title": "1.3.2.2. 시장금리(월,분기,년)",
+    "org": "한국은행",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/721Y001",
+    "checked": "2026-12-27",
+    "sha256": "11a3bb7ecdc9ef2e97464a10f2b6b94a7737d0283140729cc7cc7192b52af4c1"
+  },
+  "722Y001": {
+    "title": "1.3.1. 한국은행 기준금리 및 여수신금리",
+    "org": "",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/722Y001",
+    "checked": "2026-12-27",
+    "sha256": "2b04c5d833038b3da0b280b85cd9badbc918ffe85745cf280e1ab4af74c6e3ee"
+  },
+  "731Y001": {
+    "title": "3.1.1.1. 주요국 통화의 대원화환율",
+    "org": "서울외국환중개",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/731Y001",
+    "checked": "2026-12-27",
+    "sha256": "2a991899bb0e757c7c1002c15331bf157b906c4e7fb2f154e01479325d51f2f3"
+  },
+  "731Y004": {
+    "title": "3.1.2.1. 주요국 통화의 대원화환율",
+    "org": "한국은행",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/731Y004",
+    "checked": "2026-12-27",
+    "sha256": "f2a9aba05ba9f9ac588198f78313dff171be0743ff140b1284eebb69685e94e1"
+  },
+  "817Y002": {
+    "title": "1.3.2.1. 시장금리(일별)",
+    "org": "한국은행",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/817Y002",
+    "checked": "2026-12-27",
+    "sha256": "4c818febdec743d4e264b4a36b5115da5858cc73702f14c2656db3a2e1e57e8d"
+  },
+  "901Y009": {
+    "title": "4.2.1. 소비자물가지수",
+    "org": "국가데이터처",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/901Y009",
+    "checked": "2026-12-27",
+    "sha256": "76b2b76829de3087c8473558b4485f1955a5cd86f8d37c7c9365085060df8626"
+  },
+  "901Y014": {
+    "title": "1.5.1.2. 주식시장(월,년)",
+    "org": "한국거래소",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/901Y014",
+    "checked": "2026-12-27",
+    "sha256": "b4af46306e7dcc1e501fe7a33ed7289d1c05c9dea7fbf1b061760143b5bae5f3"
+  },
+  "901Y019": {
+    "title": "8.4.9. 부문별전력사용량",
+    "org": "한국전력공사",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/901Y019",
+    "checked": "2026-12-27",
+    "sha256": "c5aedd6baca5d812baead0da1aca2c8ca65df996e88c188691b9d1fb3f1e5fe1"
+  },
+  "901Y032": {
+    "title": "8.3.1. 산업별 생산/출하/재고 지수",
+    "org": "국가데이터처",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/901Y032",
+    "checked": "2026-12-27",
+    "sha256": "79d19221dbd6aaabcc0228ae0eea685ae4ffefd4542291fb91ace46c3a5c63eb"
+  },
+  "901Y038": {
+    "title": "8.5.1. 산업별 서비스업생산지수",
+    "org": "국가데이터처",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/901Y038",
+    "checked": "2026-12-27",
+    "sha256": "d3acadb054fe61bf109946c02c4f5bc8d4bdf13f59aa32132d09fa9131b8fcc8"
+  },
+  "901Y039": {
+    "title": "8.3.4. 품목별 광공업 생산·출하·재고·내수·수출량",
+    "org": "국가데이터처",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/901Y039",
+    "checked": "2026-12-27",
+    "sha256": "db2876c0b25f1fd5fa1357025dfa31d3a826627a0ee8dc4505275f2e54c4e2ae"
+  },
+  "901Y071": {
+    "title": "8.4.8. 발전전력량",
+    "org": "한국전력공사",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/901Y071",
+    "checked": "2026-12-27",
+    "sha256": "c4c1bc720634cb546ecbfc1407418d8710bb4e454f9e9682fcccdaa626d11fc9"
+  },
+  "901Y098": {
+    "title": "8.5.3. 소매업태별 판매액지수",
+    "org": "국가데이터처",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/901Y098",
+    "checked": "2026-12-27",
+    "sha256": "5c4a265f0a2b607d9b5618d65d9dcb88c5d7b1dce8eccc440f1e3898a0b7f23a"
+  },
+  "901Y100": {
+    "title": "8.5.2. 재별 및 상품군별 소매판매액지수",
+    "org": "국가데이터처",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/901Y100",
+    "checked": "2026-12-27",
+    "sha256": "d77c16f5551a36c1b76fc823b0ce9d8fd3d05dd2d884baf9d8104486b0a57b6a"
+  },
+  "902Y015": {
+    "title": "9.1.4.1. 국제 주요국 경제성장률",
+    "org": "OECD",
+    "url": "https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/902Y015",
+    "checked": "2026-12-27",
+    "sha256": "df665d73246cc81bfe9170a394ad8d54ef046477523d89783a08ccc9de510247"
+  }
+}

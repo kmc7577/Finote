@@ -9,6 +9,16 @@ const nextConfig: NextConfig = {
   // 상대 경로로만 파일을 읽는 곳(예: claude.ai 미리보기)에 올릴 때 ASSET_PREFIX=. 으로 빌드한다.
   assetPrefix: process.env.ASSET_PREFIX || undefined,
   trailingSlash: true,
+  // The optional --webpack build needs the same Tailwind transform before CSS processing.
+  webpack(config) {
+    config.module.rules.push({
+      test: /globals\.css$/,
+      include: /[\\/]app[\\/]/,
+      enforce: "pre",
+      use: ["@tailwindcss/turbopack"],
+    });
+    return config;
+  },
   turbopack: {
     rules: {
       "*.css": {

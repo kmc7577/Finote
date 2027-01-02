@@ -1,0 +1,21 @@
+body{background:#f5f8ff}
+header{background:white;border-bottom:1px solid var(--line)}
+section{margin-top:2rem}
+.caption{font-weight:700;color:#1742bf}
+#status{font-weight:500;font-size:.96rem}
+button{border:1px solid #7186b8;padding:0 1rem;border-radius:2rem;color:#1742bf;background:white}
+#report{margin:1rem 0;padding:clamp(1rem,4vw,2rem);background:white;border:1px solid #dce6fb;border-radius:22px}
+.total{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.total strong{font-size:2.1rem;letter-spacing:-.05em;line-height:1.2}
+.total span{border-radius:22px;background:#eaf1ff;color:#1545a1;font-weight:700;padding:.4rem .9rem}
+#bars .row{margin-top:1.4rem;color:var(--ink);min-height:0}
+#bars b{color:#1741af}
+progress{width:100%;height:12px;border:none;border-radius:10px;overflow:hidden;appearance:none;background:#eff3fc}
+progress::-webkit-progress-bar{background:#eff3fc}
+progress::-webkit-progress-value{background:var(--blue);border-radius:10px}
+progress::-moz-progress-bar{background:var(--blue)}
+progress:last-child::-webkit-progress-value{background:#7386a7}
+#empty{margin-top:1.5rem}
+aside{margin:1.7rem .2rem 3rem}
+aside h2{font-size:1.12rem;margin:.6rem 0}
+aside p+p{margin-top:.5rem}

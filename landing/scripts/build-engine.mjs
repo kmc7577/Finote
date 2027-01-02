@@ -1,3 +1,18 @@
+import {refineAnalysis} from "./q633.mjs";
+import {extendRates} from "./q621.mjs";
+import {extendTariff} from "./q615.mjs";
+import {addOctober} from "./peer-months.mjs";
+import {directCpi,hasRetiredSource} from './q545.mjs';
+import {revise} from "./q537.mjs";
+import {tune} from "./tune.mjs";
+import {refine} from "./refine.mjs";
+import {strengthen} from "./strengthen.mjs";
+import {spaced} from "./spacing.mjs";
+import {aligned, updatedMix} from "./aligned.mjs";
+import {reviewed} from "./reviewed.mjs";
+import {legacy54,automatic} from './automatic.mjs';
+import {studies} from './studies.mjs';
+import { applyQ4 } from "./q4.mjs";
 import { createHash } from "node:crypto";
 // 기존 앱(dist/)의 계산 코드를 새 사이트로 그대로 옮긴다. 손으로 고치지 않는다.
 // - dist/index.html이 읽는 스크립트를 같은 순서로 public/engine/에 복사한다.
@@ -138,21 +153,50 @@ function writeCompany(code) {
 const inputs = path.resolve(here, "../q31");
 const catalog = JSON.parse(fs.readFileSync(path.join(inputs, "catalog.json"), "utf8"));
 // Only reviewed, derived multiples. No credentials, raw market series or financial downloads.
+const extraMonth=process.env.NARU_Q559_FILE ? JSON.parse(fs.readFileSync(process.env.NARU_Q559_FILE,"utf8")) : null;
 const profileFile = process.env.NARU_PEERS_FILE;
 const profiles = profileFile ? JSON.parse(fs.readFileSync(profileFile, "utf8")) : null;
 if (profiles && Object.keys(profiles).length !== Object.keys(catalog).length)
   throw Error("비교기업 자료 수가 분석 목록과 다릅니다.");
 if (!profiles) console.warn("NARU_PEERS_FILE 미지정 · 비교 배수 없이 실적만 제공하는 기업이 있습니다.");
+const patches = {};
+const q4Catalog = {};
+for(let batch=1;batch<=20;batch++) {
+  const file = path.resolve(here, "../q4",String(batch).padStart(2,"0")+".json");
+  for(const patch of JSON.parse(fs.readFileSync(file,"utf8"))) {
+    if(patches[patch.code] || !catalog[patch.code]) throw Error("Q4 기업 중복 또는 대상 오류");
+    patches[patch.code]=patch;
+  }
+}
+const variants = {}, active = {}, mix = {}, tunedMix = {};
+const supplement = process.env.NARU_Q517_PEERS_FILE;
+const peerReview = supplement ? JSON.parse(fs.readFileSync(supplement,"utf8")) : null;
+if (peerReview && !profiles) throw Error("기존 비교기업 입력을 함께 지정하세요.");
+const studyDir = path.join(out, "studies");
+fs.mkdirSync(studyDir);
 const products = path.join(out, "products");
 fs.mkdirSync(products);
+// Never emit retired inputs, including direct URLs of historical files.
+// Local snapshots keep the values the user actually saw.
+const unavailable = new Set();
+function writeVersion(directory, row) {
+  const bytes=JSON.stringify(row);
+  if(hasRetiredSource(bytes)) {
+    unavailable.add(row.code+'-'+row.inputDigest);
+    return;
+  }
+  fs.writeFileSync(path.join(directory,row.code+"-"+row.inputDigest+".json"),bytes);
+}
 for (const [code, entry] of Object.entries(catalog)) {
   if (!/^\d{6}$/.test(code)) throw Error("잘못된 종목코드");
   const bytes = fs.readFileSync(path.join(inputs, code + ".json"));
   const digest = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
-  const data = JSON.parse(bytes);
+  let data = JSON.parse(bytes);
   if (digest !== entry.digest || data.code !== code || data.name !== entry.name ||
       data.questions.length !== entry.questions || !data.questions.every(q => q.active))
     throw Error("검토한 입력과 다른 자료 " + code);
+  data=applyQ4(data,patches[code]);
+  q4Catalog[code]={...entry,digest:data.inputDigest,questions:data.questions.length};
   if (profiles) {
     const p = profiles[code];
     if (!p || !["Q3.23","Q3.24"].includes(p.version) || p.code !== code || p.receipt !== data.receipt ||
@@ -163,9 +207,65 @@ for (const [code, entry] of Object.entries(catalog)) {
     data.peerProfile = {...p, digest:createHash("sha256").update(JSON.stringify(p)).digest("hex").slice(0,16)};
     data.recommendationReason = p.recommendationReason;
   }
-  fs.writeFileSync(path.join(products, code + "-" + digest + ".json"), JSON.stringify(data));
+  writeVersion(products, data);
+  const options=studies(data);
+  const previous=automatic(data,options);
+  const baseline=reviewed(previous);
+  const previousDefault=aligned(baseline,peerReview);
+  const prior519=spaced(previousDefault);
+  const prior520=strengthen(prior519);
+  const prior527=refine(prior520);
+  const prior532=tune(prior527);
+  const prior558=directCpi(revise(prior532));
+  const october=addOctober(prior558,extraMonth);
+  const prior618=extendTariff(october);
+  const prior626=extendRates(prior618);
+  const selected=refineAnalysis(prior626);
+  if (selected!==prior626) writeVersion(studyDir,prior626);
+  if (selected!==prior618) writeVersion(studyDir,prior618);
+  if (selected!==october) writeVersion(studyDir,october);
+  if (selected!==prior558) writeVersion(studyDir,prior558);
+  if (hasRetiredSource(JSON.stringify(selected))) throw Error("이전 출처가 활성 입력에 남았습니다. "+code);
+  if(selected!==prior532)
+    writeVersion(studyDir, prior532);
+  if(selected!==prior527)
+    writeVersion(studyDir, prior527);
+  if (selected!==prior520)
+    writeVersion(studyDir, prior520);
+  if (selected!==prior519)
+    writeVersion(studyDir, prior519);
+  if (selected!==previousDefault)
+    writeVersion(studyDir, previousDefault);
+  if (selected!==baseline) {
+    writeVersion(studyDir, baseline);
+    const revisedMix=updatedMix(baseline,prior527);
+    if(prior532.questions.length!==prior527.questions.length) tunedMix[code]=updatedMix(baseline,prior532);
+    if(revisedMix) mix[code]=revisedMix;
+  }
+  if(previous.inputDigest!==selected.inputDigest) {
+    writeVersion(studyDir, previous);
+  }
+  const prior=legacy54(data,options);
+  if(prior.inputDigest!==selected.inputDigest) {
+    writeVersion(studyDir, prior);
+  }
+  if(selected) {
+    active[code]={digest:selected.inputDigest,questions:selected.questions.length};
+    writeVersion(studyDir, selected);
+  }
+  for (const [kind, alt] of Object.entries(options)) {
+    (variants[code]??={})[kind]={digest:alt.inputDigest,questions:alt.questions.length};
+    writeVersion(studyDir, alt);
+  }
   writeCompany(code);
 }
+
+fs.writeFileSync(path.resolve(here,"../lib/unavailable.json"),JSON.stringify([...unavailable].sort(),null,2)+"\n");
+fs.writeFileSync(path.resolve(here,"../lib/q530-mix.json"),JSON.stringify(tunedMix,null,2)+"\n");
+fs.writeFileSync(path.resolve(here,"../lib/q517-mix.json"),JSON.stringify(mix,null,2)+"\n");
+fs.writeFileSync(path.resolve(here,"../lib/active-catalog.json"),JSON.stringify(active,null,2)+"\n");
+fs.writeFileSync(path.resolve(here,"../lib/study-catalog.json"),JSON.stringify(variants,null,2)+"\n");
+fs.writeFileSync(path.resolve(here,"../lib/q4-catalog.json"),JSON.stringify(q4Catalog,null,2)+"\n");
 
 // 첫 화면의 회사 목록. 계산 코드를 받지 않고도 이름과 종목코드로 찾을 수 있게 한다. 순서와 회사 수는 기존 앱의 list()와 같다.
 const industries = [];
@@ -187,3 +287,35 @@ const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 fs.writeFileSync(path.join(overview, "005930.json"), JSON.stringify({ samsung: {
   f: pick(samsung.f, ["sales", "cost", "selling", "op", "receipt", "quarterSales"]), filing: pick(samsung.filing, ["current", "segments"]) } }));
 fs.writeFileSync(path.join(overview, "271560.json"), JSON.stringify({ html: view("salesOverview(pubCompanies().find(c=>c.code==='271560'),true)") }));
+
+// 기업 소개와 질문의 과거 실적. 검색 단계에서 전체 재무 자료를 내려받지 않는다.
+// 공시한 연간 금액(억 원)과 같은 연도의 ECOS 영업이익률(%)만 사용한다.
+const insights = path.join(out, "insights");
+fs.mkdirSync(insights);
+const ecos = view("PUB.ecos");
+const composition = view("FinoteRevenueComposition");
+for (const company of view("pubCompanies()")) {
+  const { code, name, dart, rows, ksic } = company;
+  if (!isCode(code)) throw Error("과거 실적의 종목코드를 확인해 주세요.");
+  const correction = patches[code]?.statementCorrection;
+  if (correction) {
+    const last=rows.at(-1);
+    const patch=patches[code];
+    if(last[0]!==2025 || Math.abs(last[1]*1e8-correction.previousSales)>1)
+      throw Error("과거 실적의 버전을 확인해 주세요. "+code);
+    rows[rows.length-1]=[last[0],patch.engineSalesWon/1e8,patch.engineOpWon/1e8,correction.net/1e8];
+  }
+  const mix = composition.match(company);
+  const breakdown = mix && mix.kind !== "gross" && mix.rows.every(row=>Number.isFinite(row.ratio))
+    ? { period:mix.period, scope:mix.scope, url:mix.url, kind:mix.kind, total:mix.totalEok,
+        rows:mix.rows.map(({name,amount,ratio})=>({name,amount,ratio})).sort((a,b)=>b.amount-a.amount) }
+    : null;
+  const industry = ecos.industries?.[company.ecos];
+  const opm = industry?.years?.[rows.at(-1)[0]]?.opm;
+  const sector = industry?.name && Number.isFinite(opm)
+    ? { name: industry.name, opm, date: ecos.extracted } : null;
+  fs.writeFileSync(path.join(insights, code + ".json"), JSON.stringify({
+    code, name, breakdown, scope: dart.fs, date: dart.extracted, rows, sector,
+    revenue: code === "035420" || /^(641|65|66)/.test(ksic) ? "영업수익" : "매출",
+  }));
+}

@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS naru_admin_sessions (
+  digest TEXT PRIMARY KEY NOT NULL, expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS naru_admin_attempts (
+  id TEXT PRIMARY KEY NOT NULL, expires INTEGER NOT NULL
+);

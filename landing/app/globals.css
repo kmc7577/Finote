@@ -10,6 +10,7 @@
   --color-ink-soft: #3a4760;
   --color-muted: #5a6780;
   --color-line: #e3e8f1;
+  --color-control: #7f8dab;
   --color-line-soft: #edf1f7;
   --color-paper: #ffffff;
   --color-wash: #f6f8fc;
@@ -43,7 +44,7 @@ html {
   :root {
     --text-lg: 1rem;
     --text-base: 0.9375rem;
-    --text-note: 0.9rem;
+    --text-note: 0.9375rem;
   }
   body {
     font-size: var(--text-base);
@@ -68,6 +69,21 @@ html[data-route] .route-wait {
 }
 html[data-route] .route-wait ~ * {
   display: none;
+}
+
+html { --naru-ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+#analyze-main summary { min-height: 44px; }
+html:has(.naru-company-header) { scroll-padding-top: 5rem; }
+:where(a, button, summary, select) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgb(36 89 231 / .14);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .naru-action { transition: transform 100ms var(--naru-ease-out); }
+  .naru-action:enabled[data-held]:not(:focus-visible) {
+    transition-duration: 160ms;
+    transform: scale(.97);
+  }
 }
 
 /* 휴대폰에서 아래에 고정된 막대가 키보드 초점을 가리지 않게 한다 */
@@ -100,7 +116,10 @@ html[data-route] .route-wait ~ * {
   *,
   *::before,
   *::after {
-    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
   }
 }
 
@@ -110,4 +129,356 @@ html[data-route] .route-wait ~ * {
 }
 .engine-inline meter::-moz-meter-bar {
   background: var(--color-blue);
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes naru-settle { 0% {transform:rotate(-7deg)} 55% {transform:rotate(3deg)} 100% {transform:rotate(0)} }
+}
+@media (min-width: 768px) and (max-height: 820px) {
+  #demo .naru-water > div { padding-block: 1rem; }
+  #demo .naru-water [role="img"] > div:first-child { height: 4.75rem; }
+  .naru-practice { padding-top: .5rem; }
+}
+
+/* 연습 보기의 한글이 좁아지면 확대된 글자도 읽도록 세로로 전환한다. */
+.naru-demo-scale { grid-template-columns: repeat(2,minmax(0,1fr)) minmax(4.1rem,1fr) repeat(2,minmax(0,1fr)); }
+.naru-demo-scale button { padding-inline: .125rem; }
+.naru-answers button[aria-pressed]:focus-visible { outline-offset: -4px; }
+.naru-answers button[aria-pressed="true"]:focus-visible { outline-color: white; }
+@container (width < 17rem) {
+  .naru-demo-scale { grid-template-columns: 1fr; }
+  .naru-demo-scale button + button { border-left: 0; border-top-width: 1px; }
+}
+
+/* 메뉴는 위치, 파란 버튼은 다음 행동을 나타낸다. */
+.naru-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 .875rem;
+  font-size: .9375rem;
+  font-weight: 500;
+  color: var(--color-ink-soft);
+}
+.naru-tabs a {
+  position: relative;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding-block: .7rem;
+  line-height: 1.45;
+  text-align: center;
+}
+.naru-tabs a::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 .25rem;
+  height: 2px;
+  background: transparent;
+}
+.naru-tabs a:is(.naru-primary, [aria-current="page"]) {
+  font-weight: 700;
+  color: var(--color-blue);
+}
+.naru-tabs a:is(.naru-primary, [aria-current="page"], :focus-visible)::after {
+  background: var(--color-blue);
+}
+@media (hover: hover) {
+  .naru-tabs a:hover { color: var(--color-blue-deep); }
+  .naru-tabs a:hover::after { background: currentColor; }
+}
+@media (min-width: 40rem) {
+  .naru-tabs { font-size: 1rem; gap: 0 1.75rem; }
+}
+@media (max-width: 22.49rem) {
+  .naru-tabs { flex: 1 0 auto; justify-content: space-between; max-width: 100%; }
+}
+@container (width < 17rem) {
+  .naru-ratios tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem; padding-block: .5rem; }
+  .naru-ratios tr > :first-child { grid-column: 1/-1; padding-block: 0; }
+  .naru-ratios tr > :nth-child(2) { text-align: left; }
+}
+
+/* 결과 금액이 먼저 읽히고 좁은 화면에서도 원 단위까지 한 줄에 남도록 한다. */
+.naru-value-summary,
+header:has(.naru-tabs),
+.naru-company-header {
+  container-type: inline-size;
+}
+.naru-share-value {
+  font-size: min(1rem + 8vw, 3.5rem, 17cqi);
+  line-height: 1.12;
+  letter-spacing: -.045em;
+}
+.naru-share-value[data-long] {
+  font-size: min(1rem + 8vw, 3.5rem, 13cqi);
+}
+
+@media (width < 40rem) {
+  .naru-value-summary { padding-inline: min(1.25rem, 5vw); }
+  #analyze-main h1 { text-wrap: balance; }
+  #analyze-main p { text-wrap: pretty; }
+  #analyze-main { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
+}
+
+/* 큰 글씨에서도 이름과 금액이 들어갈 폭을 확보한다. 두 링크는 아이콘과 접근성 이름을 유지한다. */
+@container (width < 17rem) {
+  .naru-value-summary .naru-vessel { max-width: 40px; }
+  .naru-value-summary [role="img"] { margin-top: 32px; }
+  .naru-value-summary [role="img"] > div { height: 64px; }
+  .naru-brand-name, .naru-switch-name, .naru-intro-logo { display: none; }
+  .naru-company-header > div { min-height: 64px; padding: 8px 12px; gap: 4px; }
+  .naru-company-header a { min-height: 44px; min-width: 44px; justify-content: center; padding: 0; }
+  .naru-tabs { gap: 0 12px; width: 100%; justify-content: space-between; }
+  .naru-tabs a { padding-block: 6px; min-height: 44px; }
+  .naru-tabs a::after { bottom: 0; }
+  .naru-company-header a svg { width: 32px; height: 32px; }
+  .naru-company-header p { padding-left: 8px; }
+}
+@media (height < 28rem) and (orientation: landscape) {
+  .naru-company-header { position: static; }
+  .naru-value-summary { padding-block: .75rem; }
+  .naru-value-summary [role="img"] { margin-top: 1.75rem; }
+  .naru-question-course { padding-block: 1.5rem .25rem; }
+  :is(.naru-question-course, .naru-value-summary [role="img"]) > div { height: 2.5rem; }
+  :is(.naru-question-course, .naru-value-summary) .naru-vessel { width: 1.875rem; }
+}
+
+/* 홈 첫 화면에서 회사로 바로 들어갈 수 있게 한다. 가상 회사는 그 다음이다. */
+.naru-launch {
+  display: grid;
+  gap: 1.25rem;
+  padding-block: clamp(1.5rem, 7vw, 3rem) 1.5rem;
+}
+.naru-headline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32%;
+  align-items: center;
+  container-type: inline-size;
+}
+.naru-headline h1 {
+  font-size: clamp(1.75rem, 9.6cqi, 3.75rem);
+  letter-spacing: -.055em;
+  line-height: 1.2;
+  font-weight: 700;
+}
+.naru-headline p {
+  grid-column: 1/-1;
+  margin-top: 1rem;
+  line-height: 1.6;
+  letter-spacing: -.018em;
+  color: var(--color-ink-soft);
+  text-wrap: pretty;
+}
+.naru-paper-sail {
+  color: var(--color-blue);
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  width: 100%;
+  height: auto;
+}
+@container (width < 40rem) {
+  .naru-paper-sail {
+    width: 154%;
+    max-width: none;
+    clip-path: inset(0 0 0 40%);
+    transform: translateY(.35rem);
+  }
+}
+@container (width < 17rem) {
+  .naru-paper-sail { display: none; }
+  .naru-headline h1 { grid-column: 1/-1; font-size: 1.5rem; text-wrap: balance; }
+}
+@media (min-width: 40rem) {
+  .naru-headline { grid-template-columns: minmax(0, 1fr) 36%; }
+  .naru-headline p { font-size: 1.125rem; }
+}
+@media (min-width: 56rem) {
+  .naru-launch {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(3rem, 8vw, 7rem);
+    padding-block: clamp(3rem, 5vw, 5rem);
+    align-items: start;
+  }
+  .naru-headline { display: block; }
+  .naru-headline h1 { font-size: clamp(2.5rem, 12cqi, 3.875rem); }
+  .naru-headline p { margin-top: 1.5rem; font-size: 1.1875rem; }
+  .naru-paper-sail { width: 94%; max-width: 26rem; margin-top: 1rem; clip-path: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .naru-skiff { transform-origin: 260px 103px; animation: naru-settle 950ms ease-out; }
+}
+@container (width < 17rem) {
+  .naru-pick { flex-wrap: wrap; }
+  .naru-pick > span:first-child { width: 44px; height: 44px; }
+  .naru-pick > span:nth-child(2) { order: 3; flex-basis: 100%; }
+  .naru-pick > svg { margin-left: auto; }
+  .naru-finder { padding-inline: 12px; gap: 8px; }
+  .naru-finder svg { width: 24px; }
+  .naru-finder input { min-height: 56px; }
+}
+@media (hover: hover) {
+  .naru-pick:hover { background-color: var(--color-wash); }
+}
+
+/* 다섯 응답을 한 축으로 읽는다. 가운데가 0이고 가장 큰 변화가 반쪽 너비다. */
+.naru-answers { container-type: inline-size; }
+.naru-picked {
+  position: absolute;
+  width: 1rem;
+  top: .25rem;
+  right: .25rem;
+}
+.naru-scale button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .65fr) minmax(5.25rem, .8fr);
+  padding: .5rem 1rem;
+  gap: .5rem;
+  line-height: 1.4;
+  text-align: left;
+  text-wrap: pretty;
+}
+.naru-choice-rate {
+  grid-column: -2/-1;
+  text-align: right;
+  font-weight: 500;
+  color: var(--color-ink-soft);
+}
+.naru-range {
+  position: relative;
+  display: block;
+  height: .3125rem;
+  background: var(--color-line-soft);
+  border-radius: 2px;
+}
+.naru-range::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -.1875rem;
+  height: .6875rem;
+  border-left: 1px solid var(--color-control);
+}
+.naru-range > span {
+  background: var(--color-muted);
+  border-radius: 2px;
+  position: absolute;
+  top: 0;
+  height: 100%;
+}
+[aria-pressed="true"] .naru-range { background: rgb(255 255 255 / .25); }
+[aria-pressed="true"] .naru-range::before { border-color: white; }
+[aria-pressed="true"] .naru-range > span { background: white; }
+[aria-pressed="true"] .naru-choice-rate { color: white; font-weight: 700; }
+.naru-answers .naru-pass button[aria-pressed="true"]:focus-visible { outline-color: var(--color-blue); }
+.naru-impact dl {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: .125rem;
+  margin-block: .375rem;
+}
+.naru-impact dl > div { justify-content: space-between; }
+.naru-impact dl > div:not(:last-child) dd { color: var(--color-ink-soft); }
+.naru-impact dd { margin-inline-start: auto; }
+.naru-impact dl > div:last-child {
+  padding-block-start: .25rem;
+  border-block-start: 1px solid var(--color-line);
+  font-weight: 600;
+}
+@container (width < 44rem) {
+  .naru-scale .naru-picked { position: absolute; top: 50%; left: .375rem; transform: translateY(-50%); }
+  .naru-scale button { padding-left: 1.625rem; min-height: max(44px, 2.75rem); }
+  .naru-advance > div { margin-top: .5rem; padding-top: .5rem; }
+  .naru-advance button:last-child { flex: 1 1 8rem; }
+  .naru-advance { scroll-margin-bottom: calc(.75rem + env(safe-area-inset-bottom)); }
+  .naru-impact { padding-block: .5rem; }
+  .naru-impact dl > div:last-child { padding-top: .125rem; }
+  .naru-impact dl + p { margin-top: .25rem; }
+  .naru-question-course { padding: 30px 32px 4px; }
+  .naru-question-course > div { height: 42px; }
+  .naru-question-course .naru-vessel { max-width: 32px; }
+  .naru-question .naru-pass { margin-top: 0; }
+}
+@container (17rem <= width < 19rem) {
+  .naru-scale button {
+    grid-template-columns: minmax(0,1fr) 2.75rem 4.75rem;
+    gap: .375rem;
+    padding-right: .625rem;
+  }
+}
+@container (width < 17rem) {
+  .naru-scale button { grid-template-columns: minmax(0,1fr) minmax(0, .75fr); padding-right: .75rem; }
+  .naru-range { display: none; }
+}
+@container (width < 14rem) {
+  .naru-scale button { grid-template-columns: minmax(0,1fr); gap: 0; }
+  .naru-choice-rate { text-align: left; }
+  .naru-pass { display: grid; }
+}
+@container (width >= 44rem) {
+  .naru-scale { grid-template-columns: repeat(5,minmax(0,1fr)); }
+  .naru-scale button {
+    display: flex;
+    flex-direction: column;
+    justify-content: start;
+    text-align: center;
+    padding: 1rem .75rem;
+    border-top: 0;
+    border-left-width: 1px;
+    text-wrap: balance;
+  }
+  .naru-scale button:first-child { border-left-width: 0; }
+  .naru-choice-rate { text-align: center; }
+  .naru-range { margin-top: auto; width: 70%; }
+  .naru-impact dl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+  .naru-impact dl > div,
+  .naru-impact dl > div:last-child { display: block; padding: 0; border: 0; }
+  .naru-impact dd { font-size: 1.25rem; }
+}
+
+.naru-short-label { display: none; }
+@media (width < 23rem) {
+  .naru-top, header:has(.naru-tabs) > div { padding-inline: 16px; }
+  .naru-tabs { gap: 0 7px; }
+  .naru-top, header:has(.naru-tabs) > div { padding-block: 4px; }
+  .naru-top > span, header:has(.naru-tabs) > div > a { gap: 4px; }
+}
+/* Keep the home menu on one row while the Korean web font loads. */
+@media (width < 21rem) {
+  .naru-top { padding-inline: 12px; }
+  .naru-top .naru-tabs { letter-spacing: -.02em; }
+}
+@container (width < 17rem) {
+  .naru-full-label { display: none; }
+  .naru-short-label { display: inline; }
+  .naru-tabs { gap: 0 4px; letter-spacing: -.04em; }
+  .naru-tabs a { min-width: 44px; }
+}
+@media (height < 45rem) and (width < 40rem) {
+  .naru-company-header > div { min-height: 52px; padding-block: 4px; }
+}
+
+/* 작은 화면에서 답을 고른 뒤 금액이 나타나도 뱃길이 위로 사라지지 않는다. */
+@media (width < 48rem) and (height >= 32rem) and (orientation: portrait) {
+  .naru-company-header:has(+ main .naru-question) { position: static; }
+  .naru-question > :first-child {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  html:has(.naru-question) { scroll-padding-top: 84px; }
+}
+@media (width >= 56rem) {
+  #analyze-main > div:has(> [data-outcome]) { max-width: 52rem; }
+  .naru-value-summary { padding-block: 1.25rem .75rem; }
+  .naru-value-summary [role="img"] { margin-top: 2rem; }
+  .naru-value-summary [role="img"] > div { height: 4rem; }
+}
+
+.naru-pick:focus-visible { outline-offset: -2px; }
+@media (width >= 48rem) and (height <= 52rem) {
+  .naru-question-course { padding-block: 36px 4px; }
+  .naru-question-course > div { height: 60px; }
+  .naru-question > :first-child { margin-bottom: 1.25rem; }
+  .naru-advance > div { margin-top: 1rem; padding-top: 1rem; }
 }

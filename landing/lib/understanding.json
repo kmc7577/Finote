@@ -1,0 +1,9 @@
+{
+  "question": "내 답이 예상 한 주 가치에 어떻게 반영됐는지 알겠나요?",
+  "options": [
+    {"id": "understand:clear", "text": "어떤 답이 왜 영향을 줬는지 설명할 수 있어요"},
+    {"id": "understand:partly", "text": "결과는 알겠지만 이유가 헷갈려요"},
+    {"id": "understand:unclear", "text": "어떻게 연결되는지 모르겠어요"},
+    {"id": "understand:unread", "text": "아직 결과를 살펴보지 않았어요"}
+  ]
+}

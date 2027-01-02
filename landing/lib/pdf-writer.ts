@@ -24,7 +24,7 @@ const glyphs = (b: Uint8Array): Glyphs => {
 };
 
 export const PAGE_W = 595.28, PAGE_H = 841.89;
-type Page = { ops: string[]; links: { rect: number[]; url: string }[] };
+type Page = { ops: string[]; links: ({ rect: number[] } & ({ url: string } | { page: number; top: number }))[] };
 
 export function createPdf(fonts: Fonts) {
   const body = glyphs(fonts.body.metrics);
@@ -33,16 +33,27 @@ export function createPdf(fonts: Fonts) {
   const pages: Page[] = [];
   let cur: Page = { ops: [], links: [] };
 
-  const chars = (s: string) => [...s.normalize("NFC")];
+  // The embedded font lacks the single-character cubic metre symbol.
+  // Substitute before both line measurement and glyph encoding.
+  const printable = (s: string) => s.replaceAll("㎥", "세제곱미터");
+  const chars = (s: string) => [...printable(s).normalize("NFC")];
   const glyph = (m: Glyphs, c: string) => m.get(c.codePointAt(0)!) ?? m.get(63)!;
   function width(s: string, size: number) {
     return chars(s).reduce((n, c) => n + (glyph(body, c)[1] * size) / 1000, 0);
   }
   function wrap(s: string, size: number, max: number) {
     const out: string[] = [];
-    for (const row of s.split("\n")) {
+    for (const row of printable(s).split("\n")) {
       let line = "";
-      for (const word of row.trim().split(/\s+/)) {
+      const words = row.trim().split(/\s+/);
+      for (let i = 0; i < words.length; i++) {
+        let word = words[i];
+        // A monetary unit belongs to the number. In a narrow table cell the
+        // regular character fallback still applies to oversized tokens.
+        if (/\d[조억]$/.test(word) && /^원/.test(words[i+1] ?? "")) {
+          const joined = word+" "+words[i+1];
+          if (width(joined,size)<=max) { word=joined; i++; }
+        }
         const next = line ? line + " " + word : word;
         if (width(next, size) <= max) { line = next; continue; }
         if (line) out.push(line);
@@ -69,10 +80,20 @@ export function createPdf(fonts: Fonts) {
   }
   const rect = (x: number, y: number, w: number, h: number, c: Color) =>
     cur.ops.push(`q ${c.map(num).join(" ")} rg ${num(x)} ${num(PAGE_H - y - h)} ${num(w)} ${num(h)} re f Q`);
+  // Report graphics use the same top-down coordinate space as the type.
+  function polygon(points: number[][], color: Color) {
+    if (points.length < 3 || points.some(([x,y])=>!Number.isFinite(x+y))) return;
+    const path = points.map(([x,y],i)=>num(x)+" "+num(PAGE_H-y)+(i?" l":" m")).join(" ");
+    cur.ops.push("q "+color.map(num).join(" ")+" rg "+path+" h f Q");
+  }
   const rule = (x: number, y: number, x2: number, c: Color, w = 0.5) =>
     cur.ops.push(`q ${c.map(num).join(" ")} RG ${w} w ${num(x)} ${num(PAGE_H - y)} m ${num(x2)} ${num(PAGE_H - y)} l S Q`);
   const link = (x: number, y: number, x2: number, size: number, url: string) => {
     if (url.startsWith("https://")) cur.links.push({ rect: [x, PAGE_H - y - 3, x2, PAGE_H - y + size], url });
+  };
+  const jump = (x:number, y:number, x2:number, page:number, top:number) => {
+    if (!pages[page]) throw new RangeError("Missing report section");
+    cur.links.push({rect:[x,PAGE_H-y-8,x2,PAGE_H-y+15],page,top});
   };
   const addPage = () => { cur = { ops: [], links: [] }; pages.push(cur); };
   const onPage = (i: number, draw: () => void) => { const keep = cur; cur = pages[i]; draw(); cur = keep; };
@@ -102,10 +123,17 @@ export function createPdf(fonts: Fonts) {
       return add(`<< /Type /Font /Subtype /Type0 /BaseFont /${name} /Encoding /Identity-H /DescendantFonts [${cid} 0 R] /ToUnicode ${uni} 0 R >>`);
     };
     const f1 = addFont("NaruNotes", fonts.body, used);
-    const kids = pages.map((p) => {
+    // Reserve page references before writing links to later sections.
+    const kids = pages.map(() => reserve());
+    pages.forEach((p,i) => {
       const content = stream(enc(p.ops.join("\n")));
-      const annots = p.links.map((l) => add(`<< /Type /Annot /Subtype /Link /Rect [${l.rect.map(num).join(" ")}] /Border [0 0 0] /A << /S /URI /URI (${l.url.replace(/[\\()]/g, (c) => "\\" + c)}) >> >>`));
-      return add(`<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 ${f1} 0 R >> >> /Contents ${content} 0 R ${annots.length ? `/Annots [${annots.map((a) => a + " 0 R").join(" ")}]` : ""} >>`);
+      const annots = p.links.map(l => {
+        const action = "page" in l
+          ? `/Dest [${kids[l.page]} 0 R /XYZ 0 ${num(PAGE_H-l.top)} null]`
+          : `/A << /S /URI /URI (${l.url.replace(/[\\()]/g, (c) => "\\" + c)}) >>`;
+        return add(`<< /Type /Annot /Subtype /Link /Rect [${l.rect.map(num).join(" ")}] /Border [0 0 0] ${action} >>`);
+      });
+      set(kids[i], `<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 ${f1} 0 R >> >> /Contents ${content} 0 R ${annots.length ? `/Annots [${annots.map((a) => a + " 0 R").join(" ")}]` : ""} >>`);
     });
     set(root, `<< /Type /Catalog /Pages ${tree} 0 R /Lang (ko-KR) /ViewerPreferences << /DisplayDocTitle true >> >>`);
     set(tree, `<< /Type /Pages /Kids [${kids.map((k) => k + " 0 R").join(" ")}] /Count ${kids.length} >>`);
@@ -119,5 +147,5 @@ export function createPdf(fonts: Fonts) {
     parts.push(enc(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((n) => String(n).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size ${objects.length + 1} /Root ${root} 0 R /Info ${info} 0 R >>\nstartxref\n${at}\n%%EOF\n`));
     return join(parts);
   }
-  return { width, wrap, text, rect, rule, link, addPage, onPage, finish, missing, count: () => pages.length };
+  return { width, wrap, text, rect, polygon, rule, link, jump, addPage, onPage, finish, missing, count: () => pages.length };
 }
