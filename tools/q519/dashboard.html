@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>나루 · 질문 검토</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#17253a;font:16px/1.55 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:1080px;margin:auto;padding:35px 18px 60px}h1{font-size:clamp(24px,4vw,36px);letter-spacing:-1px;line-height:1.28;margin:10px 0}
+h2{font-size:20px;margin:0 0 6px}p{margin:5px 0 14px;color:#4b5a70}b,.blue{color:#2455d7}header{font-weight:800;color:#2455d7}
+.counts,.tools,.split{display:grid;gap:10px;grid-template-columns:repeat(3,1fr);margin:18px 0}.counts div,article,aside{background:white;border-radius:18px;padding:18px}
+.counts b{font-size:26px;display:block}aside{background:#e6efff;margin:20px 0}aside p{margin:0}.tools{grid-template-columns:2fr 1fr 1fr}
+input,select,button{min-height:46px;min-width:0;background:white;border:1px solid #bdcadf;border-radius:12px;font:inherit;color:inherit;padding:6px 12px}button,summary,select{cursor:pointer}
+article{margin:12px 0}small{color:#556681;font-size:14px}.split{grid-template-columns:1fr 1fr;margin:12px 0}section{padding:12px;border-radius:10px;background:#f4f7fc}
+summary{font-size:15px;color:#2358ca;padding:8px 0}details p{font-size:15px;margin-bottom:2px}#more{display:block;margin:auto}#more[hidden]{display:none}
+@media(max-width:620px){.tools,.split{grid-template-columns:1fr}.counts{gap:5px}.counts div{padding:10px 6px;font-size:13px;text-align:center}.counts b{font-size:20px}article{padding:15px}h2{font-size:18px}}
+</style>
+<main>
+<header>나루　/　Q5.19 운영 검토</header>
+<h1>어떤 질문을 먼저 살펴볼까요?</h1>
+<p>현재 질문 버전의 설문 집계와 선택지 간격을 함께 보여 줍니다. 저장된 시점의 요약본으로, 응답이 자동 갱신되지는 않습니다.</p>
+<div class="counts"><div>접수한 응답<b id="votes"></b></div><div>간격이 큰 문항<b>104개</b></div><div>검토할 방향<b>112쌍</b></div></div>
+<aside><h2>간격이 큰 문항을 읽는 법</h2>
+<p>같은 방향의 두 선택지가 20%p 넘게 떨어진 경우입니다. 같은 문항이 상승과 하락 양쪽에 포함될 수 있습니다. 과거 관측을 한 건씩 제외할 때 큰 보기의 변화율이 10%p 넘게 바뀌면 민감한 문항으로 분류했습니다. 설문은 어려웠던 문항만 묻고 이유나 전망 방향은 수집하지 않습니다.</p></aside>
+<div class="tools"><input type="search" id="search" placeholder="회사명, 종목코드, 질문 검색" aria-label="검색">
+<select id="filter" aria-label="검토 대상"><option value="wide">간격이 큰 문항</option><option value="risk">관측 하나에 민감한 문항</option><option value="sent">응답이 있는 항목</option><option value="all">전체 설문 항목</option></select>
+<select id="direction" aria-label="보기 간격 방향"><option value="">상승과 하락</option><option>상승</option><option>하락</option></select></div>
+<p id="count" role="status"></p><div id="list"></div><button id="more">더 보기</button>
+</main>
+<script>
+const rows=/*ROWS*/;
+const by=id=>document.getElementById(id);
+const el=(p,tag,text)=>{const e=document.createElement(tag);e.textContent=text;p.append(e);return e};
+const fmt=x=>(x>0?'+':'')+Number(x.toFixed(2))+'%';
+const votes=rows.reduce((s,r)=>s+r.votes,0);
+by('votes').textContent=votes+'건';
+let limit=20;
+function render(){
+ const term=by('search').value.trim().toLowerCase(), filter=by('filter').value, dir=by('direction').value;
+ const show=r=>r.gaps.filter(g=>(!dir||g.label===dir) && (filter!=="risk"||g.risk>10));
+ const gap=r=>Math.max(0,...show(r).map(x=>x.gap));
+ const result=rows.filter(r=>(r.n+r.c+r.q+r.text).toLowerCase().includes(term)&&(!(dir||filter==='wide'||filter==='risk')||gap(r)>0)&&(filter!=='sent'||r.votes))
+ .sort((a,b)=>b.votes-a.votes||gap(b)-gap(a)||a.n.localeCompare(b.n,'ko'));
+ by('count').textContent=result.length?result.length+'개 항목 · 응답 수와 간격이 큰 순서':'해당 항목이 없습니다.';
+ const list=by('list');list.replaceChildren();
+ for(const r of result.slice(0,limit)){
+  const item=el(list,'article','');
+  el(item,'small',r.n+' · '+r.c+'　'+(r.total?'선택 '+r.votes+'건 / 이 회사 응답 '+r.total+'건':'접수된 응답 없음'));
+  el(item,'h2',r.text);
+  if(!r.gaps.length)continue;
+  const panels=el(item,'div','');panels.className='split';
+  for(const g of show(r)){
+   const panel=el(panels,'section','');el(panel,'b',g.label+'　'+fmt(g.low)+' → '+fmt(g.high));
+   el(panel,'div','간격 '+g.gap.toFixed(2)+'%p');
+   el(panel,'small',g.cases?'과거 시장 비교 '+g.cases+'건':g.note);
+  }
+  const detail=el(item,'details','');el(detail,'summary','산정 근거와 한계');
+  for(const g of show(r)){
+   el(detail,'b',g.label+(g.risk!==null?' · 과거 관측 하나를 빼면 큰 폭이 최대 '+g.risk.toFixed(2)+'%p 달라져요.':' · 계약 일정 기준'));
+   el(detail,'p',g.limit);el(detail,'small',g.src);el(detail,'br','');
+  }
+ }
+ by('more').hidden=limit>=result.length;
+}
+for(const id of ['search','filter','direction'])by(id).oninput=()=>{limit=20;render()};
+by('more').onclick=()=>{limit+=20;render()};render();
+</script>
+</html>

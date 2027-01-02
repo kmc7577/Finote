@@ -1,0 +1,25 @@
+#survey,#receipt{padding:1.2rem 0;margin:1.35rem 0;border-top:1px solid var(--line)}
+h2,legend{font-size:1.22rem;line-height:1.4;margin:.55rem 0;letter-spacing:-.04em}
+.badge{font-weight:700;color:#1946bf;font-size:.95rem}
+fieldset{padding:0;border:none;margin:.8rem 0;min-width:0}
+legend{font-size:1rem;font-weight:650}
+label,summary{display:flex;align-items:center;gap:.55rem;min-height:44px;cursor:pointer}
+summary{display:list-item;padding:.6rem 0;color:#244988}
+#options label{border:1px solid #8291aa;border-radius:12px;margin:.5rem 0;padding:.65rem .8rem}
+#options label:has(:checked){background:#f0f5ff;border-color:var(--blue);color:#173fa9;font-weight:700}
+input{font:inherit;padding:.6rem;max-width:100%;accent-color:var(--blue)}
+input:not([type=password]){flex:none;width:1.25rem;height:1.25rem;margin:0}
+input:focus-visible,summary:focus-visible{outline:3px solid #995000;outline-offset:4px}
+#notice{padding:1rem;background:#f4f7fc;border-radius:16px}
+#notice p+p,#sent:not(:empty),#receipt-state:not(:empty){margin-top:.7rem}
+#notice label{margin:.5rem 0}
+#notice a{padding:0}
+#notice button{width:100%}
+#cancel{margin-top:.35rem}
+button:disabled{background:#e2e8f5;color:#465779;cursor:default}
+#receipt,#recovery,#receipt-state{font-size:1rem;color:var(--ink)}
+footer button{display:block;color:#1946bf;text-decoration:underline;text-underline-offset:4px}
+#own-key{user-select:all;display:block;background:#eff4ff;padding:.75rem}
+#receipt{margin:0 0 1rem;padding-top:0;border:none}
+#recovery{margin-bottom:1rem}
+#sent,#receipt-state{color:#1742ad;font-weight:650}

@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>나루 · 베타 응답</title>
+<style>
+:root{color-scheme:light;--ink:#152442;--muted:#536582;--blue:#2455d9;--soft:#ecf2ff;--sea:#00796f;--line:#dfe6f1}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f5f7fb;color:var(--ink);font:16px/1.55 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.02em;overflow-wrap:anywhere;word-break:keep-all;font-variant-numeric:tabular-nums}
+header{background:white;border-bottom:1px solid var(--line)}
+main,nav{width:min(1096px,93%);margin:auto}
+nav,.row,.brand,.controls,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav,.row{justify-content:space-between}
+nav{min-height:72px;padding:10px 0}
+.brand{font-size:23px;font-weight:850;gap:9px}
+.brand span{font-size:15px;color:var(--muted);font-weight:550;border-left:1px solid var(--line);padding-left:12px;margin-left:4px}
+main{padding:34px 0 50px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,4vw,32px);letter-spacing:-.05em;line-height:1.25}
+h2{font-size:20px;letter-spacing:-.035em}
+p,.muted,small{color:var(--muted);font-size:14px}
+p{margin-top:6px}
+button,input,select{font:inherit;min-height:44px;color:var(--ink);padding:9px 14px;border:1px solid #cbd6e6;border-radius:11px;background:white;max-width:100%}
+button,select{cursor:pointer;font-size:15px;font-weight:650}
+button:hover{background:var(--soft)}
+button:disabled{opacity:.65;cursor:wait}
+button.primary,button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:white}
+button.link{color:var(--blue);border:0;background:none;padding:6px 0}
+:focus-visible{outline:3px solid #5383ff;outline-offset:3px}
+.controls{gap:8px;min-width:0;max-width:100%}
+.badge{font-size:13px;letter-spacing:0;font-weight:700;padding:4px 10px;color:#164dc1;background:var(--soft);border-radius:20px}
+section,.card,#login{background:white;border:1px solid var(--line);border-radius:18px;padding:22px;min-width:0}
+#login{max-width:428px;margin:7vh auto;padding:32px;box-shadow:0 12px 48px #1d34640c}
+#login label{display:block;margin:24px 0 6px;font-weight:700}
+#login input,#login button{width:100%;min-height:48px}
+#login button{margin-top:14px}
+[role=alert]:not(:empty){color:#a6322e;background:#fff0eb;padding:12px;border-radius:10px;margin:12px 0}
+#tabs{display:flex;gap:6px;margin:24px 0 15px}
+#tabs button{border:0;min-width:115px}
+#tabs [aria-pressed=false]{background:transparent;color:var(--muted)}
+#tabs [aria-pressed=false]:hover{background:#e8effc}
+.grid{display:grid;gap:16px;grid-template-columns:1.12fr 1fr;align-items:start}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.card{padding:19px 21px}
+.card b{display:block;font-size:clamp(24px,3.2vw,33px);line-height:1.4;margin-top:5px;letter-spacing:-.04em}
+.card:first-child{background:var(--blue);border-color:var(--blue);color:white}
+.card:first-child small{color:#fff}
+.item{margin-top:18px;padding-top:15px;border-top:1px solid var(--line)}
+.line{display:flex;gap:10px;align-items:baseline;justify-content:space-between}
+.line strong{color:var(--blue);white-space:nowrap}
+.track{margin:10px 0 7px;display:flex;height:10px;background:#e9eff8;border-radius:8px;overflow:hidden}
+.track i{background:var(--blue);height:100%}
+.track i:nth-child(2){background:#88aaf5}
+.track i:nth-child(3){background:#a6b1c4}
+.run .track i:first-child,.run .legend span:first-child .dot{background:var(--sea)}
+.legend{font-size:14px;gap:5px 14px;color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:var(--blue)}
+.legend span:nth-child(2) .dot{background:#88aaf5}
+.legend span:nth-child(3) .dot{background:#a6b1c4}
+footer{margin-top:22px;font-size:14px;color:var(--muted)}
+#company{max-width:100%;width:min(290px,100%)}
+#updated{font-weight:500}
+#scope{font-weight:700;color:var(--blue);margin-bottom:7px;font-size:14px}
+#empty{padding:36px 20px;text-align:center}
+@media(max-width:760px){main{padding-top:22px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr;gap:9px}.card{padding:15px}section,#login{padding:18px}nav{min-height:60px}.brand{font-size:21px}#filter{width:100%}#company{flex:1;min-width:130px}#tabs{margin:17px 0 12px}#tabs button{flex:1;min-width:0}.row{gap:15px}.line{flex-wrap:wrap;gap:4px 10px}.line b{flex:1 1 175px}#kind{order:-1}.controls{gap:6px}}
+</style>
+</head>
+<body>
+<header><nav aria-label="나루 관리">
+<div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#2455d9"/><path fill="white" d="M17 5v15l-8 1zm2 5 9 9-9 1zM6 23l24-2c-3 8-18 12-24 2"/></svg>나루<span>베타 관리</span></div>
+<div class="controls"><span id="kind" class="badge" hidden></span><button class="link" id="logout" hidden>로그아웃</button></div>
+</nav></header>
+<main>
+<form id="login" autocomplete="off" hidden>
+<h1>베타 응답 확인</h1>
+<p>관리자 전용 화면이에요. 관리 도구를 실행한 터미널에서 5분 이내에 발급한 코드를 붙여 넣으세요.</p>
+<label for="code">일회용 코드</label>
+<input id="code" type="password" autocomplete="one-time-code" spellcheck="false" required maxlength="64">
+<p id="notice" role="alert"></p>
+<button class="primary">통계 보기</button>
+</form>
+<div id="board" hidden>
+<div class="row"><div><h1>베타 응답</h1><p id="updated" role="status"></p></div>
+<div id="filter" class="controls"><select id="company" aria-label="기업과 질문 버전"></select><button id="refresh">새로고침</button></div>
+</div>
+<div id="tabs" role="group" aria-label="통계 구분"><button id="survey" aria-pressed="true">설문 응답</button><button id="flow" aria-pressed="false">분석 진행</button></div>
+<p id="error" role="alert"></p>
+<div id="view"></div>
+<footer class="row">
+<div>동의한 기록만 집계해요. 설문과 분석 기록은 따로 세며, 한 사람이 여러 건을 남길 수 있어요.<br>철회·만료한 응답은 다음 집계에서 빠져요. 소수 응답의 내용은 외부에 공유하지 마세요.</div>
+<button id="download">전체 통계 CSV</button>
+</footer>
+</div>
+</main>
+<script>
+"use strict";
+const example = null;
+const $=id=>document.getElementById(id);
+const nf=n=>n.toLocaleString("ko-KR");
+const count=n=>nf(n)+"건";
+const pct=(n,d)=>d?(100*n/d).toLocaleString("ko-KR",{maximumFractionDigits:1})+"%":"—";
+const sum=(groups,fn)=>groups.reduce((a,g)=>a+fn(g),0);
+const total=o=>sum(Object.values(o),x=>x);
+const key=g=>g.code+"-"+g.digest;
+const company=g=>g.name+" · "+g.code+(data.groups.some(h=>h.code===g.code&&h.digest!==g.digest)?" · 버전 "+g.digest.slice(0,6):"");
+let data,mode="survey",generation=0,busy=false;
+function tag(parent,type,text,cls) {
+ const el=document.createElement(type);
+ if(cls)el.className=cls;
+ if(text!==undefined)el.textContent=text;
+ parent.append(el);
+ return el;
+}
+function bars(parent,items) {
+ const bar=tag(parent,"div",undefined,"track"),base=sum(items,x=>x[1]);
+ bar.setAttribute("aria-hidden","true");
+ for(const [,value] of items) tag(bar,"i").style.width=(base?100*value/base:0)+"%";
+ if(items.length>1){
+  const legend=tag(parent,"div",undefined,"legend");
+  for(const [label,n] of items){
+   const entry=tag(legend,"span");
+   tag(entry,"i",undefined,"dot");
+   entry.append(label+" "+count(n));
+  }
+ }
+}
+function panel(grid,title,note){
+ const box=tag(grid,"section");
+ tag(box,"h2",title);
+ tag(box,"p",note);
+ return box;
+}
+function stat(parent,title,n) {
+ const card=tag(parent,"div",undefined,"card");
+ tag(card,"small",title);
+ tag(card,"b",count(n));
+}
+function rank(box,label,n,d,caption) {
+ const item=tag(box,"div",undefined,"item");
+ if(caption)tag(item,"small",caption);
+ const line=tag(item,"div",undefined,"line");
+ tag(line,"b",label);
+ tag(line,"strong",pct(n,d));
+ const bar=tag(item,"div",undefined,"track");
+ bar.setAttribute("aria-hidden","true");
+ tag(bar,"i").style.width=(d?100*n/d:0)+"%";
+ tag(item,"small",count(n)+" / "+count(d));
+}
+const expanded=new Set();
+function list(box,rows,render) {
+ const id=mode+":"+$("company").value;
+ for(const row of rows.slice(0,expanded.has(id)?rows.length:5))render(row);
+ if(rows.length<=5)return;
+ const btn=tag(box,"button",expanded.has(id)?"접기":"전체 "+nf(rows.length)+"개 보기","link");
+ btn.onclick=()=>{if(expanded.has(id))expanded.delete(id);else expanded.add(id);draw()};
+}
+function draw(){
+ const root=$("view");
+ root.replaceChildren();
+ if(!data)return;
+ const groups=data.groups.filter(g=>!$("company").value||key(g)===$("company").value);
+ const number=fn=>sum(groups,fn), flow=mode==="flow";
+ const received=number(g=>flow?g.runs:g.surveys);
+ if(!received) {
+  const empty=tag(root,"section");empty.id="empty";
+  tag(empty,"h2",flow?"공유된 분석 기록이 없어요":"아직 접수한 설문이 없어요");
+  tag(empty,"p",flow?"분석을 시작하기 전에 따로 동의한 기록만 보여요.":"브라우저에만 저장한 답은 이곳에 나타나지 않아요.");
+  return;
+ }
+ const stats=tag(root,"div",undefined,"stats");
+ const grid=tag(root,"div",undefined,flow?"grid run":"grid");
+ if(!flow) {
+  const answers=number(g=>total(g.hard)),none=number(g=>g.hard.none||0);
+  stat(stats,"접수한 설문",received);stat(stats,"어려운 질문 응답",answers);
+  stat(stats,"어려운 질문 없음",none);stat(stats,"자유 의견 작성",number(g=>g.comments));
+  const left=panel(grid,"어떤 질문이 어려웠나요?","많이 선택한 순서예요. 비율은 같은 회사·버전에서 이 항목에 답한 건수를 기준으로 해요.");
+  const ranked=groups.flatMap(g=>Object.entries(g.hard).filter(([q])=>q!=="none").map(([q,n])=>({g,q,n}))).sort((a,b)=>b.n-a.n);
+  list(left,ranked,({g,q,n})=>rank(left,g.labels[q],n,total(g.hard),company(g)));
+  if(!ranked.length)tag(left,"p",answers?"모두 어려운 질문이 없다고 답했어요.":"이 항목에 답한 설문이 없어요.");
+  tag(left,"p","이 항목을 건너뛴 설문 "+count(received-answers)+"은 비율에서 제외했어요.");
+  const right=panel(grid,"분석은 어땠나요?","각 항목에 직접 답한 응답 중 ‘네’의 비율이에요.");
+  for(const [id,title] of Object.entries(data.items)){
+   const parts=Object.entries(data.options).map(([k,label])=>[label,number(g=>g.choices[id][k]||0)]);
+   const item=tag(right,"div",undefined,"item");
+   const line=tag(item,"div",undefined,"line");
+   tag(line,"b",title);
+   tag(line,"strong",pct(number(g=>g.choices[id].yes||0),sum(parts,x=>x[1])));
+   bars(item,parts);
+   tag(item,"p","기록 없음 "+count(received-sum(parts,x=>x[1])));
+  }
+ } else {
+  const done=number(g=>g.done),stops=number(g=>total(g.stops));
+  stat(stats,"공유한 분석",received);stat(stats,"리포트 도달",done);
+  stat(stats,"진행 중",received-done-stops);stat(stats,"이탈 추정",stops);
+  const left=panel(grid,"어디에서 멈췄나요?","리포트에 도달하지 않고 30분 이상 지난 기록 중 각 단계의 비율이에요. 그 전까지는 진행 중으로 세요.");
+  for(const [k,title] of Object.entries(data.stages))rank(left,title,number(g=>g.stops[k]||0),stops);
+  const right=panel(grid,"답하기 망설인 질문","모름과 건너뛰기가 많은 순서예요. 해당 문항에 남긴 마지막 응답을 한 번씩 세요.");
+  const rows=groups.flatMap(g=>Object.entries(g.states).map(([q,v])=>({g,q,v,n:(v.unknown||0)+(v.skip||0)}))).sort((a,b)=>b.n-a.n);
+  list(right,rows,({g,q,v,n})=>{
+   const item=tag(right,"div",undefined,"item");
+   tag(item,"small",company(g));
+   const line=tag(item,"div",undefined,"line");
+   tag(line,"b",g.labels[q]);tag(line,"strong",pct(n,total(v)));
+   bars(item,[["답 선택",v.answer||0],["모름",v.unknown||0],["건너뛰기",v.skip||0]]);
+  });
+  if(!rows.length)tag(right,"p","아직 실적 질문에 답한 기록이 없어요.");
+ }
+}
+function show(snapshot){
+ const previous=$("company").value;
+ const selection=$("company").selectedOptions[0];
+ const control=$("company");
+ data=snapshot;
+ $("login").hidden=true;$("board").hidden=false;$("kind").hidden=false;
+ $("kind").textContent=data.kind;
+ $("logout").hidden=$("download").hidden=$("refresh").hidden=!!example;
+ $("updated").textContent=data.asOf+(example?" · 연습용 데이터":" · 30초마다 갱신");
+ $("error").textContent="";
+ const groups=[...data.groups].sort((a,b)=>a.name.localeCompare(b.name,"ko"));
+ const choices=[new Option("전체 기업",""),...groups.map(g=>new Option(company(g),key(g)))];
+ // 철회로 선택한 회사가 사라져도 다른 회사의 수로 바꿔 보이지 않는다.
+ if(previous && selection && !groups.some(g=>key(g)===previous))choices.push(selection);
+ control.replaceChildren(...choices);
+ control.value=previous;
+ draw();
+}
+function reset(message=""){
+ generation++;busy=false;
+ data=null;expanded.clear();
+ $("view").replaceChildren();$("company").replaceChildren();
+ $("updated").textContent=$("kind").textContent=$("error").textContent="";
+ $("login").hidden=false;$("board").hidden=$("logout").hidden=$("kind").hidden=true;
+ $("notice").textContent=message;$("code").value="";
+}
+async function request(path,body){
+ const opts={cache:"no-store",mode:"same-origin",headers:{"X-Naru-Admin":"1"},signal:AbortSignal.timeout(10000)};
+ if(body){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(body)}
+ const response=await fetch("/api/"+path,opts);
+ if(!response.ok)throw response.status;
+ return response;
+}
+async function refresh(){
+ if(example||busy)return;
+ const id=generation;
+ busy=true;$("refresh").disabled=true;
+ try{
+  const snapshot=await (await request("summary")).json();
+  if(id===generation && !document.hidden)show(snapshot);
+ }catch(status){
+  if(id!==generation)return;
+  if(status===401||status===403)reset(data?"세션이 끝났어요. 관리 도구를 다시 열어 주세요.":"");
+  else{
+   $("view").replaceChildren();$("company").replaceChildren();data=null;
+   if($("board").hidden)reset("통계를 불러오지 못했어요. 연결을 확인하고 새로고침해 주세요.");
+   else $("error").textContent="집계를 불러오지 못했어요. 잠시 후 새로고침해 주세요.";
+  }
+ }finally{if(id===generation)busy=false;$("refresh").disabled=false}
+}
+$("login").onsubmit=async event=>{
+ event.preventDefault();
+ const code=$("code").value.trim();$("code").value="";
+ const submit=$("login").querySelector("button");submit.disabled=true;
+ try{await request("login",{code});await refresh()}
+ catch(status){reset(status===429?"잠시 기다렸다가 다시 시도해 주세요.":"코드가 올바르지 않거나 만료됐어요.")}
+ finally{submit.disabled=false}
+};
+$("logout").onclick=async()=>{
+ reset("로그아웃하고 있어요.");
+ try{await request("logout",{});$("notice").textContent="로그아웃했어요. 다시 보려면 관리 도구를 다시 실행하세요."}
+ catch{$("notice").textContent="로그아웃을 확인하지 못했어요. 관리 도구를 종료하세요."}
+};
+$("download").onclick=async()=>{
+ const id=generation;
+ try{
+  const blob=await (await request("summary.csv")).blob();
+  if(id!==generation)return;
+  const link=document.createElement("a");link.href=URL.createObjectURL(blob);
+  link.download="naru-summary.csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1500);
+ }catch(status){
+  if(status===401||status===403)reset("세션이 끝났어요.");
+  else $("error").textContent="저장하지 못했어요. 다시 시도해 주세요.";
+ }
+};
+$("company").onchange=draw;
+for(const name of ["survey","flow"])$(name).onclick=()=>{
+ mode=name;
+ for(const id of ["survey","flow"])$(id).setAttribute("aria-pressed",String(id===name));
+ draw();
+};
+if(example)show(example);
+else{
+ $("refresh").onclick=refresh;
+ refresh();
+ setInterval(()=>{if(!$("board").hidden&&!document.hidden)refresh()},30000);
+ document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){
+   generation++;busy=false;
+   data=null;
+   $("view").replaceChildren();
+   $("board").hidden=$("logout").hidden=$("kind").hidden=true;
+   $("code").value="";
+  }else refresh();
+ });
+ window.addEventListener("pagehide",()=>reset());
+ window.addEventListener("pageshow",e=>{if(e.persisted)refresh()});
+}
+</script>
+</body>
+</html>

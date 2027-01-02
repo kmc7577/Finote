@@ -1,0 +1,19 @@
+<section id="survey" aria-labelledby="survey-title" hidden>
+  <b class="badge">선택 설문 · 모의 전송</b>
+  <h2 id="survey-title">어떤 질문이 가장 어려웠나요?</h2>
+  <p>연습에서 고른 전망과 금액은 보내지 않아요.</p>
+  <fieldset id="options">
+    <legend>하나만 골라 주세요</legend>
+    <label><input type="radio" name="difficulty" value="volume">과자가 더 많이 팔릴지</label>
+    <label><input type="radio" name="difficulty" value="price">한 봉지에 얼마를 받을지</label>
+    <label><input type="radio" name="difficulty" value="none">어려운 질문은 없었어요</label>
+  </fieldset>
+  <div id="notice" hidden>
+    <p>질문을 개선하려고 이 선택과 연습 이름·버전, 동의 기록, 삭제용 임시 키를 시험 서버로 보내요. 처음 받은 뒤 30일간 집계하고, 만료된 응답은 매시간 지워요. 참여하지 않아도 연습할 수 있어요.</p>
+    <p>이 브라우저에 전송 기록을 남겨요. 사이트 데이터를 지우기 전에 아래 ‘전송 기록’에서 철회해 주세요. <a href="/privacy/#feedback" target="_blank" rel="noopener noreferrer">보관과 삭제 안내 ↗</a></p>
+    <label><input type="checkbox" id="adult">만 14세 이상이에요</label>
+    <button type="button" class="next" id="send" disabled>동의하고 설문 보내기</button>
+    <button type="button" id="cancel">보내지 않기</button>
+  </div>
+  <p id="sent" role="status"></p>
+</section>

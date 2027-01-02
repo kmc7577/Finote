@@ -1,0 +1,16 @@
+/* 가로 연습 보기의 두 줄 문구 위에 선택 표시가 들어갈 자리를 남긴다. */
+@container (17rem <= width < 28rem) {
+  .demo button { padding-block: 1rem .5rem; }
+  .demo button > svg { width: .875rem; top: .125rem; }
+}
+
+/* 손을 떼기 전에는 문구만 살짝 누른다. 터치 영역과 수치 눈금은 고정한다. */
+@media (prefers-reduced-motion: no-preference) {
+  .option > span:first-child {
+    transition: transform 100ms var(--naru-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  }
+  .option[data-held] > span:first-child {
+    transition-duration: 160ms;
+    transform: scale(0.97);
+  }
+}

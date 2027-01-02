@@ -1,0 +1,59 @@
+.bridge {
+  container-type: inline-size;
+  margin-block-start: 1rem;
+  border-block: 1px solid var(--color-line);
+  padding-block: .875rem;
+}
+.bridge dl {
+  display: grid;
+  gap: .875rem;
+}
+.step {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: .25rem .5rem;
+  align-items: baseline;
+  font-weight: 500;
+}
+.step dd { display: contents; }
+.step dd > span { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.plot {
+  grid-column: 1/-1;
+  position: relative;
+  background: var(--color-wash);
+  height: .6875rem;
+  border-radius: 2px;
+}
+.axis, .bar { position: absolute; }
+.axis {
+  inset-block: -2px;
+  border-left: 1px solid var(--color-muted);
+  transform: translateX(-.5px);
+}
+.bar {
+  inset-block: 0;
+  background: var(--color-ink-soft);
+  border-radius: 2px;
+}
+.step:nth-child(2) { color: var(--color-ink-soft); }
+.step:nth-child(2) .bar {
+  background: repeating-linear-gradient(115deg,var(--color-muted) 0 3px,var(--color-line) 3px 5px);
+}
+.step:last-child { color: var(--color-blue-deep); font-weight: 700; }
+.step:last-child dd > span { font-size: 1.2rem; font-weight: 700; }
+.step:last-child .bar { background: var(--color-blue); }
+@container (width < 20rem) {
+  .step { grid-template-columns: 1fr; gap: .125rem; }
+  .step dd > span { text-align: left; }
+}
+@container (width >= 42rem) {
+  .step {
+    grid-template-columns: 11rem minmax(0, 1fr) 13rem;
+    align-items: center;
+  }
+  .step dd > span { grid-column: 3; }
+  .plot { grid-column: 2; grid-row: 1; height: 1rem; }
+}
+@media (forced-colors: active) {
+  .bar { outline: 2px solid CanvasText; }
+}

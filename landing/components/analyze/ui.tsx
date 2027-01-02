@@ -1,5 +1,6 @@
 "use client";
 // 분석 화면에서 함께 쓰는 조각. 첫 화면(소개 페이지)과 같은 모양을 쓴다.
+import { press } from "../press";
 import { useEffect, useRef, type ReactNode } from "react";
 
 export function cx(...v: (string | false | null | undefined)[]) {
@@ -85,18 +86,18 @@ export function Btn({ children, onClick, variant = "secondary", disabled, type =
   const look = {
     primary:
       "bg-blue text-white hover:bg-blue-deep disabled:bg-[#dfe5ef] disabled:text-muted",
-    secondary: "border border-blue/30 bg-paper text-blue hover:border-blue/60 hover:bg-blue-tint",
+    secondary: "border border-control bg-paper text-ink hover:border-blue hover:text-blue-deep",
     ghost: "text-ink-soft hover:bg-wash",
     dark: "bg-ink text-white hover:bg-ink-soft",
   }[variant];
   return (
-    <button
+    <button {...press}
       type={type}
       onClick={onClick}
       disabled={disabled}
       aria-pressed={pressed}
       className={cx(
-        "inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-base font-semibold transition-colors disabled:cursor-not-allowed",
+        "naru-action inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] px-6 text-base font-semibold disabled:cursor-not-allowed",
         look,
         className,
       )}
@@ -148,8 +149,8 @@ export function Choice({
 
 export function Details({ summary, children, open }: { summary: ReactNode; children: ReactNode; open?: boolean }) {
   return (
-    <details className="group mt-4 border-y border-line py-3 [&+&]:mt-0 [&+&]:border-t-0" open={open}>
-      <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-note font-semibold text-ink-soft marker:hidden">
+    <details className="group mt-4 border-y border-line py-1.5 [&+&]:mt-0 [&+&]:border-t-0" open={open}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-note font-semibold text-ink-soft marker:hidden">
         <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-blue transition-transform group-open:rotate-90" aria-hidden="true">
           <path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>

@@ -1,0 +1,20 @@
+{
+  "name": "naru-local-rehearsal",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {"enabled": false},
+  "assets": {
+    "directory": "./assets",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "vars": {"SURVEY_ENABLED": "0"},
+  "d1_databases": [
+    {"binding":"DB","database_name":"naru-lab","database_id":"00000000-0000-0000-0000-000000000000","remote":false}
+  ],
+  "triggers": {"crons":["5 * * * *"]}
+}

@@ -7,6 +7,7 @@ import { BusinessLine, CompareTable, ForecastHeadline } from "./Forecast";
 import { MethodsPicker } from "./Methods";
 import { Btn, Card, Choice, Details, Footer, Note, Source, Stepper, Title } from "./ui";
 import { Confirm, ReportView, type ReportBlock } from "./Report";
+import styles from "./CompanyInsights.module.css";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -503,50 +504,49 @@ function Composition({ f, filing }: { f: any; filing: any }) {
   const money = (x: number) => fmt.krw(x);
   const nf = fmt.nf;
   const hundred = f.sales > 0 && (
-    <section className="rounded-2xl bg-wash p-4 sm:p-5">
-      <h2 className="text-base font-bold text-ink">매출 100원 중</h2>
-      <p className="text-sm text-muted">2025년 10월~2026년 9월 · 최근 4개 분기 연결</p>
-      <div className="mt-4 flex h-4 overflow-hidden rounded-full" aria-hidden="true">
+    <section>
+      <h2>매출에서 비용과 이익이 차지하는 비중</h2>
+      <div className={styles.costBar} aria-hidden="true">
         {[f.cost, f.selling, f.op].map((v: number, i: number) => (
-          <i key={i} className={["bg-blue", "bg-blue/35", "bg-[#0bb49b]"][i]} style={{ width: `${(100 * v) / f.sales}%` }} />
+          <i key={i} className={["bg-[#20365f]", "bg-[#88afff]", "bg-blue"][i]} style={{ width: `${(100 * v) / f.sales}%` }} />
         ))}
       </div>
-      <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
+      <dl className={styles.costs}>
         {[
-          ["매출원가", f.cost, "bg-blue"],
-          ["판관비", f.selling, "bg-blue/35"],
-          ["영업이익", f.op, "bg-[#0bb49b]"],
+          ["매출원가", f.cost, "bg-[#20365f]"],
+          ["판관비", f.selling, "bg-[#88afff]"],
+          ["영업이익", f.op, "bg-blue"],
         ].map(([name, v, color]) => (
           <div key={name as string}>
-            <dt className="flex items-center gap-1.5 text-muted">
-              <i className={`size-2.5 rounded-full ${color}`} aria-hidden="true" />
+            <dt>
+              <i className={color as string} aria-hidden="true" />
               {name}
             </dt>
-            <dd className="mt-0.5 text-lg font-bold text-ink tabular-nums">{nf((100 * (v as number)) / f.sales, 1)}원</dd>
+            <dd>{nf((100 * (v as number)) / f.sales, 1)}%</dd>
           </div>
         ))}
       </dl>
+      <p className={styles.source}>2025년 10월~2026년 9월 · 최근 4개 분기 연결 · OpenDART</p>
     </section>
   );
-  if (f.receipt !== filing.current) return <div className="mt-5">{hundred || <p>확인된 누적 매출 {money(f.quarterSales)}</p>}</div>;
+  if (f.receipt !== filing.current) return <div className={styles.overview}>{hundred || <p>확인된 누적 매출 {money(f.quarterSales)}</p>}</div>;
   const labels = ["모바일·가전 DX", "반도체 DS", "디스플레이 SDC", "하만"];
   const amounts: number[] = filing.segments.slice(0, 4);
   const total = amounts.reduce((a, b) => a + b, 0);
   const adjustment = filing.segments[4];
   const ok = total > 0 && amounts.every((n) => Number.isFinite(n) && n >= 0) && Number.isFinite(adjustment);
-  const colors = ["#8fb0fb", "#2459e7", "#9b7bea", "#f59e0b"];
+  const colors = ["#88afff", "var(--color-blue)", "#20365f", "#5673aa"];
   const parts = amounts
     .map((value, i) => ({ label: labels[i], value, share: (100 * value) / total, index: i }))
     .sort((a, b) => b.value - a.value);
   const offsets = parts.map((_, i) => parts.slice(0, i).reduce((a, p) => a + p.share, 0));
   return (
-    <div className="mt-5 grid items-start gap-4 lg:grid-cols-2">
+    <div className={styles.overview}>
       {ok && (
-        <section className="rounded-2xl bg-wash p-4 sm:p-5">
-          <h2 className="text-base font-bold text-ink">사업부별 매출 구성</h2>
-          <p className="text-sm text-muted">2026년 1~3분기 · 내부거래 조정 전</p>
-          <div className="mt-4 flex flex-wrap items-center gap-5">
-            <div className="relative size-36 shrink-0">
+        <section>
+          <h2>사업부별 매출 구성</h2>
+          <div className={styles.composition}>
+            <div className={styles.donut}>
               <svg viewBox="0 0 120 120" className="size-full -rotate-90" aria-hidden="true">
                 {parts.map(({ share, index }, n) => (
                     <circle
@@ -563,25 +563,23 @@ function Composition({ f, filing }: { f: any; filing: any }) {
                     />
                 ))}
               </svg>
-              <span className="absolute inset-0 grid place-content-center text-center text-xs text-muted">
-                부문 합계
-                <b className="text-sm text-ink">{money(total)}</b>
+              <span>
+                <small>부문 합계</small>
+                100%
               </span>
             </div>
-            <ul className="min-w-40 flex-1 space-y-1.5 text-sm">
+            <ul className={styles.legend}>
               {parts.map(({ label, share, index }) => (
-                <li key={label} className="flex items-center gap-2 text-ink-soft">
-                  <i className="size-2.5 rounded-full" style={{ background: colors[index] }} aria-hidden="true" />
-                  {label}
-                  <b className="ml-auto tabular-nums text-ink">{nf(share, 1)}%</b>
+                <li key={label} className={styles.legendRow}>
+                  <i style={{ background: colors[index] }} aria-hidden="true" />
+                  <span>{label}</span>
+                  <b>{nf(share, 1)}%</b>
                 </li>
               ))}
             </ul>
           </div>
-          <p className="mt-4 flex flex-wrap justify-between gap-2 border-t border-line pt-3 text-sm">
-            <span className="text-muted">내부거래 조정 등 {money(adjustment)}</span>
-            <b className="text-ink">연결 매출 {money(total + adjustment)}</b>
-          </p>
+          <p className={styles.source}>2026년 1~3분기 · 내부거래 조정 전 · OpenDART</p>
+          <p className="mt-2 text-note leading-relaxed text-ink-soft">회사 안에서 주고받은 매출을 빼기 전 네 부문 합계를 100%로 봤어요.</p>
         </section>
       )}
       {hundred}

@@ -1,0 +1,49 @@
+:root{--ink:#172339;--blue:#2459e7;--muted:#52617a;--line:#dce3ed;font:100%/1.55 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.025em}
+*{box-sizing:border-box}body,h1,p{margin:0}
+[hidden]{display:none!important}
+.wrap,header>div{width:min(100% - 40px,640px);margin:auto}
+header>div,.row,.readout,.choice{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap}
+header>div{min-height:72px;font-size:1.45rem;font-weight:850;justify-content:flex-start;letter-spacing:-.05em}
+header span{margin-left:auto;font-size:.94rem;color:var(--muted);font-weight:600;letter-spacing:-.02em}
+.hero{background:var(--blue);color:white}
+.readout{padding-top:1.55rem;align-items:flex-start;display:grid;grid-template-columns:2fr 3fr}
+.readout>div:last-child{text-align:right}
+.readout span{font-size:.95rem;color:#e4efff;font-weight:550}
+.readout strong{display:block;font-size:clamp(1.12rem,3.7vw,1.62rem);letter-spacing:-.035em}
+.river{position:relative;height:106px;margin-top:.5rem;overflow:hidden}.river svg{width:100%;height:100%;fill:none;stroke:white;stroke-width:2}
+.horizon,.bridge,.glint{opacity:.27;stroke-width:1.6}.city{fill:white;opacity:.12;stroke:none}
+#track{stroke-dasharray:4 6;opacity:.58}#trail{stroke-width:3}
+#boat{position:absolute;left:0;top:64.2857%;transform:translate(-17%,-86%);transition:left .42s ease,top .42s ease}
+.content{padding:1.9rem 0 2.1rem;min-height:390px}
+h1{font-size:clamp(1.4rem,4.6vw,1.9rem);line-height:1.32;letter-spacing:-.047em;margin:.55rem 0}h1:focus{outline:none}
+p{color:var(--muted)}#hint{font-size:1.04rem}
+button{background:none;border:0;font:inherit;cursor:pointer;color:inherit;padding:0;min-height:44px;letter-spacing:inherit}
+button:focus-visible,a:focus-visible{outline:3px solid #995000;outline-offset:3px}
+.row{color:var(--blue);font-weight:650;min-height:44px}
+#back{color:var(--muted);text-decoration:underline;text-underline-offset:4px}
+#choices:not(:empty){margin-top:1.25rem}
+.choice{padding:.95rem 1.2rem;text-align:left;border:1px solid #8291aa;border-radius:14px;width:100%;font-weight:700;font-size:1.06rem;margin:.55rem 0;min-height:60px}
+.choice span{color:var(--muted);font-weight:500;font-size:1rem}
+@media(hover:hover){.choice:hover{background:#f3f7ff;border-color:var(--blue)}}
+.choice[aria-pressed=true],.next{color:white;background:var(--blue);border-color:var(--blue)}
+.choice[aria-pressed=true] span{color:white}
+.soft{color:var(--muted);font-size:.97rem;margin-right:1.25rem}.soft[aria-pressed=true]{color:var(--blue);font-weight:700;text-decoration:underline}
+#explain:not(:empty){padding:1rem 1.15rem;background:#f3f7ff;border-radius:14px;margin:1rem 0}
+#explain strong{color:var(--blue);display:block;font-size:1.12rem}
+#explain p{margin-top:.45rem;color:#354762}
+.next{width:100%;padding:.93rem;border-radius:15px;font-weight:750;font-size:1.1rem}
+.next:hover{background:#1a45bf}
+footer{padding:1.25rem 0 2rem;border-top:1px solid var(--line);font-size:.9rem;color:var(--muted)}
+a{display:inline-block;color:#1a45bf;text-underline-offset:3px;padding:.65rem 0}
+small{margin-left:.55rem;font-size:.85rem}
+.policy h2{font-size:1.18rem;margin:1.6rem 0 .4rem}
+.policy p{margin:.65rem 0}
+@media(max-width:480px){.wrap,header>div{width:calc(100% - 32px)}header>div{min-height:60px}.river{height:87px}.content{padding:1rem 0 1.4rem}.readout{padding-top:1rem}.choice{padding:.85rem 1rem;min-height:54px}}
+@media(prefers-reduced-motion:reduce){#boat{transition:none}}
+
+[data-stage=result] #explain strong{font-size:clamp(1.31rem,4.6vw,1.65rem);letter-spacing:-.045em}
+[data-stage=result] #explain>p:nth-of-type(1){border-bottom:1px solid #cbd8f3;padding-bottom:.8rem;margin-bottom:.3rem}
+#explain summary{color:#1946bf;font-weight:700;cursor:pointer;padding:.65rem 0;min-height:44px}
+#explain summary:focus-visible{outline:3px solid #995000;outline-offset:3px}
+#explain details[open]{margin-bottom:1.2rem}
+#explain details p:first-of-type{font-weight:700}

@@ -1,0 +1,18 @@
+<section id="receipt" hidden aria-labelledby="history-title">
+  <h2 id="history-title">전송 기록</h2>
+  <p id="history"></p>
+  <button type="button" id="retry" hidden>같은 응답 다시 보내기</button>
+  <button type="button" id="remove">철회하고 응답 삭제하기</button>
+  <details><summary>다른 기기에서 철회하려면</summary>
+    <p>아래 키를 따로 보관하세요. 채팅이나 메일로 공유하지 마세요. 키를 가진 사람은 응답을 삭제할 수 있어요.</p>
+    <button type="button" id="show-key">내 삭제 키 보기</button>
+    <code id="own-key" hidden></code>
+  </details>
+</section>
+<p id="receipt-state" role="status"></p>
+<details id="recovery"><summary>삭제 키로 설문 철회하기</summary>
+  <label for="recovery-key">따로 보관한 삭제 키</label>
+  <input autocomplete="off" spellcheck="false" type="password" id="recovery-key" maxlength="64">
+  <button type="button" id="recover">이 키로 철회하기</button>
+  <p id="recovery-state" role="status"></p>
+</details>

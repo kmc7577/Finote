@@ -284,7 +284,11 @@ const FinoteProjection=(()=>{
     dist+=event.amount;
     if(is(event.commonDps))commonDiv+=event.commonDps;else haveCommon=false;
    }
-   const wc=is(actual.nwc)?actual.nwc*(at(end).sales-at(from).sales)/actual.sales:null;
+   // A boundary is the close of the preceding month. Q4 changes the cash
+   // requirement in the same period as the sales that give rise to it.
+   const closing=t=>x.targetOnly && x.alignWorkingCapital ?
+     (t===0 ? actual.sales : at(t-.5).sales) : at(t).sales;
+   const wc=is(actual.nwc)?actual.nwc*(closing(end)-closing(from))/actual.sales:null;
    const reinvest=operating&&is(wc)&&is(delta)?wc+sales*delta:null;
    const fcff=is(reinvest)&&haveOp&&is(tax)?biz-retaining(biz,tax)-reinvest:null;
    const fcfe=auto&&is(ratio)&&is(reinvest)&&haveNet?(net-reinvest*Math.min(1,ratio))*split:null;
